@@ -99,6 +99,11 @@ enum CompactText {
             return NowPlayingService.shared.info?.isPlaying == true ? "music.note" : "pause.circle"
         case .battery:
             return BatteryService.shared.symbol
+        case .weather:
+            if let report = WeatherService.shared.report {
+                return WeatherService.describe(report.code, day: report.isDay).symbol
+            }
+            return widget.kind.symbol
         default:
             return widget.kind.symbol
         }
@@ -149,8 +154,20 @@ enum CompactText {
         case .unread:
             let total = BadgeService.shared.badges.compactMap(\.count).reduce(0, +)
             text = total > 0 ? "\(total)" : ""
-        case .equalizer:
+        case .equalizer, .clipboard:
             text = ""
+        case .weather:
+            if let report = WeatherService.shared.report {
+                text = "\(Int(report.temperature.rounded()))° \(report.place)"
+            } else {
+                text = ""
+            }
+        case .fileShelf:
+            let count = widget.options.shelfFiles?.count ?? 0
+            text = count > 0 ? "\(count)" : ""
+        case .system:
+            let stats = SystemStatsService.shared
+            text = "CPU \(Int((stats.cpu * 100).rounded()))% · RAM \(Int((stats.memory * 100).rounded()))%"
         }
         return Fmt.truncate(text, to: maxLength)
     }
@@ -204,7 +221,17 @@ private struct TactStyleKey: EnvironmentKey {
     static let defaultValue = ResolvedStyle.macOS
 }
 
+private struct TactPreviewKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// True inside the Tact window's previews: animations stay still there to save power.
+    var tactPreview: Bool {
+        get { self[TactPreviewKey.self] }
+        set { self[TactPreviewKey.self] = newValue }
+    }
+
     /// The resolved style of the widget being drawn.
     var tactStyle: ResolvedStyle {
         get { self[TactStyleKey.self] }
@@ -228,5 +255,8 @@ extension View {
             .environmentObject(CryptoService.shared)
             .environmentObject(ClaudeUsageService.shared)
             .environmentObject(BadgeService.shared)
+            .environmentObject(WeatherService.shared)
+            .environmentObject(ClipboardService.shared)
+            .environmentObject(SystemStatsService.shared)
     }
 }

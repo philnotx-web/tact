@@ -75,12 +75,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { widgets in
+            .sink { [weak self] widgets in
                 let crypto = widgets.filter { $0.kind == .crypto }
                 let coins = Set(crypto.flatMap { $0.options.cryptoCoins ?? ["bitcoin"] })
                 CryptoService.shared.configure(coins: coins, currency: crypto.first?.options.currency ?? "eur")
                 ClaudeUsageService.shared.setActive(widgets.contains { $0.kind == .claudeUsage })
+                WeatherService.shared.configure(city: widgets.first { $0.kind == .weather }.map { $0.options.weatherCity ?? "" })
+                ClipboardService.shared.setActive(widgets.contains { $0.kind == .clipboard })
+                SystemStatsService.shared.setActive(widgets.contains { $0.kind == .system })
+                self?.updateSpectrum()
             }
+            .store(in: &cancellables)
+
+        NowPlayingService.shared.$info
+            .map { $0?.isPlaying == true }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateSpectrum() }
+            .store(in: &cancellables)
+        model.$isHidden
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateSpectrum() }
             .store(in: &cancellables)
 
         if model.config.general.openEditorAtLaunch {
@@ -215,6 +230,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .snapFull, .snapLeft, .snapRight, .snapTopLeft, .snapBottomLeft, .snapTopRight, .snapBottomRight:
             if let placement = action.placement { WindowGuard.shared.snapFrontWindow(placement) }
         }
+    }
+
+    /// The equalizer listens only while one is shown and music plays.
+    private func updateSpectrum() {
+        let config = model.config
+        let scene = config.scenes.first { $0.id == config.activeSceneID }
+        let wantsLive = (scene?.widgets ?? []).contains { $0.isEnabled && $0.kind == .equalizer && ($0.options.eqLive ?? true) }
+        let playing = NowPlayingService.shared.info?.isPlaying == true
+        SpectrumService.shared.setActive(wantsLive && playing && !model.isHidden)
     }
 
     /// Turned-off shortcuts, plus the window shortcuts unless the Tact Dock uses them.

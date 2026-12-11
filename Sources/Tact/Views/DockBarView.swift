@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 // MARK: - Layout
 
@@ -9,6 +10,7 @@ enum BarEntry: Identifiable, Equatable {
     case spacer(Int)
     case separator(Int)
     case widget(WidgetInstance)
+    case stack
     case trash
 
     var id: String {
@@ -17,13 +19,14 @@ enum BarEntry: Identifiable, Equatable {
         case .spacer(let n): return "spacer:\(n)"
         case .separator(let n): return "separator:\(n)"
         case .widget(let widget): return "widget:" + widget.id.uuidString
+        case .stack: return "stack"
         case .trash: return "trash"
         }
     }
 
     func width(icon: CGFloat) -> CGFloat {
         switch self {
-        case .app, .trash: return icon
+        case .app, .trash, .stack: return icon
         case .spacer: return (icon / 2).rounded()
         case .separator: return 1
         case .widget(let widget): return widget.size == .medium ? ShelfMetrics.wideWidth(icon) : icon
@@ -143,9 +146,9 @@ struct BarAppear: ViewModifier {
 enum BarLayout {
     static let minIcon: CGFloat = 28
 
-    /// The widest the live bar may be on the main screen.
+    /// The widest the live bar may be on its screen.
     static var liveFitWidth: CGFloat? {
-        NSScreen.screens.first.map { $0.frame.width - 16 }
+        BarScreen.current.map { $0.frame.width - 16 }
     }
 
     static func entries(model: TactModel, apps: DockAppsService) -> [BarEntry] {
@@ -160,10 +163,11 @@ enum BarLayout {
             entries.append(.separator(1))
             entries += widgets.map { .widget($0) }
         }
-        if model.config.dock.barShowsTrash {
+        if model.config.dock.barShowsDownloads || model.config.dock.barShowsTrash {
             entries.append(.separator(2))
-            entries.append(.trash)
         }
+        if model.config.dock.barShowsDownloads { entries.append(.stack) }
+        if model.config.dock.barShowsTrash { entries.append(.trash) }
         return entries
     }
 
@@ -205,6 +209,7 @@ struct DockBarView: View {
     /// Only for the live bar.
     var visibility: BarVisibility? = nil
     var onWidgetTap: (WidgetInstance) -> Void = { _ in }
+    var onStackTap: () -> Void = {}
 
     @EnvironmentObject private var model: TactModel
     @EnvironmentObject private var apps: DockAppsService
@@ -213,6 +218,8 @@ struct DockBarView: View {
     @State private var dragID: UUID?
     @State private var dragTranslation: CGFloat = 0
     @State private var dragConsumed: CGFloat = 0
+    /// The app icon being dragged.
+    @State private var appDragID: String?
 
     var body: some View {
         let fitWidth = mode == .live ? BarLayout.liveFitWidth : nil
@@ -283,7 +290,10 @@ struct DockBarView: View {
                 dotOffset: metrics.padding * 0.58,
                 magnify: model.config.dock.magnify,
                 interactive: mode == .live,
-                hovered: hoverBinding(entry.id)
+                dragOffset: appDragID == app.id ? dragTranslation - dragConsumed : 0,
+                hovered: hoverBinding(entry.id),
+                onDrag: { translation in appDragChanged(app, translation, metrics: metrics) },
+                onDragEnd: { appDragEnded() }
             )
         case .spacer:
             Color.clear
@@ -310,6 +320,15 @@ struct DockBarView: View {
                 },
                 onDrag: { translation in dragChanged(widget, translation, metrics: metrics) },
                 onDragEnd: { dragEnded() }
+            )
+        case .stack:
+            BarStackIcon(
+                size: metrics.icon,
+                slot: metrics.slot,
+                magnify: model.config.dock.magnify,
+                interactive: mode == .live,
+                hovered: hoverBinding(entry.id),
+                action: onStackTap
             )
         case .trash:
             BarTrashIcon(
@@ -348,6 +367,52 @@ struct DockBarView: View {
         }
     }
 
+    /// Pinned apps (and gaps) after Finder, in Dock order: the ones you can reorder.
+    private var reorderableSlots: [DockSlot] {
+        apps.slots.dropFirst().filter { slot in
+            if case .app(let app) = slot { return app.isPinned }
+            return true
+        }
+    }
+
+    private func appDragChanged(_ app: DockApp, _ translation: CGFloat, metrics: BarMetrics) {
+        guard app.isPinned, app.bundleID != "com.apple.finder" else { return }
+        if appDragID != app.id {
+            appDragID = app.id
+            dragConsumed = 0
+            visibility?.setDragging(true)
+            hoveredID = nil
+        }
+        dragTranslation = translation
+        let slots = reorderableSlots
+        guard let index = slots.firstIndex(where: { if case .app(let a) = $0 { return a.id == app.id }; return false }) else { return }
+        func width(_ slot: DockSlot) -> CGFloat {
+            switch slot {
+            case .app: return metrics.icon + metrics.spacing
+            case .spacer(let n): return BarEntry.spacer(n).width(icon: metrics.icon) + metrics.spacing
+            }
+        }
+        let offset = translation - dragConsumed
+        if offset > 0, index + 1 < slots.count, offset > width(slots[index + 1]) / 2 {
+            dragConsumed += width(slots[index + 1])
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { apps.movePinned(app, by: 1) }
+            Haptics.play(model.config.general.hapticSnap)
+        } else if offset < 0, index > 0, -offset > width(slots[index - 1]) / 2 {
+            dragConsumed -= width(slots[index - 1])
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { apps.movePinned(app, by: -1) }
+            Haptics.play(model.config.general.hapticSnap)
+        }
+    }
+
+    private func appDragEnded() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+            dragTranslation = 0
+            dragConsumed = 0
+        }
+        appDragID = nil
+        visibility?.setDragging(false)
+    }
+
     private func dragEnded() {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
             dragTranslation = 0
@@ -372,6 +437,7 @@ struct DockBarView: View {
         case .app(let app): return app.name
         case .widget(let widget): return widget.kind.title
         case .trash: return "Trash"
+        case .stack: return "Downloads"
         case .spacer, .separator: return nil
         }
     }
@@ -416,12 +482,17 @@ private struct BarAppIcon: View {
     let dotOffset: CGFloat
     let magnify: Bool
     let interactive: Bool
+    let dragOffset: CGFloat
     @Binding var hovered: Bool
+    let onDrag: (CGFloat) -> Void
+    let onDragEnd: () -> Void
 
     @EnvironmentObject private var apps: DockAppsService
     @EnvironmentObject private var badges: BadgeService
     @State private var pressed = false
     @State private var launching = false
+    @State private var dragging = false
+    @State private var dropTargeted = false
 
     var body: some View {
         let running = apps.isRunning(app)
@@ -431,7 +502,8 @@ private struct BarAppIcon: View {
             .frame(width: size, height: size)
             .scaleEffect(pressed ? 0.9 : 1, anchor: .bottom)
             .offset(y: launching ? -size * 0.18 : 0)
-            .modifier(BarMagnify(active: hovered && magnify, scale: BarMetrics.magnification))
+            .modifier(BarMagnify(active: (hovered && magnify) || dropTargeted || dragging, scale: BarMetrics.magnification))
+            .shadow(color: .black.opacity(dragging ? 0.35 : 0), radius: 10, y: 4)
             .overlay(alignment: .topTrailing) {
                 if let label = badges.label(forAppAt: app.url.standardizedFileURL.path) {
                     BadgeDot(label: label, size: max(14, size * 0.34))
@@ -447,9 +519,11 @@ private struct BarAppIcon: View {
                         .offset(y: dotOffset)
                 }
             }
+            .offset(x: dragOffset)
             .frame(width: size, height: size)
             .padding(slot)
             .contentShape(Rectangle())
+            .zIndex(dragging ? 1 : 0)
             .onHover { hovered = $0 }
             .onTapGesture {
                 guard interactive else { return }
@@ -469,6 +543,29 @@ private struct BarAppIcon: View {
                     )
                 }
             }
+            .gesture(
+                DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                    .onChanged { value in
+                        guard interactive, app.isPinned else { return }
+                        if !dragging { withAnimation(.easeOut(duration: 0.12)) { dragging = true } }
+                        onDrag(value.translation.width)
+                    }
+                    .onEnded { _ in
+                        withAnimation(.easeOut(duration: 0.15)) { dragging = false }
+                        onDragEnd()
+                    }
+            )
+            // Files dropped on an app open with it; an app dropped here joins the Dock.
+            .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+                guard interactive else { return false }
+                FileDrop.urls(from: providers) { urls in
+                    let apps = urls.filter { $0.pathExtension == "app" }
+                    let files = urls.filter { $0.pathExtension != "app" }
+                    apps.forEach { self.apps.pin(url: $0) }
+                    if !files.isEmpty { self.apps.open(files, with: app) }
+                }
+                return true
+            }
             .onChange(of: running) { _, isRunning in
                 if isRunning { launching = false }
             }
@@ -485,7 +582,8 @@ private struct BarAppIcon: View {
         }
     }
 
-    /// Like the macOS Dock: the app's name, show or hide, Show in Finder, then Quit or Open.
+    /// Like the macOS Dock: the app's windows, Keep in Dock, show or hide,
+    /// Show in Finder, then Quit or Open.
     private func appMenu() -> NSMenu {
         let running = apps.isRunning(app)
         let menu = NSMenu()
@@ -493,7 +591,25 @@ private struct BarAppIcon: View {
         let title = NSMenuItem(title: app.name, action: nil, keyEquivalent: "")
         title.isEnabled = false
         menu.addItem(title)
+        if running {
+            let windows = apps.windows(of: app)
+            if !windows.isEmpty {
+                menu.addItem(.separator())
+                for window in windows.prefix(12) {
+                    let item = ClosureMenuItem(window.title) { apps.focus(window, of: app) }
+                    item.image = NSImage(systemSymbolName: window.minimized ? "minus.square" : "macwindow", accessibilityDescription: nil)
+                    menu.addItem(item)
+                }
+            }
+        }
         menu.addItem(.separator())
+        if app.bundleID != "com.apple.finder" {
+            if apps.isPinned(app) {
+                menu.addItem(ClosureMenuItem("Remove from Dock") { apps.unpin(app) })
+            } else {
+                menu.addItem(ClosureMenuItem("Keep in Dock") { apps.pin(app) })
+            }
+        }
         if running {
             let hidden = apps.isHidden(app)
             menu.addItem(ClosureMenuItem(hidden ? "Show" : "Hide") { apps.setHidden(app, !hidden) })
@@ -509,6 +625,7 @@ private struct BarAppIcon: View {
         }
         return menu
     }
+
 }
 
 private struct BarTrashIcon: View {
@@ -519,18 +636,25 @@ private struct BarTrashIcon: View {
     @Binding var hovered: Bool
 
     @EnvironmentObject private var apps: DockAppsService
+    @State private var dropTargeted = false
 
     var body: some View {
         Image(nsImage: apps.trashIcon)
             .resizable()
             .interpolation(.high)
             .frame(width: size, height: size)
-            .modifier(BarMagnify(active: hovered && magnify, scale: BarMetrics.magnification))
+            .modifier(BarMagnify(active: (hovered && magnify) || dropTargeted, scale: BarMetrics.magnification))
             .padding(slot)
             .contentShape(Rectangle())
             .onHover { hovered = $0 }
             .onTapGesture {
                 if interactive { apps.openTrash() }
+            }
+            // Files dropped here go to the Trash, like in the macOS Dock.
+            .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+                guard interactive else { return false }
+                FileDrop.urls(from: providers) { urls in apps.moveToTrash(urls) }
+                return true
             }
             .overlay {
                 if interactive {
@@ -691,6 +815,135 @@ struct DockMenuAnchor: NSViewRepresentable {
             // popUp places the menu's top-left corner; its bottom sits 8 pt above the icon.
             let top = (isFlipped ? bounds.minY - iconTopOffset - 8 : bounds.maxY + iconTopOffset + 8 + size.height)
             menu.popUp(positioning: nil, at: NSPoint(x: bounds.midX - size.width / 2, y: top), in: self)
+        }
+    }
+}
+
+// MARK: - Downloads stack
+
+private struct BarStackIcon: View {
+    let size: CGFloat
+    let slot: EdgeInsets
+    let magnify: Bool
+    let interactive: Bool
+    @Binding var hovered: Bool
+    let action: () -> Void
+
+    private static let folderIcon = NSWorkspace.shared.icon(forFile: DockAppsService.downloadsURL.path)
+
+    var body: some View {
+        Image(nsImage: Self.folderIcon)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .modifier(BarMagnify(active: hovered && magnify, scale: BarMetrics.magnification))
+            .padding(slot)
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+            .onTapGesture { if interactive { action() } }
+            .overlay {
+                if interactive {
+                    DockMenuAnchor(
+                        iconTopOffset: -slot.top + (magnify ? size * (BarMetrics.magnification - 1) : 0),
+                        willOpen: { hovered = false },
+                        makeMenu: {
+                            let menu = NSMenu()
+                            menu.addItem(ClosureMenuItem("Open Downloads") {
+                                NSWorkspace.shared.open(DockAppsService.downloadsURL)
+                            })
+                            return menu
+                        }
+                    )
+                }
+            }
+    }
+}
+
+/// The newest downloads as a grid. Click opens a file, drag takes it out.
+struct DownloadsCard: View {
+    @EnvironmentObject private var apps: DockAppsService
+    @State private var files: [URL] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Downloads").font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Button("Open in Finder") { NSWorkspace.shared.open(DockAppsService.downloadsURL) }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12))
+            }
+            if files.isEmpty {
+                Text("Nothing here yet.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 3), spacing: 10) {
+                    ForEach(files, id: \.self) { url in
+                        VStack(spacing: 4) {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                                .resizable()
+                                .frame(width: 44, height: 44)
+                            Text(url.lastPathComponent)
+                                .font(.system(size: 10.5))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                                .frame(width: 74)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { NSWorkspace.shared.open(url) }
+                        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
+                        .help(url.lastPathComponent)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .onAppear { files = apps.newestDownloads(limit: 12) }
+    }
+}
+
+/// Reads file URLs from a drop.
+enum FileDrop {
+    static func urls(from providers: [NSItemProvider], completion: @escaping @MainActor ([URL]) -> Void) {
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var urls: [URL] = []
+        for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                if let url {
+                    lock.lock()
+                    urls.append(url)
+                    lock.unlock()
+                }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) {
+            MainActor.assumeIsolated { completion(urls) }
+        }
+    }
+}
+
+/// The screen the Tact Dock is on.
+@MainActor
+enum BarScreen {
+    /// The screen chosen by following the pointer ("pointer" setting).
+    static var followed: NSScreen?
+
+    static var current: NSScreen? {
+        let setting = TactModel.shared.config.dock.barScreen
+        let screens = NSScreen.screens
+        switch setting {
+        case "main":
+            return screens.first
+        case "pointer":
+            if let followed, screens.contains(followed) { return followed }
+            return screens.first
+        default:
+            return screens.first { $0.localizedName == setting } ?? screens.first
         }
     }
 }

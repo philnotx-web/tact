@@ -19,8 +19,10 @@ final class WindowGuard: ObservableObject {
 
     @Published private(set) var isTrusted = AXIsProcessTrusted()
 
-    /// Height from the bottom of the main screen that windows stay out of. 0 = off.
+    /// Height from the bottom of the bar's screen that windows stay out of. 0 = off.
     private(set) var reservedHeight: CGFloat = 0
+    /// The screen the Tact Dock is on.
+    var barScreen: NSScreen?
 
     private var observers: [pid_t: AXObserver] = [:]
     private var pending: [CFHashCode: DispatchWorkItem] = [:]
@@ -316,9 +318,8 @@ final class WindowGuard: ObservableObject {
     /// The area windows may fill on a screen: below the menu bar and, on the main
     /// screen, above the Tact Dock. Cocoa coordinates.
     func usableArea(on screen: NSScreen) -> CGRect {
-        guard let primary = NSScreen.screens.first else { return screen.visibleFrame }
         var area = screen.visibleFrame
-        if screen == primary, reservedHeight > 0 {
+        if screen == (barScreen ?? NSScreen.screens.first), reservedHeight > 0 {
             area.origin.y = screen.frame.minY + reservedHeight
             area.size.height = screen.visibleFrame.maxY - area.origin.y
         }
@@ -504,26 +505,30 @@ final class WindowGuard: ObservableObject {
     /// Called every few seconds: when macOS stops reserving the old Dock's strip,
     /// windows that stopped at it are lengthened down to the Tact Dock.
     private func checkVisibleFrame() {
-        guard let screen = NSScreen.screens.first else { return }
+        guard let screen = barScreen ?? NSScreen.screens.first else { return }
         let minY = screen.visibleFrame.minY
         if let last = lastVisibleMinY, abs(last - minY) > 1 { fitAllWindows() }
         lastVisibleMinY = minY
     }
 
     private func fit(_ window: AXUIElement) {
-        guard reservedHeight > 0, let screen = NSScreen.screens.first,
+        guard reservedHeight > 0, let screen = barScreen ?? NSScreen.screens.first,
+              let primaryHeight = NSScreen.screens.first?.frame.height,
               !Self.skippedSubroles.contains(string(window, kAXSubroleAttribute) ?? ""),
               string(window, kAXRoleAttribute) == kAXWindowRole as String,
               bool(window, "AXFullScreen") != true,
               let origin = point(window), let size = size(window) else { return }
 
         // Accessibility uses top-left coordinates on the primary screen.
-        let screenBottom = screen.frame.height
+        let screenTop = primaryHeight - screen.frame.maxY
+        let screenBottom = primaryHeight - screen.frame.minY
         let limit = screenBottom - reservedHeight
         let bottom = origin.y + size.height
-        let onMainScreen = origin.x + size.width / 2 > screen.frame.minX && origin.x + size.width / 2 < screen.frame.maxX
+        let centerX = origin.x + size.width / 2
+        let onMainScreen = centerX > screen.frame.minX && centerX < screen.frame.maxX
+            && origin.y + 1 >= screenTop && origin.y < screenBottom
         // A window over the whole screen, menu bar included, is full screen: leave it alone.
-        if origin.y <= 1, size.height >= screenBottom - 1 { return }
+        if origin.y <= screenTop + 1, size.height >= screen.frame.height - 1 { return }
         guard onMainScreen, origin.y < limit - 120 else { return }
 
         // macOS can keep reserving the old Dock's strip after it was hidden. Window tools

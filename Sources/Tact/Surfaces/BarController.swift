@@ -90,7 +90,7 @@ final class BarController {
     private func sync() {
         syncSystemDock()
         let settings = model.config.dock
-        guard settings.mode == .bar, settings.isEnabled, let screen = NSScreen.screens.first else {
+        guard settings.mode == .bar, settings.isEnabled, let screen = BarScreen.current else {
             panel?.orderOut(nil)
             stopAutoHide()
             WindowGuard.shared.setReservedHeight(0)
@@ -112,6 +112,7 @@ final class BarController {
         // also while it is out of the way for a full-screen app.
         let keepClear = settings.keepWindowsClear && !settings.autoHide
         let barTop = frame.minY - screen.frame.minY + metrics.gap + metrics.glassHeight
+        WindowGuard.shared.barScreen = screen
         WindowGuard.shared.setReservedHeight(keepClear ? barTop + 4 : 0)
     }
 
@@ -194,16 +195,28 @@ final class BarController {
             pointerMonitors.append(local)
         }
         // Safety net for moves no monitor reports.
-        pointerTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+        pointerTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updatePointer() }
         }
     }
 
     private func updatePointer() {
+        followPointerIfNeeded()
         guard let panel else { return }
         let inside = visibility.shown && (visibility.dragging || (interactiveRect?.contains(NSEvent.mouseLocation) ?? false))
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         visibility.setPointerInside(inside)
+    }
+
+    /// "Follows the pointer": like the macOS Dock, the bar moves to a screen when
+    /// you push the pointer against that screen's bottom edge.
+    private func followPointerIfNeeded() {
+        guard model.config.dock.barScreen == "pointer", NSScreen.screens.count > 1 else { return }
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }),
+              mouse.y <= screen.frame.minY + 2, screen != BarScreen.current else { return }
+        BarScreen.followed = screen
+        scheduleSync()
     }
 
     /// The Studio's "Try it" button: hide the bar and bring it back.
@@ -241,9 +254,10 @@ final class BarController {
 
     private func makePanel() -> TactPanel {
         let panel = TactPanel(contentRect: NSRect(x: 0, y: 0, width: 600, height: 120))
-        let root = DockBarView(mode: .live, visibility: visibility) { [weak self] widget in
+        var root = DockBarView(mode: .live, visibility: visibility) { [weak self] widget in
             self?.openCard(for: widget)
         }
+        root.onStackTap = { [weak self] in self?.openDownloads() }
         let host = TactHostingView(rootView: AnyView(root.withTactEnvironment().environmentObject(visibility)))
         host.sizingOptions = []
         panel.contentView = host
@@ -281,6 +295,28 @@ final class BarController {
         }
     }
 
+    private func openDownloads() {
+        guard let panel else { return }
+        let (entries, metrics) = BarLayout.make(model: model, apps: apps, fitting: BarLayout.liveFitWidth)
+        guard let index = entries.firstIndex(where: { $0.id == "stack" }) else { return }
+        let anchor = NSRect(
+            x: panel.frame.minX + metrics.margin + metrics.offset(index),
+            y: panel.frame.minY + metrics.gap,
+            width: metrics.widths[index],
+            height: metrics.glassHeight
+        )
+        let style = model.style(for: .dock)
+        CardPresenter.shared.toggle(key: "downloads", anchor: anchor, edge: .above, anchorWindow: panel) {
+            AnyView(
+                DownloadsCard()
+                    .frame(width: 270)
+                    .tactSurface(style, radius: style.radius(22), appearance: model.appearance)
+                    .padding(Layout.cardMargin)
+                    .withTactEnvironment()
+            )
+        }
+    }
+
     // MARK: Auto-hide
 
     private func startAutoHide() {
@@ -298,7 +334,7 @@ final class BarController {
     }
 
     private func autoHideTick() {
-        guard let panel, let screen = NSScreen.screens.first, !FullscreenWatcher.shared.isFullscreen else { return }
+        guard let panel, let screen = BarScreen.current, !FullscreenWatcher.shared.isFullscreen else { return }
         let mouse = NSEvent.mouseLocation
         let body = NSRect(
             x: panel.frame.minX + Layout.panelMargin,

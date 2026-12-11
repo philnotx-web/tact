@@ -30,7 +30,7 @@ final class FullscreenWatcher: ObservableObject {
             })
         }
         // Videos can go full screen inside the same app without any notification.
-        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
         check()
@@ -45,14 +45,15 @@ final class FullscreenWatcher: ObservableObject {
     /// screen, menu bar included. Maximized windows leave the menu bar free,
     /// so they don't count.
     static func frontmostFillsMainScreen() -> Bool {
-        guard let screen = NSScreen.screens.first,
+        guard let screen = BarScreen.current, let primaryHeight = NSScreen.screens.first?.frame.height,
               let front = NSWorkspace.shared.frontmostApplication,
               front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               front.bundleIdentifier != "com.apple.finder",
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
         else { return false }
         // Window bounds use top-left coordinates; the main screen starts at (0, 0).
-        let target = CGRect(x: 0, y: 0, width: screen.frame.width, height: screen.frame.height)
+        let target = CGRect(x: screen.frame.minX, y: primaryHeight - screen.frame.maxY,
+                            width: screen.frame.width, height: screen.frame.height)
         for window in windows {
             guard (window[kCGWindowOwnerPID as String] as? pid_t) == front.processIdentifier,
                   (window[kCGWindowLayer as String] as? Int) == 0,

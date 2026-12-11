@@ -92,6 +92,10 @@ final class DockAppsService: ObservableObject {
 
     private func reloadPinned() {
         prefsDate = (try? FileManager.default.attributesOfItem(atPath: Self.dockPrefs.path))?[.modificationDate] as? Date
+        if let own = TactModel.shared.config.dock.pinnedApps {
+            pinned = Self.slots(fromPaths: own)
+            return
+        }
         let domain = "com.apple.dock" as CFString
         CFPreferencesAppSynchronize(domain)
         let entries = (CFPreferencesCopyAppValue("persistent-apps" as CFString, domain) as? [[String: Any]]) ?? []
@@ -119,6 +123,178 @@ final class DockAppsService: ObservableObject {
             result.append(.app(DockApp(id: bundleID ?? url.path, name: label, url: url, bundleID: bundleID, isPinned: true)))
         }
         pinned = result
+    }
+
+    /// Slots from Tact's own list of app paths.
+    private static func slots(fromPaths paths: [String]) -> [DockSlot] {
+        var result: [DockSlot] = []
+        var spacers = 0
+        for path in paths {
+            if path == "spacer" {
+                spacers += 1
+                result.append(.spacer(spacers))
+                continue
+            }
+            let url = URL(fileURLWithPath: path)
+            guard FileManager.default.fileExists(atPath: path) else { continue }
+            let bundleID = Bundle(url: url)?.bundleIdentifier
+            guard bundleID != finderID else { continue }
+            result.append(.app(DockApp(id: bundleID ?? path, name: displayName(of: url), url: url, bundleID: bundleID, isPinned: true)))
+        }
+        return result
+    }
+
+    // MARK: Tact's own app list
+
+    /// The pinned apps as paths, copied from the macOS Dock the first time you change them.
+    private var ownList: [String] {
+        if let own = TactModel.shared.config.dock.pinnedApps { return own }
+        return pinned.map { slot in
+            switch slot {
+            case .app(let app): return app.url.path
+            case .spacer: return "spacer"
+            }
+        }
+    }
+
+    private func save(_ list: [String]) {
+        TactModel.shared.config.dock.pinnedApps = list
+        pinned = Self.slots(fromPaths: list)
+        refreshRunning()
+    }
+
+    func isPinned(_ app: DockApp) -> Bool {
+        ownList.contains(app.url.path) || app.id == Self.finderID
+    }
+
+    /// "Keep in Dock": pins a running app, at the end or at a position among the pinned apps.
+    func pin(_ app: DockApp, at index: Int? = nil) {
+        var list = ownList
+        list.removeAll { $0 == app.url.path }
+        if let index, index <= list.count { list.insert(app.url.path, at: max(0, index)) } else { list.append(app.url.path) }
+        save(list)
+    }
+
+    /// Adds an app you dropped on the Dock.
+    func pin(url: URL) {
+        guard url.pathExtension == "app" else { return }
+        var list = ownList
+        guard !list.contains(url.path), Bundle(url: url)?.bundleIdentifier != Self.finderID else { return }
+        list.append(url.path)
+        save(list)
+    }
+
+    func unpin(_ app: DockApp) {
+        var list = ownList
+        list.removeAll { $0 == app.url.path }
+        save(list)
+    }
+
+    /// Moves a pinned app past its neighbour (for dragging in the Dock).
+    func movePinned(_ app: DockApp, by offset: Int) {
+        var list = ownList
+        guard let i = list.firstIndex(of: app.url.path), list.indices.contains(i + offset) else { return }
+        list.swapAt(i, i + offset)
+        save(list)
+    }
+
+    /// Back to the macOS Dock's apps.
+    func followMacOSDock() {
+        TactModel.shared.config.dock.pinnedApps = nil
+        reloadPinned()
+        refreshRunning()
+    }
+
+    // MARK: Windows
+
+    /// The process of a running app. Apps that run from an update folder (Discord)
+    /// have no valid number in the app list; their windows know it.
+    func pid(for app: DockApp) -> pid_t? {
+        if let running = runningApp(app), running.processIdentifier > 0 { return running.processIdentifier }
+        guard let windows = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] else { return nil }
+        let prefix = app.url.deletingLastPathComponent().path
+        let name = app.url.deletingPathExtension().lastPathComponent
+        for window in windows {
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+                  (window[kCGWindowOwnerName as String] as? String) == name else { continue }
+            var buffer = [CChar](repeating: 0, count: 4096)
+            if proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 {
+                let path = String(cString: buffer)
+                if path.contains(".app/") && (path.hasPrefix(app.url.path) || path.contains("/\(name).app/") || path.hasPrefix(prefix)) {
+                    return pid
+                }
+            }
+        }
+        return nil
+    }
+
+    struct AppWindow {
+        let element: AXUIElement
+        let title: String
+        let minimized: Bool
+    }
+
+    /// The app's windows, for the menu (needs Accessibility).
+    func windows(of app: DockApp) -> [AppWindow] {
+        guard AXIsProcessTrusted(), let pid = pid(for: app) else { return [] }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value) == .success,
+              let elements = value as? [AXUIElement] else { return [] }
+        return elements.compactMap { element in
+            var role: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &role)
+            guard (role as? String) == kAXStandardWindowSubrole as String else { return nil }
+            var title: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &title)
+            var minimized: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, kAXMinimizedAttribute as CFString, &minimized)
+            let text = (title as? String).flatMap { $0.isEmpty ? nil : $0 } ?? app.name
+            return AppWindow(element: element, title: text, minimized: (minimized as? NSNumber)?.boolValue ?? false)
+        }
+    }
+
+    /// Brings one window to the front (un-minimizes it if needed).
+    func focus(_ window: AppWindow, of app: DockApp) {
+        if window.minimized {
+            AXUIElementSetAttributeValue(window.element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        }
+        AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+        AXUIElementSetAttributeValue(window.element, kAXMainAttribute as CFString, kCFBooleanTrue)
+        if let pid = pid(for: app), let running = NSRunningApplication(processIdentifier: pid) {
+            running.activate()
+        } else {
+            open(app)
+        }
+    }
+
+    // MARK: Files
+
+    /// Opens dropped files with an app.
+    func open(_ urls: [URL], with app: DockApp) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.open(urls, withApplicationAt: app.url, configuration: configuration) { _, _ in }
+    }
+
+    /// Moves dropped files to the Trash (you can put them back from there).
+    func moveToTrash(_ urls: [URL]) {
+        NSWorkspace.shared.recycle(urls) { _, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.refreshTrash() } }
+        }
+    }
+
+    static let downloadsURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads")
+
+    /// The newest files in Downloads (read only when you open the stack).
+    func newestDownloads(limit: Int = 15) -> [URL] {
+        let keys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
+        let items = (try? FileManager.default.contentsOfDirectory(at: Self.downloadsURL, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
+        func date(_ url: URL) -> Date {
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            return values?.addedToDirectoryDate ?? values?.contentModificationDate ?? .distantPast
+        }
+        return Array(items.sorted { date($0) > date($1) }.prefix(limit))
     }
 
     private func refreshRunning() {
@@ -162,6 +338,7 @@ final class DockAppsService: ObservableObject {
 
     /// Called when a setting that changes the list (running apps on/off) changes.
     func settingsChanged() {
+        reloadPinned()
         refreshRunning()
     }
 
@@ -182,7 +359,9 @@ final class DockAppsService: ObservableObject {
 
     // MARK: State
 
-    func isRunning(_ app: DockApp) -> Bool { runningIDs.contains(app.id) }
+    func isRunning(_ app: DockApp) -> Bool {
+        runningIDs.contains(app.id) || (app.bundleID != nil && runningIDs.contains(app.bundleID!))
+    }
 
     func isHidden(_ app: DockApp) -> Bool {
         runningApp(app)?.isHidden ?? false

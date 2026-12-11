@@ -64,6 +64,10 @@ struct WidgetContent: View {
         case .claudeUsage: ClaudeUsageWidget(widget: widget, form: form)
         case .unread: UnreadWidget(widget: widget, form: form)
         case .equalizer: EqualizerWidget(widget: widget, form: form)
+        case .weather: WeatherWidget(widget: widget, form: form)
+        case .clipboard: ClipboardWidget(widget: widget, form: form)
+        case .fileShelf: FileShelfWidget(widget: widget, form: form)
+        case .system: SystemWidget(widget: widget, form: form)
         }
     }
 }

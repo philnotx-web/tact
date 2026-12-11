@@ -29,6 +29,7 @@ enum Surface: String, Codable, CaseIterable, Identifiable {
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case nowPlaying, clock, nextEvent, battery, focusTimer, note
     case crypto, claudeUsage, unread, equalizer
+    case weather, clipboard, fileShelf, system
 
     var id: String { rawValue }
 
@@ -44,6 +45,10 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .claudeUsage: return "Claude Limits"
         case .unread: return "Unread"
         case .equalizer: return "Equalizer"
+        case .weather: return "Weather"
+        case .clipboard: return "Clipboard"
+        case .fileShelf: return "File Shelf"
+        case .system: return "System"
         }
     }
 
@@ -59,6 +64,10 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .claudeUsage: return "sparkle"
         case .unread: return "bell.badge"
         case .equalizer: return "waveform"
+        case .weather: return "cloud.sun"
+        case .clipboard: return "doc.on.clipboard"
+        case .fileShelf: return "tray"
+        case .system: return "cpu"
         }
     }
 
@@ -74,6 +83,10 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .claudeUsage: return "Your Claude 5-hour and weekly limits."
         case .unread: return "Unread badges from Discord, WhatsApp, Mail and more."
         case .equalizer: return "A spectrum that dances while music plays."
+        case .weather: return "Now and the next days, for the city you choose."
+        case .clipboard: return "The last texts you copied, one click to copy again."
+        case .fileShelf: return "Park files here and drag them out later."
+        case .system: return "CPU, memory and network at a glance."
         }
     }
 }
@@ -121,6 +134,10 @@ struct WidgetOptions: Codable, Equatable {
     /// eur, usd, chf …
     var currency: String?
     var eqStyle: String?
+    /// Follow the real sound (needs "System Audio Recording"). Off: a simulated beat.
+    var eqLive: Bool?
+    var weatherCity: String?
+    var shelfFiles: [String]?
 }
 
 struct CodablePoint: Codable, Equatable {

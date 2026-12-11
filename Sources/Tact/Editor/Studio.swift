@@ -71,6 +71,7 @@ final class StudioState: ObservableObject {
 struct StudioView: View {
     @EnvironmentObject private var model: TactModel
     @ObservedObject private var state = StudioState.shared
+    @ObservedObject private var onboarding = OnboardingState.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -97,6 +98,9 @@ struct StudioView: View {
             .id(state.page)
         }
         .background(StudioBackdrop())
+        .overlay {
+            if onboarding.isShown { OnboardingView().transition(.opacity) }
+        }
         .environment(\.colorScheme, .dark)
         .tint(Color(red: 0.55, green: 0.62, blue: 1))
         .onChange(of: state.page) { _, page in
@@ -646,6 +650,7 @@ private struct DockPage: View {
 
         if model.config.dock.mode == .bar {
             BarSizeCard()
+            BarScreenCard()
             StudioCard(title: "Appear", caption: "How the Dock comes in: after full screen, with auto-hide and at launch.") {
                 HStack(alignment: .center) {
                     ChipPicker(options: BarAnimation.allCases.map { .init(value: $0, title: $0.title, symbol: $0.symbol) },
@@ -686,6 +691,15 @@ private struct DockPage: View {
                     StudioToggle(title: "Hide until the pointer reaches the bottom", isOn: dock.autoHide)
                     StudioToggle(title: "Show open apps that aren't pinned", isOn: dock.barShowsRunningApps)
                     StudioToggle(title: "Show the Trash", isOn: dock.barShowsTrash)
+                    StudioToggle(title: "Show Downloads", caption: "A stack with your newest downloads, before the Trash.", isOn: dock.barShowsDownloads)
+                    if model.config.dock.pinnedApps != nil {
+                        HStack {
+                            Text("Your own app list is in use. Drag icons to sort them, right-click to keep or remove.")
+                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Use the macOS Dock's Apps") { DockAppsService.shared.followMacOSDock() }.controlSize(.small)
+                        }
+                    }
                 }
             }
         } else {
@@ -1190,25 +1204,6 @@ final class WallpaperLibrary: ObservableObject {
     }
 }
 
-// MARK: - Settings
-
-private struct SettingsPage: View {
-    @State private var section: GeneralPage = .scenes
-
-    private let sections: [GeneralPage] = [.scenes, .fonts, .themes, .haptics, .shortcuts, .system]
-
-    var body: some View {
-        ChipPicker(options: sections.map { .init(value: $0, title: $0.title, symbol: $0.symbol) }, selection: $section)
-        GeneralPageView(page: section)
-            .scrollContentBackground(.hidden)
-            .frame(minHeight: 520)
-            .background {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.04))
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-}
-
 /// Preset sizes, or any size with the slider.
 private struct BarSizeCard: View {
     @EnvironmentObject private var model: TactModel
@@ -1253,5 +1248,24 @@ private struct BarSizeCard: View {
             }
         }
         .onAppear { custom = !isPreset }
+    }
+}
+
+/// Which screen the Dock is on.
+private struct BarScreenCard: View {
+    @EnvironmentObject private var model: TactModel
+
+    var body: some View {
+        let names = NSScreen.screens.map(\.localizedName)
+        if names.count > 1 || model.config.dock.barScreen != "main" {
+            StudioCard(title: "Screen", caption: "\"Follows the pointer\" works like the macOS Dock: push the pointer against a screen's bottom edge.") {
+                ChipPicker(
+                    options: [.init(value: "main", title: "Main screen", symbol: "display"),
+                              .init(value: "pointer", title: "Follows the pointer", symbol: "cursorarrow.motionlines")]
+                        + names.map { .init(value: $0, title: $0, symbol: "display.2") },
+                    selection: $model.config.dock.barScreen
+                )
+            }
+        }
     }
 }

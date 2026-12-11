@@ -543,7 +543,11 @@ struct EqualizerWidget: View {
 
     @EnvironmentObject private var player: NowPlayingService
     @EnvironmentObject private var model: TactModel
+    @ObservedObject private var spectrum = SpectrumService.shared
     @Environment(\.tactStyle) private var style
+    @Environment(\.tactPreview) private var preview
+
+    private var useLive: Bool { (widget.options.eqLive ?? true) && spectrum.isLive }
 
     private var eqStyle: EqualizerStyle {
         EqualizerStyle(rawValue: widget.options.eqStyle ?? "") ?? .led
@@ -576,6 +580,11 @@ struct EqualizerWidget: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                Toggle("Follow the real sound", isOn: Binding(
+                    get: { widget.options.eqLive ?? true },
+                    set: { value in model.updateWidget(widget.id) { $0.options.eqLive = value } }
+                ))
+                .font(style.font(12))
                 PlaybackControls(size: 15, spacing: 14)
                     .frame(maxWidth: .infinity)
             }
@@ -587,57 +596,58 @@ struct EqualizerWidget: View {
         model.updateWidget(widget.id) { $0.options.eqStyle = eqStyle.next.rawValue }
     }
 
+    /// Drawn in one pass with Canvas: far cheaper than one view per bar or LED.
     private func spectrum(bands: Int) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing)) { context in
-            let levels = BeatModel.levels(bands: bands, at: context.date, playing: playing, seed: widget.id.hashValue & 0xF)
-            GeometryReader { geo in
-                switch eqStyle {
-                case .bars: bars(levels, in: geo.size, mirrored: false)
-                case .mirror: bars(levels, in: geo.size, mirrored: true)
-                case .led: led(levels, in: geo.size)
+        let paused = !playing || preview
+        return TimelineView(.animation(minimumInterval: 1 / 24, paused: paused)) { context in
+            let levels: [Double] = {
+                if preview { return BeatModel.levels(bands: bands, at: Date(timeIntervalSinceReferenceDate: 1.3), playing: true) }
+                if useLive { return spectrum.levels(count: bands) }
+                return BeatModel.levels(bands: bands, at: context.date, playing: playing, seed: widget.id.hashValue & 0xF)
+            }()
+            let accent = style.accentTint
+            let dim = Color.primary.opacity(0.08)
+            let mode = eqStyle
+            Canvas { canvas, size in
+                Self.draw(levels, mode: mode, accent: accent, dim: dim, in: canvas, size: size)
+            }
+        }
+    }
+
+    private static func draw(_ levels: [Double], mode: EqualizerStyle, accent: Color, dim: Color, in canvas: GraphicsContext, size: CGSize) {
+        let count = CGFloat(levels.count)
+        guard count > 0 else { return }
+        switch mode {
+        case .bars, .mirror:
+            let gap = max(2, size.width / count * 0.3)
+            let width = max(1, (size.width - gap * (count - 1)) / count)
+            let shading = GraphicsContext.Shading.linearGradient(
+                Gradient(colors: [accent, accent.opacity(0.55)]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)
+            )
+            for (i, level) in levels.enumerated() {
+                let height = max(width, size.height * CGFloat(level))
+                let x = CGFloat(i) * (width + gap)
+                let y = mode == .mirror ? (size.height - height) / 2 : size.height - height
+                canvas.fill(Path(roundedRect: CGRect(x: x, y: y, width: width, height: height), cornerRadius: width / 2), with: shading)
+            }
+        case .led:
+            let segments = max(6, min(14, Int(size.height / 5)))
+            let gap = max(1.5, size.width / count * 0.22)
+            let width = max(1, (size.width - gap * (count - 1)) / count)
+            let segGap: CGFloat = 1.5
+            let segHeight = max(1, (size.height - segGap * CGFloat(segments - 1)) / CGFloat(segments))
+            for (i, level) in levels.enumerated() {
+                let lit = Int((Double(segments) * level).rounded())
+                let x = CGFloat(i) * (width + gap)
+                for s in 0..<segments {
+                    let y = size.height - CGFloat(s + 1) * segHeight - CGFloat(s) * segGap
+                    let rect = CGRect(x: x, y: y, width: width, height: segHeight)
+                    let color = s < lit ? ledColor(Double(s) / Double(segments - 1)) : dim
+                    canvas.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(color))
                 }
             }
         }
-    }
-
-    private var gradient: LinearGradient {
-        LinearGradient(colors: [style.accentTint, style.accentTint.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-    }
-
-    private func bars(_ levels: [Double], in size: CGSize, mirrored: Bool) -> some View {
-        let gap = max(2, size.width / CGFloat(levels.count) * 0.3)
-        let width = (size.width - gap * CGFloat(levels.count - 1)) / CGFloat(levels.count)
-        return HStack(alignment: mirrored ? .center : .bottom, spacing: gap) {
-            ForEach(levels.indices, id: \.self) { i in
-                Capsule()
-                    .fill(gradient)
-                    .frame(width: max(1, width), height: max(width, size.height * CGFloat(levels[i])))
-            }
-        }
-        .frame(width: size.width, height: size.height, alignment: mirrored ? .center : .bottom)
-        .animation(.easeOut(duration: 0.08), value: levels)
-    }
-
-    /// Segmented columns like a hi-fi spectrum analyser (stole.cc style).
-    private func led(_ levels: [Double], in size: CGSize) -> some View {
-        let segments = max(6, min(14, Int(size.height / 5)))
-        let gap: CGFloat = max(1.5, size.width / CGFloat(levels.count) * 0.22)
-        let width = (size.width - gap * CGFloat(levels.count - 1)) / CGFloat(levels.count)
-        let segGap: CGFloat = 1.5
-        let segHeight = (size.height - segGap * CGFloat(segments - 1)) / CGFloat(segments)
-        return HStack(alignment: .bottom, spacing: gap) {
-            ForEach(levels.indices, id: \.self) { i in
-                let lit = Int((Double(segments) * levels[i]).rounded())
-                VStack(spacing: segGap) {
-                    ForEach((0..<segments).reversed(), id: \.self) { s in
-                        RoundedRectangle(cornerRadius: 1, style: .continuous)
-                            .fill(s < lit ? Self.ledColor(Double(s) / Double(segments - 1)) : Color.primary.opacity(0.08))
-                            .frame(width: max(1, width), height: max(1, segHeight))
-                    }
-                }
-            }
-        }
-        .frame(width: size.width, height: size.height, alignment: .bottom)
     }
 
     static func ledColor(_ position: Double) -> Color {

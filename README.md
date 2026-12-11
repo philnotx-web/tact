@@ -81,6 +81,15 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
 - **Neue Materialien:** Paper, Metal, Holo, Live und LCD sowie Körnung und Highlight-Farbe. Dazu die acht Editions von stole.cc als Themes.
 - **Neues Tact-Fenster („Studio“):** Dock, Desktop, Menu Bar, Look, Wallpaper und Settings. Das Hintergrundbild lässt sich direkt in Tact wechseln.
 
+### Dazu gekommen
+
+- **Eigene App-Liste im Tact Dock:** Icons per Ziehen sortieren, „Keep in Dock“ und „Remove from Dock“ im Rechtsklick-Menü, Apps aus dem Finder auf die Leiste ziehen. „Use the macOS Dock's Apps“ setzt die Liste zurück.
+- **Rechtsklick auf eine App** zeigt ihre Fenster, ein Klick holt genau dieses Fenster. Dateien auf ein Icon ziehen öffnet sie damit, auf den Papierkorb legt sie in den Papierkorb. Neu ist ein **Downloads-Stapel**.
+- **Fenster einrasten** mit ⌘0, ⌘1/⌘2, ⌘5–⌘8 (Viertel) und beim Ziehen an Rand oder Ecke, immer über der Leiste. Andere Helfer (BetterSnapTool, Divvy, Cinch, macOS-Kacheln) erkennt Tact als Konflikt.
+- **Widgets:** Wetter (Open-Meteo), Zwischenablage, Datei-Ablage, System (CPU, RAM, Netzwerk). Der **Equalizer** folgt dem echten Ton über die Systemaudio-Aufnahme (macOS 14.2+); ohne Erlaubnis läuft ein simulierter Takt.
+- **Studio:** neue Einstellungsseiten, Einrichtungsassistent beim ersten Start, Bildschirmwahl für die Leiste (Hauptbildschirm, folgt der Maus, ein bestimmter).
+- Fensterposition prüfen: `log stream --predicate 'subsystem == "app.tact"'` zeigt, was Tact mit Fenstern tut.
+
 ## In Xcode weiterentwickeln
 
 ```bash

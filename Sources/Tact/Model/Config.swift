@@ -108,6 +108,13 @@ struct DockSettings: Codable, Equatable {
     var snapShortcuts: Bool = true
     /// Dragging a window to a screen edge or corner snaps it there (above the Dock).
     var edgeSnapping: Bool = true
+    /// Tact's own list of pinned apps (paths, "spacer" for a gap). nil: same as the macOS Dock.
+    var pinnedApps: [String]?
+    /// A stack with the newest files from Downloads, before the Trash.
+    var barShowsDownloads: Bool = true
+    /// Where the Tact Dock sits: "main", "pointer" (moves to the screen where you
+    /// push the pointer against the bottom edge) or a display's name.
+    var barScreen: String = "main"
     /// Space between the bar and the bottom edge. The pointer still reaches the bar there.
     var barBottomGap: Double = 4
     /// The system Dock's own values from before Tact hid it.
@@ -143,6 +150,9 @@ extension DockSettings {
         read(.barAnimation, &barAnimation)
         read(.snapShortcuts, &snapShortcuts)
         read(.edgeSnapping, &edgeSnapping)
+        pinnedApps = try? c.decodeIfPresent([String].self, forKey: .pinnedApps)
+        read(.barShowsDownloads, &barShowsDownloads)
+        read(.barScreen, &barScreen)
         read(.barBottomGap, &barBottomGap)
         savedAutohide = try? c.decodeIfPresent(Bool.self, forKey: .savedAutohide)
         savedAutohideDelay = try? c.decodeIfPresent(Double.self, forKey: .savedAutohideDelay)
