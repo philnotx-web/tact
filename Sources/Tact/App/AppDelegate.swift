@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WindowGuard.shared.start()
         WindowGuard.shared.startEdgeSnapping()
         FullscreenWatcher.shared.start()
+        PowerState.shared.start()
         BadgeService.shared.start()
         if model.config.dock.mode == .bar, model.config.dock.keepWindowsClear {
             WindowGuard.shared.requestPermission()
@@ -93,7 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateSpectrum() }
             .store(in: &cancellables)
-        model.$isHidden
+        PowerState.shared.$reduced
+            .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateSpectrum() }
             .store(in: &cancellables)
@@ -238,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let scene = config.scenes.first { $0.id == config.activeSceneID }
         let wantsLive = (scene?.widgets ?? []).contains { $0.isEnabled && $0.kind == .equalizer && ($0.options.eqLive ?? true) }
         let playing = NowPlayingService.shared.info?.isPlaying == true
-        SpectrumService.shared.setActive(wantsLive && playing && !model.isHidden)
+        SpectrumService.shared.setActive(wantsLive && playing && !PowerState.shared.reduced)
     }
 
     /// Turned-off shortcuts, plus the window shortcuts unless the Tact Dock uses them.

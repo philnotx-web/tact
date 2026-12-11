@@ -160,9 +160,10 @@ struct LiveMaterial: View {
     let spot: RGBA?
     let grain: Double
     @Environment(\.tactPreview) private var preview
+    @ObservedObject private var power = PowerState.shared
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 15, paused: preview)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: preview || power.reduced)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
                 if #available(macOS 15.0, *) {

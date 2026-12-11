@@ -212,7 +212,10 @@ final class SystemStatsService: ObservableObject {
         if active, timer == nil {
             sample()
             timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.sample() }
+                MainActor.assumeIsolated {
+                    guard !PowerState.shared.reduced else { return }
+                    self?.sample()
+                }
             }
         } else if !active {
             timer?.invalidate()

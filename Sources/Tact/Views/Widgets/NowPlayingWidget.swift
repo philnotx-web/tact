@@ -4,6 +4,7 @@ import AppKit
 struct NowPlayingWidget: View {
     let widget: WidgetInstance
     let form: WidgetForm
+    @ObservedObject private var power = PowerState.shared
 
     @EnvironmentObject private var player: NowPlayingService
     @Environment(\.tactStyle) private var style
@@ -105,7 +106,7 @@ struct NowPlayingWidget: View {
     }
 
     private func timeline(showsTimes: Bool) -> some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
             let elapsed = player.info?.elapsed(at: context.date) ?? 0
             let duration = player.info?.duration ?? 0
             VStack(spacing: 3) {
@@ -155,7 +156,7 @@ struct NowPlayingWidget: View {
     private func progressOverlay(side: CGFloat) -> some View {
         switch progressStyle {
         case .bar:
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
                 VStack {
                     Spacer()
                     ProgressBarView(progress: player.info?.progress(at: context.date) ?? 0, height: 3, tint: .white)
@@ -165,7 +166,7 @@ struct NowPlayingWidget: View {
                 }
             }
         case .ring:
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
                 RingView(progress: player.info?.progress(at: context.date) ?? 0, lineWidth: 2.5, tint: .white)
                     .padding(side * 0.08)
                     .shadow(color: Color.black.opacity(0.4), radius: 2)
@@ -193,7 +194,7 @@ struct NowPlayingWidget: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     if progressStyle != .hidden {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                        TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
                             ProgressBarView(progress: player.info?.progress(at: context.date) ?? 0, height: 3)
                         }
                         .padding(.top, 3)

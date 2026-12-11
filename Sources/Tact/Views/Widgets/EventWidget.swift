@@ -4,12 +4,13 @@ import AppKit
 struct EventWidget: View {
     let widget: WidgetInstance
     let form: WidgetForm
+    @ObservedObject private var power = PowerState.shared
 
     @EnvironmentObject private var calendar: CalendarService
     @Environment(\.tactStyle) private var style
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        TimelineView(.animation(minimumInterval: 30, paused: power.reduced)) { context in
             content(now: context.date)
         }
     }

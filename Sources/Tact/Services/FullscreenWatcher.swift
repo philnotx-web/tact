@@ -36,8 +36,11 @@ final class FullscreenWatcher: ObservableObject {
         check()
     }
 
+    /// For measuring: TACT_FORCE_FULLSCREEN=1 behaves as if a full-screen app ran.
+    private let forced = ProcessInfo.processInfo.environment["TACT_FORCE_FULLSCREEN"] == "1"
+
     func check() {
-        let value = Self.frontmostFillsMainScreen()
+        let value = forced || Self.frontmostFillsMainScreen()
         if value != isFullscreen { isFullscreen = value }
     }
 
@@ -65,5 +68,54 @@ final class FullscreenWatcher: ObservableObject {
             }
         }
         return false
+    }
+}
+
+/// When nobody can see Tact – a full-screen app or game runs, Tact is hidden (⌃⌥⌘T),
+/// the screens sleep or you switched users – animations, the equalizer's audio and
+/// background checks pause, so Tact costs next to nothing.
+@MainActor
+final class PowerState: ObservableObject {
+    static let shared = PowerState()
+
+    @Published private(set) var reduced = false
+
+    private var screensAsleep = false
+    private var sessionInactive = false
+    private var cancellables = Set<AnyCancellable>()
+
+    private init() {}
+
+    func start() {
+        FullscreenWatcher.shared.$isFullscreen
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
+            .store(in: &cancellables)
+        TactModel.shared.$isHidden
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
+            .store(in: &cancellables)
+        let center = NSWorkspace.shared.notificationCenter
+        let events: [(Notification.Name, (PowerState) -> Void)] = [
+            (NSWorkspace.screensDidSleepNotification, { $0.screensAsleep = true }),
+            (NSWorkspace.screensDidWakeNotification, { $0.screensAsleep = false }),
+            (NSWorkspace.sessionDidResignActiveNotification, { $0.sessionInactive = true }),
+            (NSWorkspace.sessionDidBecomeActiveNotification, { $0.sessionInactive = false })
+        ]
+        for (name, change) in events {
+            center.publisher(for: name)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    guard let self else { return }
+                    change(self)
+                    self.update()
+                }
+                .store(in: &cancellables)
+        }
+    }
+
+    private func update() {
+        let value = FullscreenWatcher.shared.isFullscreen || TactModel.shared.isHidden || screensAsleep || sessionInactive
+        guard value != reduced else { return }
+        reduced = value
+        windowLog.notice("power: \(value ? "reduced" : "normal", privacy: .public)")
     }
 }

@@ -68,6 +68,7 @@ final class WindowGuard: ObservableObject {
         if isTrusted { attachAll() } else { waitForTrust() }
         sweepTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
+                guard !PowerState.shared.reduced else { return }
                 self?.attachWindowOwners()
                 self?.checkVisibleFrame()
             }

@@ -269,7 +269,10 @@ final class BadgeService: ObservableObject {
         guard timer == nil else { return }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                guard !PowerState.shared.reduced else { return }
+                self?.refresh()
+            }
         }
     }
 

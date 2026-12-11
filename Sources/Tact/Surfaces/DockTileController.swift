@@ -24,7 +24,10 @@ final class DockTileController {
             .sink { [weak self] _ in self?.scheduleUpdate() }
             .store(in: &cancellables)
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.update() }
+            MainActor.assumeIsolated {
+                guard !PowerState.shared.reduced else { return }
+                self?.update()
+            }
         }
         scheduleUpdate()
     }

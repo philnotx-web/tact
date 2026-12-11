@@ -75,6 +75,7 @@ final class DockAppsService: ObservableObject {
         // The system Dock has no change notification: watch its preferences file.
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
+                guard !PowerState.shared.reduced else { return }
                 self?.reloadPinnedIfChanged()
                 self?.refreshTrash()
             }

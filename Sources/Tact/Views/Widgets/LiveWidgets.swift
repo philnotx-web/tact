@@ -546,6 +546,7 @@ struct EqualizerWidget: View {
     @ObservedObject private var spectrum = SpectrumService.shared
     @Environment(\.tactStyle) private var style
     @Environment(\.tactPreview) private var preview
+    @ObservedObject private var power = PowerState.shared
 
     private var useLive: Bool { (widget.options.eqLive ?? true) && spectrum.isLive }
 
@@ -598,7 +599,7 @@ struct EqualizerWidget: View {
 
     /// Drawn in one pass with Canvas: far cheaper than one view per bar or LED.
     private func spectrum(bands: Int) -> some View {
-        let paused = !playing || preview
+        let paused = !playing || preview || power.reduced
         return TimelineView(.animation(minimumInterval: 1 / 24, paused: paused)) { context in
             let levels: [Double] = {
                 if preview { return BeatModel.levels(bands: bands, at: Date(timeIntervalSinceReferenceDate: 1.3), playing: true) }
