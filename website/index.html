@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tact – eine ruhige Ebene für deinen Mac</title>
+<meta name="description" content="Tact ist eine ruhige Ebene für Dock, Schreibtisch und Menüleiste: ein eigenes Dock, eingerastete Fenster und Widgets aus Glas, Papier oder Metall. Ein Prototyp für macOS 14 und neuer.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e1013">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+
+<header class="top">
+  <div class="wrap top__inner">
+    <a class="brand" href="#" aria-label="Tact, zum Anfang">
+      <span class="mark" aria-hidden="true"><i></i><b></b></span>
+      <span>Tact</span>
+    </a>
+    <nav class="nav" aria-label="Abschnitte">
+      <a href="#dock">Dock</a>
+      <a href="#fenster">Fenster</a>
+      <a href="#widgets">Widgets</a>
+      <a href="#looks">Looks</a>
+      <a href="#privat">Privatsphäre</a>
+      <a href="#bauen" class="nav__build">Bauen</a>
+    </nav>
+  </div>
+</header>
+
+<main id="inhalt">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap">
+      <p class="label"><span class="dot" aria-hidden="true"></span>Prototyp für macOS 14 und neuer</p>
+      <h1 class="hero__name">Tact</h1>
+      <p class="hero__claim">Eine ruhige Ebene für Dock, Schreibtisch und Menüleiste.</p>
+      <p class="hero__lede">Glasflächen, die erst auffallen, wenn du sie brauchst. Gebaut in SwiftUI und AppKit, ohne Konto und ohne Tracking.</p>
+      <p class="hero__links">
+        <a href="#dock">Was Tact kann</a>
+        <a href="#bauen">So baust du es</a>
+      </p>
+    </div>
+
+    <figure class="wrap stage-wrap">
+      <div class="stage" role="img" aria-label="Das Tact Dock auf einem Schreibtisch: eine Glasleiste mit sieben App-Icons, den Widgets Now Playing, Claude Limits und Wetter, einem Downloads-Stapel und dem Papierkorb. Oben die Menüleiste mit dem aktuellen Song.">
+        <div class="wallpaper" aria-hidden="true"></div>
+
+        <div class="menubar" aria-hidden="true">
+          <span class="menubar__left">
+            <span class="mark mark--sm"><i></i><b></b></span>
+            <span class="menubar__app">Finder</span>
+            <span class="menubar__item">Ablage</span>
+            <span class="menubar__item">Bearbeiten</span>
+            <span class="menubar__item">Darstellung</span>
+          </span>
+          <span class="menubar__right">
+            <span class="menubar__np"><span class="eq eq--tiny"><i></i><i></i><i></i></span>Slow Tide – Harbor Lights</span>
+            <span>Do. 11. Dez. 21:40</span>
+          </span>
+        </div>
+
+        <div class="desk-clock glass" aria-hidden="true">
+          <span class="desk-clock__time">21:40</span>
+          <span class="desk-clock__date">Donnerstag, 11. Dezember</span>
+          <span class="desk-clock__bar"><i style="--p: .9"></i></span>
+          <span class="desk-clock__note">90 % des Tages vorbei</span>
+        </div>
+
+        <div class="dock" aria-hidden="true">
+          <div class="dock__glass glass">
+            <span class="dk app" data-name="Finder"><span class="ic ic--finder"></span><span class="run"></span></span>
+            <span class="dk app" data-name="Safari"><span class="ic ic--compass"></span><span class="run"></span></span>
+            <span class="dk app" data-name="Mail"><span class="ic ic--mail"></span><span class="badge">3</span></span>
+            <span class="dk app opt" data-name="Musik"><span class="ic ic--music"></span><span class="run"></span></span>
+            <span class="dk app opt" data-name="Notizen"><span class="ic ic--notes"></span></span>
+            <span class="dk app opt" data-name="Kalender"><span class="ic ic--cal"><b>Do</b><i>11</i></span></span>
+            <span class="dk app opt" data-name="Terminal"><span class="ic ic--term"></span><span class="run"></span></span>
+
+            <span class="dk sep"></span>
+
+            <span class="dk tile tile--wide" data-name="Now Playing">
+              <span class="np-cover"></span>
+              <span class="np-text">
+                <b>Slow Tide</b>
+                <span>Harbor Lights</span>
+                <span class="np-row"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span class="np-progress"><i></i></span></span>
+              </span>
+            </span>
+            <span class="dk tile" data-name="Claude Limits">
+              <svg class="rings" viewBox="0 0 40 40">
+                <circle class="rings__track" cx="20" cy="20" r="16"/>
+                <circle class="rings__val rings__val--week" cx="20" cy="20" r="16" pathLength="100" style="--v: 61"/>
+                <circle class="rings__track" cx="20" cy="20" r="10.5"/>
+                <circle class="rings__val" cx="20" cy="20" r="10.5" pathLength="100" style="--v: 38"/>
+              </svg>
+            </span>
+            <span class="dk tile tile--weather opt" data-name="Wetter">
+              <span class="sun"></span>
+              <b>7°</b>
+            </span>
+
+            <span class="dk sep"></span>
+
+            <span class="dk stack" data-name="Downloads"><i></i><i></i><i></i></span>
+            <span class="dk bin" data-name="Papierkorb"><span class="trash"></span></span>
+          </div>
+        </div>
+      </div>
+      <figcaption class="caption">Tact Dock · Apps, Widgets und Papierkorb auf einer Glasfläche</figcaption>
+    </figure>
+  </section>
+
+  <!-- 01 Dock -->
+  <section class="feature" id="dock">
+    <div class="wrap feature__grid">
+      <div class="feature__text">
+        <p class="label"><span class="num">01</span>Tact Dock</p>
+        <h2>Deine Apps. Deine Reihenfolge.</h2>
+        <p class="lede">Tact ersetzt das macOS-Dock durch eine eigene Leiste. Sie zeigt deine Apps, laufende Programme, Widgets und den Papierkorb.</p>
+        <ul class="points">
+          <li>Icons per Ziehen sortieren. Apps aus dem Finder auf die Leiste legen.</li>
+          <li>Ein Rechtsklick zeigt die Fenster einer App. Ein Klick holt genau dieses Fenster.</li>
+          <li>Badges von Discord, WhatsApp oder Mail erscheinen auf den Icons.</li>
+          <li>Dateien auf ein Icon ziehen öffnet sie damit. Daneben liegt ein Downloads-Stapel.</li>
+          <li>Das System-Dock blendet Tact aus. Beim Beenden kommen deine Einstellungen zurück.</li>
+        </ul>
+      </div>
+
+      <div class="feature__visual">
+        <div class="panel panel--wall" aria-hidden="true">
+          <div class="ctx glass">
+            <span class="ctx__title">Notizen</span>
+            <span class="ctx__win"><span class="win-ic"></span>Einkauf</span>
+            <span class="ctx__win"><span class="win-ic"></span>Ideen für Tact</span>
+            <span class="ctx__rule"></span>
+            <span>Remove from Dock</span>
+            <span>Hide</span>
+            <span>Show in Finder</span>
+            <span class="ctx__rule"></span>
+            <span>Quit</span>
+          </div>
+          <div class="mini-dock glass">
+            <span class="ic ic--finder"></span>
+            <span class="ic ic--mail"></span>
+            <span class="ic ic--notes is-open"></span>
+            <span class="slot"></span>
+            <span class="ic ic--music is-lifted"></span>
+            <span class="ic ic--term"></span>
+          </div>
+        </div>
+        <p class="caption">Rechtsklick wie im macOS-Dock: Fenster, Keep in Dock, Show in Finder, Quit.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 Fenster -->
+  <section class="feature feature--flip" id="fenster">
+    <div class="wrap feature__grid">
+      <div class="feature__text">
+        <p class="label"><span class="num">02</span>Fenster</p>
+        <h2>Fenster enden über der Leiste.</h2>
+        <p class="lede">Maximierte und eingerastete Fenster stoßen nie an das Dock. Tact legt sie in den Raum darüber.</p>
+        <ul class="points">
+          <li><kbd>⌘0</kbd> füllt den Bildschirm, <kbd>⌘1</kbd> und <kbd>⌘2</kbd> nehmen eine Hälfte.</li>
+          <li><kbd>⌘5</kbd> bis <kbd>⌘8</kbd> legen das Fenster in ein Viertel.</li>
+          <li>Ziehst du ein Fenster an einen Rand oder in eine Ecke, rastet es dort ein.</li>
+          <li>Auch Fenster aus BetterSnapTool, Divvy oder den macOS-Kacheln enden über der Leiste. Doppelte Kurzbefehle erkennt Tact als Konflikt.</li>
+        </ul>
+        <p class="fine">Dafür braucht Tact die Bedienungshilfen in den Systemeinstellungen.</p>
+      </div>
+
+      <div class="feature__visual">
+        <div class="snap" data-snap="1">
+          <div class="snap__screen panel panel--wall" aria-hidden="true">
+            <span class="snap__menubar"></span>
+            <div class="snap__area">
+              <div class="snap__win">
+                <span class="snap__bar"><i></i><i></i><i></i></span>
+                <span class="snap__lines"><i></i><i></i><i></i></span>
+              </div>
+            </div>
+            <span class="snap__dock glass"><i></i><i></i><i></i><i></i><i></i><b></b><i></i></span>
+          </div>
+          <div class="snap__keys" role="group" aria-label="Kurzbefehl ausprobieren">
+            <button type="button" data-key="0" aria-pressed="false"><kbd>⌘0</kbd><span>Ganz</span></button>
+            <button type="button" data-key="1" aria-pressed="true"><kbd>⌘1</kbd><span>Links</span></button>
+            <button type="button" data-key="2" aria-pressed="false"><kbd>⌘2</kbd><span>Rechts</span></button>
+            <button type="button" data-key="5" aria-pressed="false"><kbd>⌘5</kbd><span>Oben links</span></button>
+            <button type="button" data-key="6" aria-pressed="false"><kbd>⌘6</kbd><span>Unten links</span></button>
+            <button type="button" data-key="7" aria-pressed="false"><kbd>⌘7</kbd><span>Oben rechts</span></button>
+            <button type="button" data-key="8" aria-pressed="false"><kbd>⌘8</kbd><span>Unten rechts</span></button>
+          </div>
+        </div>
+        <p class="caption">Tippe auf einen Kurzbefehl. Das Fenster bleibt immer über dem Dock.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 Widgets -->
+  <section class="feature feature--wide" id="widgets">
+    <div class="wrap">
+      <div class="feature__head">
+        <p class="label"><span class="num">03</span>Widgets</p>
+        <h2>Kleine Dinge, an ihrem Platz.</h2>
+        <p class="lede">Jedes Widget kann ins Dock, auf den Schreibtisch oder in die Menüleiste. Auf dem Schreibtisch liegen sie hinter allen Fenstern und rasten beim Ziehen mit <kbd>⌥</kbd> sanft ein.</p>
+      </div>
+
+      <div class="widgets panel panel--wall">
+        <article class="w w--np glass">
+          <div class="w__body">
+            <span class="np-cover np-cover--lg" aria-hidden="true"></span>
+            <div class="w__np">
+              <p class="w__kicker">Now Playing</p>
+              <p class="w__title">Slow Tide</p>
+              <p class="w__sub">Harbor Lights</p>
+              <div class="eq eq--lg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="np-progress np-progress--lg" aria-hidden="true"><i></i></div>
+            </div>
+          </div>
+          <p class="w__cap"><b>Now Playing.</b> Musik und Videos aus jeder App, auch YouTube im Browser. Der Equalizer folgt dem echten Ton.</p>
+        </article>
+
+        <article class="w glass">
+          <div class="w__body w__body--center">
+            <svg class="rings rings--lg" viewBox="0 0 40 40" aria-hidden="true">
+              <circle class="rings__track" cx="20" cy="20" r="16"/>
+              <circle class="rings__val rings__val--week" cx="20" cy="20" r="16" pathLength="100" style="--v: 61"/>
+              <circle class="rings__track" cx="20" cy="20" r="10.5"/>
+              <circle class="rings__val" cx="20" cy="20" r="10.5" pathLength="100" style="--v: 38"/>
+            </svg>
+            <dl class="w__stats">
+              <div><dt>5 hours</dt><dd>38 %</dd></div>
+              <div><dt>Week</dt><dd>61 %</dd></div>
+            </dl>
+          </div>
+          <p class="w__cap"><b>Claude Limits.</b> Fünf Stunden und Woche, über die Anmeldung von Claude Code.</p>
+        </article>
+
+        <article class="w glass">
+          <div class="w__body">
+            <p class="w__kicker">BTC · 24 h</p>
+            <p class="w__big">+1,8 %</p>
+            <svg class="spark" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 26 L10 24 L18 27 L28 20 L36 22 L46 15 L54 18 L64 13 L72 16 L82 10 L90 14 L100 8 L110 11 L120 6"/>
+            </svg>
+          </div>
+          <p class="w__cap"><b>Crypto.</b> Bitcoin und andere Coins, mit den letzten 24 Stunden.</p>
+        </article>
+
+        <article class="w glass">
+          <div class="w__body">
+            <p class="w__kicker">Berlin</p>
+            <p class="w__big">7°</p>
+            <ul class="days" aria-hidden="true">
+              <li><span>Fr</span><b>8°</b></li>
+              <li><span>Sa</span><b>6°</b></li>
+              <li><span>So</span><b>4°</b></li>
+              <li><span>Mo</span><b>5°</b></li>
+            </ul>
+          </div>
+          <p class="w__cap"><b>Wetter.</b> Jetzt und die nächsten Tage, für die Stadt, die du wählst.</p>
+        </article>
+
+        <article class="w glass">
+          <div class="w__body">
+            <p class="w__kicker">Zwischenablage</p>
+            <ul class="clips" aria-hidden="true">
+              <li>./build.sh --run</li>
+              <li>Treffen um 14 Uhr</li>
+              <li>Edition Black, Körnung 0,09</li>
+            </ul>
+          </div>
+          <p class="w__cap"><b>Zwischenablage.</b> Die letzten kopierten Texte. Ein Klick kopiert erneut.</p>
+        </article>
+
+        <article class="w glass">
+          <div class="w__body">
+            <p class="w__kicker">Datei-Ablage</p>
+            <ul class="files" aria-hidden="true">
+              <li><i class="f f--pdf"></i>Entwurf.pdf</li>
+              <li><i class="f f--img"></i>Cover.png</li>
+              <li><i class="f f--txt"></i>Notiz.txt</li>
+            </ul>
+          </div>
+          <p class="w__cap"><b>Datei-Ablage.</b> Dateien hier parken und später herausziehen.</p>
+        </article>
+
+        <article class="w glass">
+          <div class="w__body">
+            <p class="w__kicker">System</p>
+            <ul class="meters" aria-hidden="true">
+              <li><span>CPU</span><i style="--p: .23"></i><b>23 %</b></li>
+              <li><span>RAM</span><i style="--p: .58"></i><b>58 %</b></li>
+              <li><span>Netz</span><i style="--p: .12"></i><b>1,2 MB/s</b></li>
+            </ul>
+          </div>
+          <p class="w__cap"><b>System.</b> CPU, Speicher und Netzwerk auf einen Blick.</p>
+        </article>
+      </div>
+
+      <p class="also">Außerdem: Uhr mit Tagesfortschritt, Nächster Termin mit Join-Button, Batterie, Fokus-Timer, Notiz und Unread für App-Badges. Szenen wie Work, Evening und Present merken sich, welches Widget wo liegt.</p>
+    </div>
+  </section>
+
+  <!-- 04 Looks -->
+  <section class="feature feature--wide" id="looks">
+    <div class="wrap">
+      <div class="feature__head">
+        <p class="label"><span class="num">04</span>Looks</p>
+        <h2>Glas, Papier oder Metall.</h2>
+        <p class="lede">Standard ist Liquid Glass, wie macOS selbst. Daneben gibt es fünf Materialien und die acht Editions von stole.cc: bedrucktes Papier mit Körnung und einer einzigen Schmuckfarbe.</p>
+      </div>
+
+      <div class="looks">
+        <div class="looks__stage panel panel--wall">
+          <div class="look-preview" data-look="glass">
+            <div class="lp-widget surface">
+              <span class="np-cover np-cover--md" aria-hidden="true"></span>
+              <div class="lp-text">
+                <p class="lp-kicker">Now Playing</p>
+                <p class="lp-title">Slow Tide</p>
+                <p class="lp-sub">Harbor Lights</p>
+                <div class="lp-progress" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="eq eq--spot" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="lp-bar surface" aria-hidden="true">
+              <span class="ic ic--finder"></span>
+              <span class="ic ic--compass"></span>
+              <span class="ic ic--notes"></span>
+              <span class="lp-sep"></span>
+              <span class="lp-ring"><svg viewBox="0 0 40 40"><circle class="rings__track" cx="20" cy="20" r="14"/><circle class="rings__val" cx="20" cy="20" r="14" pathLength="100" style="--v: 38"/></svg></span>
+              <span class="lp-temp">7°</span>
+              <span class="lp-sep"></span>
+              <span class="trash"></span>
+            </div>
+          </div>
+          <p class="looks__name" aria-live="polite"><b data-look-name>Liquid Glass</b> <span data-look-note>Das Glas von macOS, klar und ruhig.</span></p>
+        </div>
+
+        <div class="looks__pick">
+          <p class="pick__label">Materialien</p>
+          <div class="swatches swatches--3" role="group" aria-label="Materialien">
+            <button type="button" class="swatch" data-look="glass" aria-pressed="true" data-name="Liquid Glass" data-note="Das Glas von macOS, klar und ruhig."><span class="sw surface"></span><span class="sw__name">Liquid Glass</span></button>
+            <button type="button" class="swatch" data-look="paper" aria-pressed="false" data-name="Paper" data-note="Flache Farbe, Körnung und ein weicher Glanz von oben."><span class="sw surface"></span><span class="sw__name">Paper</span></button>
+            <button type="button" class="swatch" data-look="metal" aria-pressed="false" data-name="Metal" data-note="Gebürstetes Metall mit feinen Linien."><span class="sw surface"></span><span class="sw__name">Metal</span></button>
+            <button type="button" class="swatch" data-look="holo" aria-pressed="false" data-name="Holo" data-note="Der Regenbogenschimmer einer CD."><span class="sw surface"></span><span class="sw__name">Holo</span></button>
+            <button type="button" class="swatch" data-look="live" aria-pressed="false" data-name="Live" data-note="Ein Farbfeld, das langsam wandert."><span class="sw surface"></span><span class="sw__name">Live</span></button>
+            <button type="button" class="swatch" data-look="lcd" aria-pressed="false" data-name="LCD" data-note="Ein beleuchtetes Display mit Punktraster."><span class="sw surface"></span><span class="sw__name">LCD</span></button>
+          </div>
+
+          <p class="pick__label">Editions von stole.cc</p>
+          <div class="swatches" role="group" aria-label="Editions von stole.cc">
+            <button type="button" class="swatch" data-look="silver" aria-pressed="false" data-name="Silver" data-note="Helles Papier, orange Schmuckfarbe."><span class="sw surface"></span><span class="sw__name">Silver</span></button>
+            <button type="button" class="swatch" data-look="black" aria-pressed="false" data-name="Black" data-note="Schwarzes Papier, warmes Orange. Diese Seite ist darin gesetzt."><span class="sw surface"></span><span class="sw__name">Black</span></button>
+            <button type="button" class="swatch" data-look="ice" aria-pressed="false" data-name="Ice" data-note="Frostiges Blau mit Pink."><span class="sw surface"></span><span class="sw__name">Ice</span></button>
+            <button type="button" class="swatch" data-look="bootleg" aria-pressed="false" data-name="Bootleg" data-note="Wie kopiert: grobe Körnung, rote Tinte."><span class="sw surface"></span><span class="sw__name">Bootleg</span></button>
+            <button type="button" class="swatch" data-look="ultraviolet" aria-pressed="false" data-name="Ultraviolet" data-note="Tiefes Violett, leuchtendes Magenta, runde Schrift."><span class="sw surface"></span><span class="sw__name">Ultraviolet</span></button>
+            <button type="button" class="swatch" data-look="anaglyph" aria-pressed="false" data-name="Anaglyph" data-note="Rot und Cyan, wie eine 3D-Brille."><span class="sw surface"></span><span class="sw__name">Anaglyph</span></button>
+            <button type="button" class="swatch" data-look="pinknoise" aria-pressed="false" data-name="Pink Noise" data-note="Fast schwarz, mit Pink."><span class="sw surface"></span><span class="sw__name">Pink Noise</span></button>
+            <button type="button" class="swatch" data-look="aero" aria-pressed="false" data-name="Aero" data-note="Klares Glas mit grünblauem Schein."><span class="sw surface"></span><span class="sw__name">Aero</span></button>
+          </div>
+
+          <p class="fine">Dazu Tönung, Eckenrundung, Rahmen, Schatten, Körnung und eine Highlight-Farbe. Eigene Schriften als .otf oder .ttf. Themes lassen sich als .json teilen. Jede Ebene erbt von der darüber: alles, dann Dock, Desktop oder Menüleiste, dann das einzelne Widget. Ein Rechtsklick setzt einen Wert zurück.</p>
+          <p class="fine">Eingestellt wird alles im Studio, dem Fenster von Tact: Dock, Desktop, Menu Bar, Look, Wallpaper und Settings.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 Privatsphäre -->
+  <section class="feature feature--wide" id="privat">
+    <div class="wrap">
+      <div class="feature__head">
+        <p class="label"><span class="num">05</span>Privatsphäre</p>
+        <h2>Bleibt auf deinem Mac.</h2>
+      </div>
+      <div class="privacy">
+        <div class="pv">
+          <h3>Kein Konto</h3>
+          <p>Tact braucht keine Anmeldung. Deine Einstellungen liegen in einer Datei auf deinem Mac.</p>
+        </div>
+        <div class="pv">
+          <h3>Kein Tracking</h3>
+          <p>Keine Analyse, keine Werbung, kein Server von Tact. Ins Netz gehen nur Widgets, die Daten von außen brauchen, wie Wetter, Crypto und Claude Limits. Nach deinem Standort fragt Tact nie.</p>
+        </div>
+        <div class="pv">
+          <h3>Zwischenablage nur im Speicher</h3>
+          <p>Die letzten Texte bleiben im Arbeitsspeicher, solange ein Zwischenablage-Widget existiert. Nichts wird gespeichert. Passwörter aus Passwort-Managern überspringt Tact.</p>
+        </div>
+        <div class="pv">
+          <h3>Nichts vom Ton aufgezeichnet</h3>
+          <p>Der Equalizer macht aus jedem Klangblock 24 Zahlen und verwirft ihn sofort. Ohne Erlaubnis läuft ein simulierter Takt.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 Bauen -->
+  <section class="feature feature--wide" id="bauen">
+    <div class="wrap">
+      <div class="feature__head">
+        <p class="label"><span class="num">06</span>Bauen</p>
+        <h2>Ein Prototyp. Du baust ihn selbst.</h2>
+        <p class="lede">Es gibt keinen Download und keinen Preis. Tact ist ad-hoc signiert und nicht notarisiert. Du baust es aus dem Quellcode auf deinem Mac.</p>
+      </div>
+
+      <ol class="steps">
+        <li class="step glass">
+          <p class="step__n">1</p>
+          <h3>Werkzeuge</h3>
+          <p>Xcode oder nur die Command Line Tools. Mit Xcode 26 gibt es echtes Liquid Glass, sonst nutzt Tact Vibrancy.</p>
+          <div class="code"><code>xcode-select --install</code><button type="button" class="copy" data-copy="xcode-select --install">Kopieren</button></div>
+        </li>
+        <li class="step glass">
+          <p class="step__n">2</p>
+          <h3>Bauen</h3>
+          <p>Im Ordner des Projekts. Das ergibt <code>build/Tact.app</code> und eine DMG.</p>
+          <div class="code"><code>./build.sh</code><button type="button" class="copy" data-copy="./build.sh">Kopieren</button></div>
+          <p class="fine"><code>./build.sh --run</code> startet Tact danach. <code>./build.sh --install</code> kopiert es nach <code>/Applications</code>.</p>
+        </li>
+        <li class="step glass">
+          <p class="step__n">3</p>
+          <h3>Erlauben</h3>
+          <p>macOS fragt nur, wenn eine Funktion es braucht. Ohne Freigabe fehlt nur diese eine Sache.</p>
+          <ul class="perms">
+            <li><b>Bedienungshilfen</b> für das Einrasten der Fenster</li>
+            <li><b>Kalender</b> für Nächster Termin</li>
+            <li><b>Systemaudio</b> für den echten Equalizer, ab macOS 14.2</li>
+          </ul>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <p class="brand brand--foot"><span class="mark" aria-hidden="true"><i></i><b></b></span><span>Tact</span></p>
+    <div class="foot__text">
+      <p>Ein Prototyp, Dezember 2026. Now Playing nutzt den MediaRemoteAdapter von Jonas van den Berg (BSD-3-Clause).</p>
+      <p>Diese Seite lädt nichts von fremden Servern und setzt keine Cookies. Gesetzt in der Edition Black von <a href="https://stole.cc">stole.cc</a>.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
