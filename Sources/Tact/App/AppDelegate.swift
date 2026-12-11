@@ -1,0 +1,236 @@
+import AppKit
+import Combine
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var model: TactModel { TactModel.shared }
+    private var editor: EditorWindowController?
+    private var desktop: DesktopController?
+    private var shelf: ShelfController?
+    private var bar: BarController?
+    private var menuBar: MenuBarController?
+    private var dockTile: DockTileController?
+    private var cancellables = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = MainMenu.build(target: self)
+        applyActivationPolicy()
+
+        FontLibrary.shared.registerImportedFonts(fileNames: model.config.importedFonts)
+        NowPlayingService.shared.start()
+        CalendarService.shared.start()
+        BatteryService.shared.start()
+        DockAppsService.shared.start()
+        WindowGuard.shared.start()
+        WindowGuard.shared.startEdgeSnapping()
+        FullscreenWatcher.shared.start()
+        BadgeService.shared.start()
+        if model.config.dock.mode == .bar, model.config.dock.keepWindowsClear {
+            WindowGuard.shared.requestPermission()
+        }
+
+        desktop = DesktopController(model: model)
+        shelf = ShelfController(model: model)
+        bar = BarController(model: model)
+        menuBar = MenuBarController(model: model, appDelegate: self)
+        dockTile = DockTileController(model: model)
+
+        HotKeyCenter.shared.onAction = { [weak self] action in
+            self?.perform(action)
+        }
+        HotKeyCenter.shared.apply(disabled: self.disabledHotKeys(model.config))
+
+        model.$config
+            .map(\.general)
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.applyActivationPolicy()
+            }
+            .store(in: &cancellables)
+
+        model.$config
+            .compactMap { [weak self] config in self?.disabledHotKeys(config) }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { disabled in HotKeyCenter.shared.apply(disabled: disabled) }
+            .store(in: &cancellables)
+
+        // Another app may let go of ⌘0/1/2 later (after you remove them there).
+        HotKeyCenter.shared.checkSnapConflicts()
+        Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                HotKeyCenter.shared.checkSnapConflicts()
+                guard let self, !HotKeyCenter.shared.taken.isEmpty else { return }
+                HotKeyCenter.shared.apply(disabled: self.disabledHotKeys(TactModel.shared.config))
+            }
+        }
+
+        model.$config
+            .map { config -> [WidgetInstance] in
+                let scene = config.scenes.first { $0.id == config.activeSceneID }
+                return (scene?.widgets ?? []).filter(\.isEnabled)
+            }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { widgets in
+                let crypto = widgets.filter { $0.kind == .crypto }
+                let coins = Set(crypto.flatMap { $0.options.cryptoCoins ?? ["bitcoin"] })
+                CryptoService.shared.configure(coins: coins, currency: crypto.first?.options.currency ?? "eur")
+                ClaudeUsageService.shared.setActive(widgets.contains { $0.kind == .claudeUsage })
+            }
+            .store(in: &cancellables)
+
+        if model.config.general.openEditorAtLaunch {
+            showEditor(nil)
+        }
+        DebugSnapshot.runIfRequested()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        bar?.prepareForQuit()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { showEditor(nil) }
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        if let info = NowPlayingService.shared.info {
+            let title = NSMenuItem(title: Fmt.truncate(info.title, to: 36), action: nil, keyEquivalent: "")
+            title.isEnabled = false
+            menu.addItem(title)
+            if !info.artist.isEmpty {
+                let artist = NSMenuItem(title: Fmt.truncate(info.artist, to: 36), action: nil, keyEquivalent: "")
+                artist.isEnabled = false
+                menu.addItem(artist)
+            }
+            menu.addItem(.separator())
+            menu.addItem(withTitle: info.isPlaying ? "Pause" : "Play", action: #selector(togglePlayback(_:)), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Next", action: #selector(nextTrack(_:)), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Previous", action: #selector(previousTrack(_:)), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+        }
+        let scenes = NSMenuItem(title: "Scene", action: nil, keyEquivalent: "")
+        let sceneMenu = NSMenu()
+        for scene in model.config.scenes {
+            let item = NSMenuItem(title: scene.name, action: #selector(selectScene(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = scene.id
+            item.state = scene.id == model.config.activeSceneID ? .on : .off
+            sceneMenu.addItem(item)
+        }
+        scenes.submenu = sceneMenu
+        menu.addItem(scenes)
+        menu.addItem(withTitle: model.isHidden ? "Show Tact Surfaces" : "Hide Tact Surfaces", action: #selector(toggleHidden(_:)), keyEquivalent: "").target = self
+        return menu
+    }
+
+    // MARK: Actions
+
+    @objc func showEditor(_ sender: Any?) {
+        if editor == nil {
+            editor = EditorWindowController(model: model)
+        }
+        WallpaperProvider.shared.refresh()
+        editor?.showWindow(nil)
+        editor?.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    /// ⌘H: fades Tact's window out, then hides the app. Dock, widgets and cards stay.
+    @objc func hideTact(_ sender: Any?) {
+        let windows = NSApp.windows.filter { $0.isVisible && !($0 is TactPanel) }
+        guard !windows.isEmpty else {
+            NSApp.hide(nil)
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            windows.forEach { $0.animator().alphaValue = 0 }
+        }, completionHandler: {
+            MainActor.assumeIsolated {
+                NSApp.hide(nil)
+                windows.forEach { $0.alphaValue = 1 }
+            }
+        })
+    }
+
+    func applicationWillUnhide(_ notification: Notification) {
+        for window in NSApp.windows where !(window is TactPanel) {
+            window.alphaValue = 0
+        }
+    }
+
+    func applicationDidUnhide(_ notification: Notification) {
+        let windows = NSApp.windows.filter { !($0 is TactPanel) }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            windows.forEach { $0.animator().alphaValue = 1 }
+        }
+    }
+
+    @objc func togglePlayback(_ sender: Any?) {
+        NowPlayingService.shared.togglePlayPause()
+    }
+
+    @objc func nextTrack(_ sender: Any?) {
+        NowPlayingService.shared.next()
+    }
+
+    @objc func previousTrack(_ sender: Any?) {
+        NowPlayingService.shared.previous()
+    }
+
+    @objc func selectScene(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        model.activateScene(id)
+    }
+
+    @objc func toggleHidden(_ sender: Any?) {
+        model.isHidden.toggle()
+        Haptics.play(model.config.general.hapticSurface)
+    }
+
+    private func perform(_ action: HotKeyAction) {
+        switch action {
+        case .toggleVisibility:
+            toggleHidden(nil)
+        case .openEditor:
+            showEditor(nil)
+        case .nextScene:
+            model.activateNextScene()
+        case .playPause:
+            NowPlayingService.shared.togglePlayPause()
+        case .snapFull, .snapLeft, .snapRight, .snapTopLeft, .snapBottomLeft, .snapTopRight, .snapBottomRight:
+            if let placement = action.placement { WindowGuard.shared.snapFrontWindow(placement) }
+        }
+    }
+
+    /// Turned-off shortcuts, plus the window shortcuts unless the Tact Dock uses them.
+    private func disabledHotKeys(_ config: TactConfig) -> Set<String> {
+        var disabled = Set(config.general.disabledHotKeys)
+        let snapping = config.dock.mode == .bar && config.dock.isEnabled && config.dock.snapShortcuts
+        if !snapping {
+            disabled.formUnion(HotKeyAction.allCases.filter(\.isSnap).map(\.rawValue))
+        }
+        return disabled
+    }
+
+    private func applyActivationPolicy() {
+        let policy: NSApplication.ActivationPolicy = model.config.general.showsInDock ? .regular : .accessory
+        if NSApp.activationPolicy() != policy {
+            NSApp.setActivationPolicy(policy)
+        }
+    }
+}

@@ -1,0 +1,648 @@
+import SwiftUI
+import AppKit
+
+// MARK: - Crypto
+
+struct CryptoWidget: View {
+    let widget: WidgetInstance
+    let form: WidgetForm
+
+    @EnvironmentObject private var crypto: CryptoService
+    @Environment(\.tactStyle) private var style
+
+    private var coins: [String] { widget.options.cryptoCoins ?? ["bitcoin"] }
+    private var primary: String { coins.first ?? "bitcoin" }
+
+    var body: some View {
+        switch form {
+        case .desktop:
+            if widget.size == .small { small } else { list(rows: 3).padding(16) }
+        case .tile(let side):
+            if widget.size == .small { tile(side) } else { wideTile(side) }
+        case .card:
+            VStack(alignment: .leading, spacing: 12) {
+                list(rows: 6)
+                Text("Prices from CoinGecko, every 90 seconds.")
+                    .font(style.font(11))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(16)
+        }
+    }
+
+    private func changeColor(_ change: Double) -> Color { change >= 0 ? .green : .red }
+
+    private func changeText(_ change: Double) -> String {
+        String(format: "%@%.1f%%", change >= 0 ? "+" : "−", abs(change))
+    }
+
+    private var small: some View {
+        let quote = crypto.quotes[primary]
+        return VStack(alignment: .leading, spacing: 4) {
+            WidgetCaption(symbol: "bitcoinsign.circle", text: CryptoService.name(primary))
+            Spacer(minLength: 0)
+            Text(quote.map { crypto.formatted($0.price) } ?? "–")
+                .font(style.font(26, .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText())
+            if let quote {
+                Text(changeText(quote.change24h) + " · 24h")
+                    .font(style.font(12, .medium))
+                    .foregroundStyle(changeColor(quote.change24h))
+            }
+            Sparkline(values: crypto.history[primary] ?? [], tint: changeColor(quote?.change24h ?? 0))
+                .frame(height: 30)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func list(rows: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(coins.prefix(rows), id: \.self) { id in
+                let quote = crypto.quotes[id]
+                HStack(spacing: 10) {
+                    Text(CryptoService.ticker(id))
+                        .font(style.titleFont(13))
+                        .frame(width: 44, alignment: .leading)
+                    Sparkline(values: crypto.history[id] ?? [], tint: changeColor(quote?.change24h ?? 0))
+                        .frame(height: 20)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(quote.map { crypto.formatted($0.price) } ?? "–")
+                            .font(style.font(13, .semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                        if let quote {
+                            Text(changeText(quote.change24h))
+                                .font(style.font(11, .medium))
+                                .foregroundStyle(changeColor(quote.change24h))
+                        }
+                    }
+                    .frame(minWidth: 92, alignment: .trailing)
+                }
+            }
+            if crypto.failed && crypto.quotes.isEmpty {
+                Text("Can't reach CoinGecko right now.")
+                    .font(style.font(12))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func tile(_ side: CGFloat) -> some View {
+        let quote = crypto.quotes[primary]
+        return VStack(spacing: side * 0.02) {
+            Text(CryptoService.ticker(primary))
+                .font(style.font(side * 0.15, .bold))
+                .foregroundStyle(.secondary)
+            Text(quote.map { crypto.compact($0.price) } ?? "–")
+                .font(style.font(side * 0.2, .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            if let quote {
+                Text(changeText(quote.change24h))
+                    .font(style.font(side * 0.14, .semibold))
+                    .foregroundStyle(changeColor(quote.change24h))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .padding(side * 0.08)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func wideTile(_ side: CGFloat) -> some View {
+        let quote = crypto.quotes[primary]
+        return HStack(spacing: side * 0.14) {
+            Image(systemName: "bitcoinsign.circle.fill")
+                .font(.system(size: side * 0.42))
+                .foregroundStyle(Color.orange)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(quote.map { crypto.formatted($0.price) } ?? "–")
+                    .font(style.titleFont(max(11, side * 0.24)))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if let quote {
+                    Text(changeText(quote.change24h) + " · 24h")
+                        .font(style.font(max(10, side * 0.17), .medium))
+                        .foregroundStyle(changeColor(quote.change24h))
+                        .lineLimit(1)
+                }
+                Sparkline(values: crypto.history[primary] ?? [], tint: changeColor(quote?.change24h ?? 0))
+                    .frame(height: side * 0.14)
+            }
+        }
+        .padding(.horizontal, side * 0.16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// A small line chart of recent values.
+struct Sparkline: View {
+    let values: [Double]
+    var tint: Color = .accentColor
+
+    var body: some View {
+        GeometryReader { geo in
+            if values.count >= 2, let low = values.min(), let high = values.max() {
+                let range = max(high - low, high * 0.0005)
+                Path { path in
+                    for (i, value) in values.enumerated() {
+                        let x = geo.size.width * CGFloat(i) / CGFloat(values.count - 1)
+                        let y = geo.size.height * (1 - CGFloat((value - low) / range))
+                        if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+                    }
+                }
+                .stroke(tint, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            } else {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: geo.size.height / 2))
+                    path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height / 2))
+                }
+                .stroke(Color.primary.opacity(0.15), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            }
+        }
+    }
+}
+
+// MARK: - Claude limits
+
+struct ClaudeUsageWidget: View {
+    let widget: WidgetInstance
+    let form: WidgetForm
+
+    @EnvironmentObject private var usage: ClaudeUsageService
+    @Environment(\.tactStyle) private var style
+
+    static let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
+
+    private func tint(_ used: Double) -> Color {
+        used >= 0.9 ? .red : (used >= 0.7 ? .orange : Self.claudeOrange)
+    }
+
+    private func percent(_ window: ClaudeUsageService.Window?) -> String {
+        window.map { "\(Int(($0.used * 100).rounded()))%" } ?? "–"
+    }
+
+    private func resetText(_ window: ClaudeUsageService.Window?) -> String {
+        guard let reset = window?.resetsAt else { return "" }
+        return "resets in " + Fmt.shortCountdown(to: reset, from: Date())
+    }
+
+    var body: some View {
+        switch form {
+        case .desktop:
+            if widget.size == .small { small } else { medium }
+        case .tile(let side):
+            if widget.size == .small { tile(side) } else { wideTile(side) }
+        case .card:
+            VStack(alignment: .leading, spacing: 14) {
+                medium.frame(height: 130)
+                HStack {
+                    if let updated = usage.updatedAt {
+                        Text("Updated \(Fmt.time(updated))")
+                            .font(style.font(11))
+                            .foregroundStyle(.tertiary)
+                    }
+                    Spacer()
+                    Button("Refresh") { usage.refresh() }
+                        .controlSize(.small)
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    @ViewBuilder
+    private var stateMessage: some View {
+        switch usage.state {
+        case .notSignedIn: Text("Sign in to Claude Code to see your limits.")
+        case .expired: Text("Open Claude Code once to renew its login.")
+        case .failed: Text("Couldn't load your usage.")
+        default: EmptyView()
+        }
+    }
+
+    private var hasData: Bool { usage.fiveHour != nil || usage.weekly != nil }
+
+    private func ring(_ window: ClaudeUsageService.Window?, title: String, size: CGFloat) -> some View {
+        VStack(spacing: 6) {
+            ZStack {
+                RingView(progress: window?.used ?? 0, lineWidth: size * 0.09, tint: tint(window?.used ?? 0))
+                Text(percent(window))
+                    .font(style.font(size * 0.24, .semibold))
+                    .monospacedDigit()
+            }
+            .frame(width: size, height: size)
+            VStack(spacing: 0) {
+                Text(title).font(style.font(12, .medium))
+                Text(resetText(window))
+                    .font(style.font(10))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            WidgetCaption(symbol: "sparkle", text: "Claude")
+            Spacer(minLength: 0)
+            if hasData {
+                usageRow("5 hours", usage.fiveHour)
+                usageRow("This week", usage.weekly)
+            } else {
+                stateMessage
+                    .font(style.font(12))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func usageRow(_ title: String, _ window: ClaudeUsageService.Window?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(style.font(12, .medium))
+                Spacer()
+                Text(percent(window))
+                    .font(style.font(13, .semibold))
+                    .monospacedDigit()
+            }
+            ProgressBarView(progress: window?.used ?? 0, height: 5, tint: tint(window?.used ?? 0))
+                .frame(height: 5)
+            Text(resetText(window))
+                .font(style.font(10))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var medium: some View {
+        HStack(spacing: 24) {
+            if hasData {
+                ring(usage.fiveHour, title: "5 hours", size: 74)
+                ring(usage.weekly, title: "This week", size: 74)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    WidgetCaption(symbol: "sparkle", text: "Claude")
+                    stateMessage
+                        .font(style.font(13))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func tile(_ side: CGFloat) -> some View {
+        ZStack {
+            RingView(progress: usage.weekly?.used ?? 0, lineWidth: side * 0.06, tint: tint(usage.weekly?.used ?? 0).opacity(0.6))
+                .padding(side * 0.08)
+            RingView(progress: usage.fiveHour?.used ?? 0, lineWidth: side * 0.07, tint: tint(usage.fiveHour?.used ?? 0))
+                .padding(side * 0.2)
+            VStack(spacing: 0) {
+                Image(systemName: "sparkle")
+                    .font(.system(size: side * 0.12, weight: .bold))
+                    .foregroundStyle(Self.claudeOrange)
+                Text(hasData ? percent(usage.fiveHour) : "–")
+                    .font(style.font(side * 0.16, .semibold))
+                    .monospacedDigit()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func wideTile(_ side: CGFloat) -> some View {
+        HStack(spacing: side * 0.14) {
+            Image(systemName: "sparkle")
+                .font(.system(size: side * 0.3, weight: .bold))
+                .foregroundStyle(Self.claudeOrange)
+            VStack(alignment: .leading, spacing: side * 0.06) {
+                miniRow("5h", usage.fiveHour, side: side)
+                miniRow("Week", usage.weekly, side: side)
+            }
+        }
+        .padding(.horizontal, side * 0.16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func miniRow(_ title: String, _ window: ClaudeUsageService.Window?, side: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(style.font(max(9, side * 0.15), .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: side * 0.42, alignment: .leading)
+            ProgressBarView(progress: window?.used ?? 0, height: 4, tint: tint(window?.used ?? 0))
+                .frame(height: 4)
+            Text(percent(window))
+                .font(style.font(max(9, side * 0.15), .semibold))
+                .monospacedDigit()
+                .frame(width: side * 0.48, alignment: .trailing)
+        }
+    }
+}
+
+// MARK: - Unread
+
+struct UnreadWidget: View {
+    let widget: WidgetInstance
+    let form: WidgetForm
+
+    @EnvironmentObject private var badges: BadgeService
+    @ObservedObject private var guardian = WindowGuard.shared
+    @Environment(\.tactStyle) private var style
+
+    private var total: Int { badges.badges.compactMap(\.count).reduce(0, +) }
+
+    var body: some View {
+        switch form {
+        case .desktop:
+            if widget.size == .small { small } else { grid.padding(16) }
+        case .tile(let side):
+            if widget.size == .small { tile(side) } else { wideTile(side) }
+        case .card:
+            VStack(alignment: .leading, spacing: 10) {
+                WidgetCaption(symbol: "bell.badge", text: "Unread")
+                if badges.badges.isEmpty { emptyText } else {
+                    ForEach(badges.badges) { badge in row(badge) }
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    @ViewBuilder
+    private var emptyText: some View {
+        if !guardian.isTrusted {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Tact needs Accessibility access to read app badges.")
+                    .font(style.font(12))
+                    .foregroundStyle(.secondary)
+                Button("Open Settings") {
+                    guardian.requestPermission(force: true)
+                    guardian.openAccessibilitySettings()
+                }
+                .controlSize(.small)
+            }
+        } else {
+            Text("All caught up.")
+                .font(style.font(12))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func icon(_ badge: BadgeService.Badge) -> NSImage {
+        NSWorkspace.shared.icon(forFile: badge.path)
+    }
+
+    private func open(_ badge: BadgeService.Badge) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: badge.path), configuration: configuration) { _, _ in }
+    }
+
+    private func row(_ badge: BadgeService.Badge) -> some View {
+        Button { open(badge) } label: {
+            HStack(spacing: 10) {
+                Image(nsImage: icon(badge)).resizable().frame(width: 26, height: 26)
+                Text(badge.name).font(style.font(13, .medium))
+                Spacer()
+                BadgeDot(label: badge.label, size: 18)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WidgetCaption(symbol: "bell.badge", text: "Unread")
+            Spacer(minLength: 0)
+            if badges.badges.isEmpty { emptyText } else {
+                Text("\(total)")
+                    .font(style.font(40, .semibold))
+                    .monospacedDigit()
+                HStack(spacing: 6) {
+                    ForEach(badges.badges.prefix(4)) { badge in
+                        Image(nsImage: icon(badge)).resizable().frame(width: 24, height: 24)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            WidgetCaption(symbol: "bell.badge", text: "Unread")
+            if badges.badges.isEmpty { emptyText } else {
+                HStack(spacing: 16) {
+                    ForEach(badges.badges.prefix(5)) { badge in
+                        Button { open(badge) } label: {
+                            VStack(spacing: 4) {
+                                Image(nsImage: icon(badge)).resizable().frame(width: 42, height: 42)
+                                    .overlay(alignment: .topTrailing) { BadgeDot(label: badge.label, size: 18).offset(x: 6, y: -4) }
+                                Text(badge.name).font(style.font(11)).lineLimit(1)
+                            }
+                            .frame(width: 54)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func tile(_ side: CGFloat) -> some View {
+        ZStack {
+            if let first = badges.badges.first {
+                Image(nsImage: icon(first)).resizable().padding(side * 0.14)
+                    .overlay(alignment: .topTrailing) {
+                        BadgeDot(label: total > 0 ? "\(total)" : first.label, size: side * 0.3)
+                            .padding(side * 0.06)
+                    }
+            } else {
+                Image(systemName: "bell")
+                    .font(.system(size: side * 0.34, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func wideTile(_ side: CGFloat) -> some View {
+        HStack(spacing: side * 0.1) {
+            if badges.badges.isEmpty {
+                Image(systemName: "bell")
+                    .font(.system(size: side * 0.3, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Text(guardian.isTrusted ? "All caught up" : "Needs access")
+                    .font(style.font(max(10, side * 0.18), .medium))
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(badges.badges.prefix(3)) { badge in
+                    Image(nsImage: icon(badge)).resizable()
+                        .frame(width: side * 0.6, height: side * 0.6)
+                        .overlay(alignment: .topTrailing) { BadgeDot(label: badge.label, size: side * 0.24).offset(x: side * 0.06, y: -side * 0.04) }
+                }
+            }
+        }
+        .padding(.horizontal, side * 0.16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The red badge with a count, like on Dock icons.
+struct BadgeDot: View {
+    let label: String
+    var size: CGFloat = 18
+
+    var body: some View {
+        Text(label)
+            .font(.system(size: size * 0.62, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(Color.white)
+            .lineLimit(1)
+            .padding(.horizontal, size * 0.28)
+            .frame(minWidth: size, minHeight: size)
+            .background(Capsule().fill(Color(red: 1, green: 0.23, blue: 0.19)))
+            .shadow(color: Color.black.opacity(0.25), radius: 1.5, y: 0.5)
+    }
+}
+
+// MARK: - Equalizer
+
+enum EqualizerStyle: String, Codable, CaseIterable, Identifiable {
+    case bars, led, mirror
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .bars: return "Bars"
+        case .led: return "LED"
+        case .mirror: return "Mirror"
+        }
+    }
+    var next: EqualizerStyle {
+        let all = Self.allCases
+        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    }
+}
+
+struct EqualizerWidget: View {
+    let widget: WidgetInstance
+    let form: WidgetForm
+
+    @EnvironmentObject private var player: NowPlayingService
+    @EnvironmentObject private var model: TactModel
+    @Environment(\.tactStyle) private var style
+
+    private var eqStyle: EqualizerStyle {
+        EqualizerStyle(rawValue: widget.options.eqStyle ?? "") ?? .led
+    }
+
+    private var playing: Bool { player.info?.isPlaying == true }
+
+    var body: some View {
+        switch form {
+        case .desktop:
+            VStack(alignment: .leading, spacing: 8) {
+                WidgetCaption(symbol: "waveform", text: player.info?.title ?? "Equalizer")
+                spectrum(bands: widget.size == .small ? 10 : 24)
+            }
+            .padding(16)
+            .contentShape(Rectangle())
+            .onTapGesture { cycle() }
+        case .tile(let side):
+            spectrum(bands: widget.size == .small ? 7 : 16)
+                .padding(side * 0.14)
+        case .card:
+            VStack(alignment: .leading, spacing: 12) {
+                WidgetCaption(symbol: "waveform", text: player.info?.title ?? "Nothing playing")
+                spectrum(bands: 24).frame(height: 110)
+                Picker("Style", selection: Binding(
+                    get: { eqStyle },
+                    set: { value in model.updateWidget(widget.id) { $0.options.eqStyle = value.rawValue } }
+                )) {
+                    ForEach(EqualizerStyle.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                PlaybackControls(size: 15, spacing: 14)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(16)
+        }
+    }
+
+    private func cycle() {
+        model.updateWidget(widget.id) { $0.options.eqStyle = eqStyle.next.rawValue }
+    }
+
+    private func spectrum(bands: Int) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing)) { context in
+            let levels = BeatModel.levels(bands: bands, at: context.date, playing: playing, seed: widget.id.hashValue & 0xF)
+            GeometryReader { geo in
+                switch eqStyle {
+                case .bars: bars(levels, in: geo.size, mirrored: false)
+                case .mirror: bars(levels, in: geo.size, mirrored: true)
+                case .led: led(levels, in: geo.size)
+                }
+            }
+        }
+    }
+
+    private var gradient: LinearGradient {
+        LinearGradient(colors: [style.accentTint, style.accentTint.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+    }
+
+    private func bars(_ levels: [Double], in size: CGSize, mirrored: Bool) -> some View {
+        let gap = max(2, size.width / CGFloat(levels.count) * 0.3)
+        let width = (size.width - gap * CGFloat(levels.count - 1)) / CGFloat(levels.count)
+        return HStack(alignment: mirrored ? .center : .bottom, spacing: gap) {
+            ForEach(levels.indices, id: \.self) { i in
+                Capsule()
+                    .fill(gradient)
+                    .frame(width: max(1, width), height: max(width, size.height * CGFloat(levels[i])))
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: mirrored ? .center : .bottom)
+        .animation(.easeOut(duration: 0.08), value: levels)
+    }
+
+    /// Segmented columns like a hi-fi spectrum analyser (stole.cc style).
+    private func led(_ levels: [Double], in size: CGSize) -> some View {
+        let segments = max(6, min(14, Int(size.height / 5)))
+        let gap: CGFloat = max(1.5, size.width / CGFloat(levels.count) * 0.22)
+        let width = (size.width - gap * CGFloat(levels.count - 1)) / CGFloat(levels.count)
+        let segGap: CGFloat = 1.5
+        let segHeight = (size.height - segGap * CGFloat(segments - 1)) / CGFloat(segments)
+        return HStack(alignment: .bottom, spacing: gap) {
+            ForEach(levels.indices, id: \.self) { i in
+                let lit = Int((Double(segments) * levels[i]).rounded())
+                VStack(spacing: segGap) {
+                    ForEach((0..<segments).reversed(), id: \.self) { s in
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .fill(s < lit ? Self.ledColor(Double(s) / Double(segments - 1)) : Color.primary.opacity(0.08))
+                            .frame(width: max(1, width), height: max(1, segHeight))
+                    }
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .bottom)
+    }
+
+    static func ledColor(_ position: Double) -> Color {
+        if position > 0.82 { return Color(red: 1, green: 0.32, blue: 0.24) }
+        if position > 0.6 { return Color(red: 1, green: 0.74, blue: 0.2) }
+        return Color(red: 0.35, green: 0.9, blue: 0.55)
+    }
+}

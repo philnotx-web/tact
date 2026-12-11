@@ -1,0 +1,332 @@
+import SwiftUI
+import AppKit
+
+/// How a widget is drawn.
+enum WidgetForm: Equatable {
+    /// On the desktop, in its small or medium size.
+    case desktop
+    /// As a tile on the Dock shelf with the given height.
+    case tile(CGFloat)
+    /// The expanded panel that opens from a tile or a menu bar item.
+    case card
+}
+
+// MARK: - Router
+
+/// Draws any widget in any form, with the right style applied.
+struct WidgetView: View {
+    let widget: WidgetInstance
+    let form: WidgetForm
+    var styleOverride: ResolvedStyle? = nil
+
+    @EnvironmentObject private var model: TactModel
+
+    var body: some View {
+        let style = styleOverride ?? model.style(for: widget)
+        switch form {
+        case .desktop:
+            let size = widget.size.desktopSize
+            WidgetContent(widget: widget, form: form)
+                .frame(width: size.width, height: size.height)
+                .environment(\.tactStyle, style)
+                .tactSurface(style, radius: style.radius(22), appearance: model.appearance)
+        case .tile(let side):
+            let width = widget.size == .medium ? ShelfMetrics.wideWidth(side) : side
+            WidgetContent(widget: widget, form: form)
+                .frame(width: width, height: side)
+                .environment(\.tactStyle, style)
+                .tileSurface(
+                    style,
+                    radius: style.radius(side * 0.225),
+                    ownMaterial: widget.style.material != nil,
+                    appearance: model.appearance
+                )
+        case .card:
+            WidgetContent(widget: widget, form: form)
+                .environment(\.tactStyle, style)
+        }
+    }
+}
+
+struct WidgetContent: View {
+    let widget: WidgetInstance
+    let form: WidgetForm
+
+    var body: some View {
+        switch widget.kind {
+        case .nowPlaying: NowPlayingWidget(widget: widget, form: form)
+        case .clock: ClockWidget(widget: widget, form: form)
+        case .nextEvent: EventWidget(widget: widget, form: form)
+        case .battery: BatteryWidget(widget: widget, form: form)
+        case .focusTimer: FocusTimerWidget(widget: widget, form: form)
+        case .note: NoteWidget(widget: widget, form: form)
+        case .crypto: CryptoWidget(widget: widget, form: form)
+        case .claudeUsage: ClaudeUsageWidget(widget: widget, form: form)
+        case .unread: UnreadWidget(widget: widget, form: form)
+        case .equalizer: EqualizerWidget(widget: widget, form: form)
+        }
+    }
+}
+
+/// Root of a desktop widget panel.
+struct DesktopWidgetHost: View {
+    let widgetID: UUID
+    @EnvironmentObject private var model: TactModel
+
+    var body: some View {
+        if let widget = model.widget(id: widgetID) {
+            WidgetView(widget: widget, form: .desktop)
+                .padding(Layout.panelMargin)
+        }
+    }
+}
+
+/// Root of the floating card that opens from a shelf tile or a menu bar item.
+struct CardContent: View {
+    let widgetID: UUID
+    @EnvironmentObject private var model: TactModel
+
+    var body: some View {
+        if let widget = model.widget(id: widgetID) {
+            let style = model.style(for: widget)
+            WidgetView(widget: widget, form: .card)
+                .frame(width: Layout.cardWidth)
+                .tactSurface(style, radius: style.radius(22), appearance: model.appearance)
+                .padding(Layout.cardMargin)
+        }
+    }
+}
+
+// MARK: - Dock shelf
+
+struct ShelfView: View {
+    enum Mode { case live, preview }
+
+    let mode: Mode
+    var onTap: (WidgetInstance) -> Void = { _ in }
+
+    @EnvironmentObject private var model: TactModel
+
+    var body: some View {
+        let (widgets, metrics) = model.shelfLayout()
+        let style = model.style(for: .dock)
+        HStack(alignment: .bottom, spacing: metrics.spacing) {
+            ForEach(widgets) { widget in
+                ShelfTile(
+                    widget: widget,
+                    side: metrics.side,
+                    magnify: model.config.dock.magnify,
+                    selected: mode == .preview && model.selectedWidgetID == widget.id
+                ) {
+                    onTap(widget)
+                }
+            }
+        }
+        .padding(metrics.padding)
+        .frame(width: metrics.contentSize.width, height: metrics.contentSize.height)
+        .tactSurface(style, radius: style.radius(metrics.side * 0.34 + metrics.padding * 0.5), appearance: model.appearance)
+        .padding(.horizontal, metrics.margin)
+        .padding(.bottom, metrics.margin)
+        .padding(.top, metrics.margin + metrics.headroom)
+    }
+}
+
+struct ShelfTile: View {
+    let widget: WidgetInstance
+    let side: CGFloat
+    let magnify: Bool
+    let selected: Bool
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        WidgetView(widget: widget, form: .tile(side))
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                        .padding(-4)
+                }
+            }
+            .scaleEffect(hovering && magnify ? 1.08 : 1, anchor: .bottom)
+            .animation(.spring(response: 0.28, dampingFraction: 0.68), value: hovering)
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .onTapGesture(perform: action)
+            .help(widget.kind.title)
+    }
+}
+
+// MARK: - Building blocks
+
+struct ArtworkView: View {
+    let image: NSImage?
+    var cornerRadius: CGFloat
+    var symbol: String = "music.note"
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        shape
+            .fill(LinearGradient(
+                colors: [Color(white: 0.62), Color(white: 0.40)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ))
+            .overlay {
+                if let image {
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                } else {
+                    GeometryReader { geo in
+                        Image(systemName: symbol)
+                            .font(.system(size: min(geo.size.width, geo.size.height) * 0.36, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.9))
+                            .frame(width: geo.size.width, height: geo.size.height)
+                    }
+                }
+            }
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+            }
+    }
+}
+
+struct ControlButton: View {
+    let symbol: String
+    let size: CGFloat
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: size * 1.9, height: size * 1.9)
+                .background {
+                    Circle().fill(Color.primary.opacity(hovering ? 0.12 : 0))
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
+struct PlaybackControls: View {
+    var size: CGFloat = 14
+    var spacing: CGFloat = 10
+    var showsSkip = true
+
+    @EnvironmentObject private var player: NowPlayingService
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            if showsSkip {
+                ControlButton(symbol: "backward.fill", size: size) { player.previous() }
+            }
+            ControlButton(symbol: player.info?.isPlaying == true ? "pause.fill" : "play.fill", size: size * 1.25) {
+                player.togglePlayPause()
+            }
+            if showsSkip {
+                ControlButton(symbol: "forward.fill", size: size) { player.next() }
+            }
+        }
+    }
+}
+
+struct ProgressBarView: View {
+    let progress: Double
+    var height: CGFloat = 4
+    var tint: Color = .primary
+
+    var body: some View {
+        GeometryReader { geo in
+            let clamped = CGFloat(min(max(progress, 0), 1))
+            ZStack(alignment: .leading) {
+                Capsule().fill(tint.opacity(0.18))
+                Capsule()
+                    .fill(tint.opacity(0.85))
+                    .frame(width: max(height, geo.size.width * clamped))
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+struct RingView: View {
+    let progress: Double
+    var lineWidth: CGFloat = 5
+    var tint: Color = .accentColor
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.12), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .padding(lineWidth / 2)
+    }
+}
+
+/// Small caption with an SF Symbol, used at the top of widgets.
+struct WidgetCaption: View {
+    let symbol: String
+    let text: String
+    @Environment(\.tactStyle) private var style
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+            Text(text)
+                .font(style.titleFont(11))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
+// MARK: - Real Dock icon
+
+/// The cover art drawn into Tact's own Dock icon while something plays.
+struct DockTileArtwork: View {
+    let artwork: NSImage
+    let progress: Double
+    let isPlaying: Bool
+
+    var body: some View {
+        ZStack {
+            Image(nsImage: artwork)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 104, height: 104)
+                .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 23, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.15), lineWidth: 1)
+                }
+            VStack {
+                Spacer()
+                ProgressBarView(progress: progress, height: 5, tint: .white)
+                    .frame(width: 72)
+                    .shadow(color: Color.black.opacity(0.45), radius: 2)
+                    .padding(.bottom, 20)
+            }
+            if !isPlaying {
+                Image(systemName: "pause.fill")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .shadow(color: Color.black.opacity(0.5), radius: 4)
+            }
+        }
+        .frame(width: 128, height: 128)
+        .shadow(color: Color.black.opacity(0.28), radius: 3, x: 0, y: 2)
+    }
+}
