@@ -214,6 +214,14 @@ final class ClaudeUsageService: ObservableObject {
     /// Whether Tact's status line is set up in Claude Code.
     @Published private(set) var connection: ClaudeStatusLine.Status = .notConnected
     private var seenFiles: [String: Date] = [:]
+    /// True while the numbers are an estimate from Claude Code's session files.
+    @Published private(set) var estimated = false
+    /// The last real reading (status line, /usage or Tact's own request).
+    private var exact: (fiveHour: Window?, weekly: Window?, at: Date)?
+    private let ledger = ClaudeTranscriptLedger()
+    private var entries: [ClaudeTranscriptLedger.Entry] = []
+    private var calibration = ClaudeCalibration.load()
+    private var lastLedgerRead: Date?
     private var lastRequest: Date? {
         didSet { UserDefaults.standard.set(lastRequest, forKey: Self.lastRequestKey) }
     }
@@ -237,6 +245,7 @@ final class ClaudeUsageService: ObservableObject {
             fiveHour = saved.fiveHour
             weekly = saved.weekly
             updatedAt = saved.updatedAt
+            exact = (saved.fiveHour, saved.weekly, saved.updatedAt)
             state = .ready
         }
         if let date = UserDefaults.standard.object(forKey: Self.retryKey) as? Date, date > Date() {
@@ -281,22 +290,65 @@ final class ClaudeUsageService: ObservableObject {
         if changed(claudeJSON), let read = ClaudeStatusLine.readClaudeCodeCache() {
             candidates.append((read.fiveHour, read.weekly, read.at, .claudeCode))
         }
-        if let newest = candidates.max(by: { $0.at < $1.at }), newest.at > (updatedAt ?? .distantPast) {
-            fiveHour = newest.fiveHour
-            weekly = newest.weekly
-            updatedAt = newest.at
+        if let newest = candidates.max(by: { $0.at < $1.at }), newest.at > (exact?.at ?? .distantPast) {
+            exact = (newest.fiveHour, newest.weekly, newest.at)
             source = newest.source
-            state = .ready
             save()
+            // Learn from it once the session files are read up to now.
+            readLedger(force: true)
+        } else if Date().timeIntervalSince(lastLedgerRead ?? .distantPast) > 55 {
+            readLedger(force: false)
         }
-        // A window whose time ran out starts again at zero.
-        if let reset = fiveHour?.resetsAt, reset < Date() { fiveHour = Window(used: 0, resetsAt: nil) }
-        if let reset = weekly?.resetsAt, reset < Date() { weekly = Window(used: 0, resetsAt: nil) }
+        present()
+    }
+
+    /// Reads what Claude Code added to its session files, learns from a new real reading, updates the numbers.
+    private func readLedger(force: Bool) {
+        lastLedgerRead = Date()
+        ledger.update { [weak self] entries in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.entries = entries
+                    if let exact = self.exact, exact.at > (self.calibration.at ?? .distantPast) {
+                        ClaudeEstimate.calibrate(&self.calibration, entries: entries,
+                                                 fiveHour: exact.fiveHour, weekly: exact.weekly, at: exact.at)
+                    }
+                    self.present()
+                }
+            }
+        }
+    }
+
+    /// A fresh real reading as it is; after a few minutes, the estimate from the session files.
+    private func present() {
+        let now = Date()
+        func current(_ window: Window?) -> Window? {
+            // A window whose time ran out starts again at zero.
+            guard let window else { return nil }
+            if let reset = window.resetsAt, reset < now { return Window(used: 0, resetsAt: nil) }
+            return window
+        }
+        let canEstimate = !entries.isEmpty && (calibration.fiveHourCapacity != nil || calibration.weeklyCapacity != nil)
+        if let exact, now.timeIntervalSince(exact.at) < 300 || !canEstimate {
+            fiveHour = current(exact.fiveHour)
+            weekly = current(exact.weekly)
+            updatedAt = exact.at
+            estimated = false
+            state = .ready
+        } else if canEstimate {
+            let estimate = ClaudeEstimate.estimate(calibration, entries: entries, now: now)
+            fiveHour = estimate.fiveHour ?? current(exact?.fiveHour)
+            weekly = estimate.weekly ?? current(exact?.weekly)
+            updatedAt = now
+            estimated = true
+            state = .ready
+        }
     }
 
     private func save() {
-        guard let updatedAt,
-              let data = try? JSONEncoder().encode(Saved(fiveHour: fiveHour, weekly: weekly, updatedAt: updatedAt)) else { return }
+        guard let exact,
+              let data = try? JSONEncoder().encode(Saved(fiveHour: exact.fiveHour, weekly: exact.weekly, updatedAt: exact.at)) else { return }
         UserDefaults.standard.set(data, forKey: Self.savedKey)
     }
 
@@ -379,7 +431,7 @@ final class ClaudeUsageService: ObservableObject {
 
     /// At launch and when a card opens: ask Anthropic only when nothing recent came from Claude Code.
     func refreshIfStale() {
-        if let updatedAt, Date().timeIntervalSince(updatedAt) < Self.minimumInterval { return }
+        if let at = exact?.at, Date().timeIntervalSince(at) < Self.minimumInterval { return }
         // While Claude Code passes the limits on, its numbers are the ones that count.
         if connection == .connected, source == .statusLine { return }
         refresh()
@@ -392,7 +444,11 @@ final class ClaudeUsageService: ObservableObject {
         updatedAt = Date()
         source = .server
         retryAfter = nil
-        if state == .ready { save() }
+        if state == .ready {
+            exact = (fiveHour, weekly, Date())
+            save()
+            readLedger(force: true)
+        }
     }
 
     static func window(_ value: Any?) -> Window? {

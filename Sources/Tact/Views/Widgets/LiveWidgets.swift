@@ -220,7 +220,7 @@ struct ClaudeUsageWidget: View {
     }
 
     private func percent(_ window: ClaudeUsageService.Window?) -> String {
-        window.map { "\(Int(($0.used * 100).rounded()))%" } ?? "–"
+        window.map { (usage.estimated ? "≈" : "") + "\(Int(($0.used * 100).rounded()))%" } ?? "–"
     }
 
     private func resetText(_ window: ClaudeUsageService.Window?) -> String {
@@ -239,7 +239,9 @@ struct ClaudeUsageWidget: View {
                 medium.frame(height: 130)
                 HStack {
                     if let updated = usage.updatedAt {
-                        Text("Updated \(Fmt.time(updated))" + (usage.source == .server ? "" : " · from Claude Code"))
+                        Text(usage.estimated
+                             ? "Estimated from your Claude Code sessions"
+                             : "Updated \(Fmt.time(updated))" + (usage.source == .server ? "" : " · from Claude Code"))
                             .font(style.font(11))
                             .foregroundStyle(.tertiary)
                     }
