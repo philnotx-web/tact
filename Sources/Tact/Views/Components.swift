@@ -68,6 +68,7 @@ struct WidgetContent: View {
         case .clipboard: ClipboardWidget(widget: widget, form: form)
         case .fileShelf: FileShelfWidget(widget: widget, form: form)
         case .system: SystemWidget(widget: widget, form: form)
+        case .volume: VolumeWidget(widget: widget, form: form)
         }
     }
 }
@@ -164,6 +165,18 @@ struct ShelfTile: View {
 
 // MARK: - Building blocks
 
+/// A cover on its way in: soft, a touch large and see-through, then settled.
+private struct CoverFade: ViewModifier {
+    let amount: Double
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: 10 * amount)
+            .scaleEffect(1 + 0.06 * amount)
+            .opacity(1 - amount)
+    }
+}
+
 struct ArtworkView: View {
     let image: NSImage?
     var cornerRadius: CGFloat
@@ -178,18 +191,28 @@ struct ArtworkView: View {
                 endPoint: .bottomTrailing
             ))
             .overlay {
-                if let image {
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                } else {
-                    GeometryReader { geo in
-                        Image(systemName: symbol)
-                            .font(.system(size: min(geo.size.width, geo.size.height) * 0.36, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.9))
-                            .frame(width: geo.size.width, height: geo.size.height)
+                // A new song's cover fades in over the old one, sharpening as it comes.
+                ZStack {
+                    if let image {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .id(ObjectIdentifier(image))
+                            .transition(.asymmetric(
+                                insertion: .modifier(active: CoverFade(amount: 1), identity: CoverFade(amount: 0)),
+                                removal: .opacity
+                            ))
+                    } else {
+                        GeometryReader { geo in
+                            Image(systemName: symbol)
+                                .font(.system(size: min(geo.size.width, geo.size.height) * 0.36, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.9))
+                                .frame(width: geo.size.width, height: geo.size.height)
+                        }
+                        .transition(.opacity)
                     }
                 }
+                .animation(.easeInOut(duration: 0.5), value: image.map(ObjectIdentifier.init))
             }
             .clipShape(shape)
             .overlay {
@@ -267,15 +290,51 @@ struct RingView: View {
     var lineWidth: CGFloat = 5
     var tint: Color = .accentColor
 
+    @Environment(\.tactStyle) private var style
+
     var body: some View {
+        let outline = ProgressOutline(kind: style.ringShape)
         ZStack {
-            Circle().stroke(Color.primary.opacity(0.12), lineWidth: lineWidth)
-            Circle()
+            outline.stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
+            outline
                 .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
         }
         .padding(lineWidth / 2)
+    }
+}
+
+/// A closed outline that starts at the top and runs clockwise, so a trimmed
+/// copy fills like a clock: a circle, a hexagon or a square.
+struct ProgressOutline: Shape {
+    var kind: RingShape
+
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = min(rect.width, rect.height) / 2
+        var path = Path()
+        switch kind {
+        case .circle:
+            path.addArc(center: center, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
+        case .hexagon:
+            let points = (0..<6).map { i -> CGPoint in
+                let angle = (-90 + Double(i) * 60) * .pi / 180
+                return CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+            }
+            path.move(to: points[0])
+            points.dropFirst().forEach { path.addLine(to: $0) }
+            path.closeSubpath()
+        case .square:
+            let side = radius * 1.8
+            let box = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+            path.move(to: CGPoint(x: box.midX, y: box.minY))
+            path.addLine(to: CGPoint(x: box.maxX, y: box.minY))
+            path.addLine(to: CGPoint(x: box.maxX, y: box.maxY))
+            path.addLine(to: CGPoint(x: box.minX, y: box.maxY))
+            path.addLine(to: CGPoint(x: box.minX, y: box.minY))
+            path.closeSubpath()
+        }
+        return path
     }
 }
 

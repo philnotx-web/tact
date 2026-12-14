@@ -1,10 +1,14 @@
 import AppKit
 import ApplicationServices
+import OSLog
 import Security
+
+private let usageLog = Logger(subsystem: "app.tact", category: "claude-usage")
 
 // MARK: - Crypto prices
 
-/// Prices from CoinGecko's free public API (no account needed), every 90 seconds.
+/// Prices from CoinGecko's free public API (no account needed), every 90 seconds,
+/// with each coin's logo and the last 24 hours for the little chart.
 @MainActor
 final class CryptoService: ObservableObject {
     static let shared = CryptoService()
@@ -20,9 +24,19 @@ final class CryptoService: ObservableObject {
         ("ethereum", "ETH", "Ethereum"),
         ("solana", "SOL", "Solana"),
         ("ripple", "XRP", "XRP"),
+        ("binancecoin", "BNB", "BNB"),
         ("dogecoin", "DOGE", "Dogecoin"),
-        ("cardano", "ADA", "Cardano")
+        ("cardano", "ADA", "Cardano"),
+        ("tron", "TRX", "TRON"),
+        ("avalanche-2", "AVAX", "Avalanche"),
+        ("chainlink", "LINK", "Chainlink"),
+        ("toncoin", "TON", "Toncoin"),
+        ("litecoin", "LTC", "Litecoin")
     ]
+
+    /// What a new crypto widget shows: Bitcoin first, then the next biggest coins.
+    static let defaultCoins = ["bitcoin", "ethereum", "solana", "ripple", "dogecoin"]
+    static let defaultCurrency = "usd"
 
     static func ticker(_ id: String) -> String { coins.first { $0.id == id }?.ticker ?? id.uppercased() }
     static func name(_ id: String) -> String { coins.first { $0.id == id }?.name ?? id.capitalized }
@@ -30,12 +44,15 @@ final class CryptoService: ObservableObject {
     @Published private(set) var quotes: [String: Quote] = [:]
     /// Recent prices per coin for the little chart, oldest first.
     @Published private(set) var history: [String: [Double]] = [:]
-    @Published private(set) var currency = "eur"
+    /// Each coin's logo, loaded once.
+    @Published private(set) var logos: [String: NSImage] = [:]
+    @Published private(set) var currency = CryptoService.defaultCurrency
     @Published private(set) var failed = false
 
     private var wanted: Set<String> = []
     private var timer: Timer?
     private var task: Task<Void, Never>?
+    private var loadingLogos: Set<String> = []
 
     private init() {}
 
@@ -64,40 +81,57 @@ final class CryptoService: ObservableObject {
     func refresh() {
         guard !wanted.isEmpty else { return }
         task?.cancel()
-        let ids = wanted.sorted().joined(separator: ",")
         let currency = currency
-        var components = URLComponents(string: "https://api.coingecko.com/api/v3/simple/price")!
+        var components = URLComponents(string: "https://api.coingecko.com/api/v3/coins/markets")!
         components.queryItems = [
-            URLQueryItem(name: "ids", value: ids),
-            URLQueryItem(name: "vs_currencies", value: currency),
-            URLQueryItem(name: "include_24hr_change", value: "true")
+            URLQueryItem(name: "vs_currency", value: currency),
+            URLQueryItem(name: "ids", value: wanted.sorted().joined(separator: ",")),
+            URLQueryItem(name: "sparkline", value: "true"),
+            URLQueryItem(name: "price_change_percentage", value: "24h")
         ]
         guard let url = components.url else { return }
         task = Task { [weak self] in
             do {
                 let (data, _) = try await URLSession.shared.data(from: url)
-                let json = try JSONSerialization.jsonObject(with: data) as? [String: [String: Double]] ?? [:]
-                var result: [String: Quote] = [:]
-                for (id, values) in json {
-                    guard let price = values[currency] else { continue }
-                    result[id] = Quote(price: price, change24h: values["\(currency)_24h_change"] ?? 0)
-                }
-                self?.apply(result)
+                let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
+                self?.apply(rows)
             } catch {
                 if !Task.isCancelled { self?.failed = true }
             }
         }
     }
 
-    private func apply(_ result: [String: Quote]) {
-        failed = result.isEmpty
-        guard !result.isEmpty else { return }
-        quotes.merge(result) { $1 }
-        for (id, quote) in result {
+    private func apply(_ rows: [[String: Any]]) {
+        failed = rows.isEmpty
+        for row in rows {
+            guard let id = row["id"] as? String,
+                  let price = (row["current_price"] as? NSNumber)?.doubleValue else { continue }
+            let change = (row["price_change_percentage_24h_in_currency"] as? NSNumber)?.doubleValue
+                ?? (row["price_change_percentage_24h"] as? NSNumber)?.doubleValue ?? 0
+            quotes[id] = Quote(price: price, change24h: change)
             var list = history[id] ?? []
-            list.append(quote.price)
-            if list.count > 40 { list.removeFirst(list.count - 40) }
+            if list.count < 4,
+               let sparkline = (row["sparkline_in_7d"] as? [String: Any])?["price"] as? [NSNumber] {
+                // Hourly prices of the last week: the last day starts the chart.
+                list = sparkline.suffix(24).map(\.doubleValue)
+            }
+            list.append(price)
+            if list.count > 48 { list.removeFirst(list.count - 48) }
             history[id] = list
+            if logos[id] == nil, let image = (row["image"] as? String).flatMap(URL.init(string:)) {
+                loadLogo(id, from: image)
+            }
+        }
+    }
+
+    private func loadLogo(_ id: String, from url: URL) {
+        guard !loadingLogos.contains(id) else { return }
+        loadingLogos.insert(id)
+        Task { [weak self] in
+            let data = try? await URLSession.shared.data(from: url).0
+            guard let self else { return }
+            self.loadingLogos.remove(id)
+            if let data, let image = NSImage(data: data) { self.logos[id] = image }
         }
     }
 
@@ -105,16 +139,23 @@ final class CryptoService: ObservableObject {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.currencyCode = currency.uppercased()
+        formatter.locale = currency.lowercased() == "usd" ? Locale(identifier: "en_US") : Locale.current
         formatter.maximumFractionDigits = price >= 1000 ? 0 : (price >= 1 ? 2 : 4)
         return formatter.string(from: NSNumber(value: price)) ?? String(format: "%.2f", price)
     }
 
-    /// Short form for tiles and the menu bar: 84.2k €
+    /// Short form for tiles and the menu bar: $84.2k
     func compact(_ price: Double) -> String {
-        let symbol = currency.lowercased() == "usd" ? "$" : (currency.lowercased() == "eur" ? "€" : currency.uppercased())
-        if price >= 10_000 { return String(format: "%.1fk %@", price / 1000, symbol) }
-        if price >= 100 { return String(format: "%.0f %@", price, symbol) }
-        return String(format: "%.2f %@", price, symbol)
+        let code = currency.lowercased()
+        let number: String
+        if price >= 10_000 { number = String(format: "%.1fk", price / 1000) }
+        else if price >= 100 { number = String(format: "%.0f", price) }
+        else { number = String(format: "%.2f", price) }
+        switch code {
+        case "usd": return "$" + number
+        case "eur": return number + " €"
+        default: return number + " " + code.uppercased()
+        }
     }
 }
 
@@ -130,7 +171,7 @@ final class CryptoService: ObservableObject {
 final class ClaudeUsageService: ObservableObject {
     static let shared = ClaudeUsageService()
 
-    struct Window: Equatable {
+    struct Window: Equatable, Codable {
         /// 0…1
         var used: Double
         var resetsAt: Date?
@@ -138,7 +179,20 @@ final class ClaudeUsageService: ObservableObject {
 
     enum State: Equatable {
         case idle, loading, ready, notSignedIn, expired, failed
+        /// Anthropic asked to wait before the next request.
+        case rateLimited
     }
+
+    /// The last numbers, kept between launches.
+    private struct Saved: Codable {
+        var fiveHour: Window?
+        var weekly: Window?
+        var updatedAt: Date
+    }
+
+    private static let savedKey = "claudeUsage.last"
+    /// The usage endpoint allows few requests: never ask more often than this.
+    private static let minimumInterval: TimeInterval = 120
 
     @Published private(set) var fiveHour: Window?
     @Published private(set) var weekly: Window?
@@ -148,8 +202,29 @@ final class ClaudeUsageService: ObservableObject {
     private var timer: Timer?
     private var active = false
     private var task: Task<Void, Never>?
+    /// While macOS asks about the keychain, no second question is started.
+    private var readingLogin = false
+    /// After a 429: no request before this (kept across launches, so restarting
+    /// Tact doesn't ask again and make the wait longer).
+    @Published private(set) var retryAfter: Date? {
+        didSet { UserDefaults.standard.set(retryAfter, forKey: Self.retryKey) }
+    }
+    private static let retryKey = "claudeUsage.retryAfter"
 
-    private init() {}
+    private init() {
+        // Last time's numbers show right away; a launch doesn't need a request.
+        if let data = UserDefaults.standard.data(forKey: Self.savedKey),
+           let saved = try? JSONDecoder().decode(Saved.self, from: data) {
+            fiveHour = saved.fiveHour
+            weekly = saved.weekly
+            updatedAt = saved.updatedAt
+            state = .ready
+        }
+        if let date = UserDefaults.standard.object(forKey: Self.retryKey) as? Date, date > Date() {
+            retryAfter = date
+            state = .rateLimited
+        }
+    }
 
     func setActive(_ value: Bool) {
         guard value != active else { return }
@@ -157,43 +232,74 @@ final class ClaudeUsageService: ObservableObject {
         timer?.invalidate()
         timer = nil
         guard value else { return }
-        refresh()
+        refreshIfStale()
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
     }
 
     func refresh() {
-        guard active else { return }
-        guard let login = Self.readLogin() else {
-            state = .notSignedIn
-            return
-        }
-        if let expires = login.expiresAt, expires < Date() {
-            state = .expired
-            return
-        }
-        if fiveHour == nil { state = .loading }
-        var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
-        request.setValue("Bearer \(login.token)", forHTTPHeaderField: "Authorization")
-        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.timeoutInterval = 20
+        guard active, !readingLogin else { return }
+        if let retryAfter, retryAfter > Date() { return }
+        // Videos for the website are recorded in demo mode: no personal login there.
+        guard ProcessInfo.processInfo.environment["TACT_DEMO"] == nil else { return }
+        readingLogin = true
         task?.cancel()
         task = Task { [weak self] in
+            // Off the main thread: while macOS asks whether Tact may read the
+            // keychain, the call waits for the answer, and Tact has to keep running.
+            let login = await Task.detached(priority: .utility) { Self.readLogin() }.value
+            guard let self else { return }
+            self.readingLogin = false
+            guard !Task.isCancelled else { return }
+            guard let login else {
+                usageLog.info("no Claude Code login found")
+                self.state = .notSignedIn
+                return
+            }
+            // The stored expiry is only a hint (Claude Code renews the login in the
+            // background), so ask anyway: a 401 says for sure that it has expired.
+            if self.fiveHour == nil { self.state = .loading }
+            var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
+            request.setValue("Bearer \(login.token)", forHTTPHeaderField: "Authorization")
+            request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.timeoutInterval = 20
             do {
                 let (data, response) = try await URLSession.shared.data(for: request)
-                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                let http = response as? HTTPURLResponse
+                let status = http?.statusCode ?? 0
+                if status == 429 {
+                    // Wait as long as asked (five minutes if it doesn't say), keep the last numbers.
+                    let wait = (http?.value(forHTTPHeaderField: "Retry-After")).flatMap(Double.init) ?? 300
+                    self.retryAfter = Date().addingTimeInterval(max(wait, 60))
+                    usageLog.info("usage request rate limited, next try in \(Int(max(wait, 60)), privacy: .public) s")
+                    self.state = .rateLimited
+                    return
+                }
                 guard status == 200 else {
-                    self?.state = status == 401 ? .expired : .failed
+                    // The answer's text says why (never contains the login).
+                    let reason = String(decoding: data.prefix(300), as: UTF8.self)
+                    usageLog.info("usage request failed: HTTP \(status, privacy: .public) \(reason, privacy: .public)")
+                    self.state = status == 401 ? .expired : .failed
                     return
                 }
                 let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-                self?.apply(json)
+                if json["five_hour"] == nil && json["seven_day"] == nil {
+                    usageLog.info("usage answer without limits: \(json.keys.sorted().joined(separator: ","), privacy: .public)")
+                }
+                self.apply(json)
             } catch {
-                if !Task.isCancelled { self?.state = .failed }
+                usageLog.info("usage request error: \(error.localizedDescription, privacy: .public)")
+                if !Task.isCancelled { self.state = .failed }
             }
         }
+    }
+
+    /// At launch and when a card opens: fresh numbers unless the last ones are recent.
+    func refreshIfStale() {
+        if let updatedAt, Date().timeIntervalSince(updatedAt) < Self.minimumInterval { return }
+        refresh()
     }
 
     private func apply(_ json: [String: Any]) {
@@ -201,6 +307,11 @@ final class ClaudeUsageService: ObservableObject {
         weekly = Self.window(json["seven_day"])
         state = (fiveHour == nil && weekly == nil) ? .failed : .ready
         updatedAt = Date()
+        retryAfter = nil
+        if state == .ready, let updatedAt,
+           let data = try? JSONEncoder().encode(Saved(fiveHour: fiveHour, weekly: weekly, updatedAt: updatedAt)) {
+            UserDefaults.standard.set(data, forKey: Self.savedKey)
+        }
     }
 
     private static func window(_ value: Any?) -> Window? {
@@ -221,8 +332,14 @@ final class ClaudeUsageService: ObservableObject {
         var expiresAt: Date?
     }
 
-    /// Claude Code keeps its login as JSON in the keychain item "Claude Code-credentials".
-    private static func readLogin() -> Login? {
+    /// Claude Code keeps its login as JSON in the keychain item "Claude Code-credentials"
+    /// (on some setups in ~/.claude/.credentials.json instead).
+    nonisolated private static func readLogin() -> Login? {
+        // Claude Code writes the item with macOS's `security` tool, which may read it
+        // back without asking. Tact itself would be asked again after every update.
+        if let data = runSecurityTool(), let login = parse(data) { return login }
+        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/.credentials.json")
+        if let data = try? Data(contentsOf: file), let login = parse(data) { return login }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "Claude Code-credentials",
@@ -230,13 +347,31 @@ final class ClaudeUsageService: ObservableObject {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data,
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        return parse(data)
+    }
+
+    nonisolated private static func parse(_ data: Data) -> Login? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let oauth = json["claudeAiOauth"] as? [String: Any],
               let token = oauth["accessToken"] as? String, !token.isEmpty else { return nil }
         let expires = (oauth["expiresAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
         return Login(token: token, expiresAt: expires)
+    }
+
+    nonisolated private static func runSecurityTool() -> Data? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        process.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.data(using: .utf8)
     }
 }
 

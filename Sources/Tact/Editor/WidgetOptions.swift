@@ -86,6 +86,22 @@ struct WidgetOptionsSection: View {
                 Button("Clear Shelf") { model.updateWidget(widget.id) { $0.options.shelfFiles = [] } }
             case .clipboard:
                 Button("Clear History") { ClipboardService.shared.clear() }
+            case .volume:
+                Picker("Style", selection: option(\.volumeStyle, default: VolumeStyle.slider.rawValue)) {
+                    ForEach(VolumeStyle.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Picker("Controls", selection: Binding(
+                    get: { model.widget(id: widget.id)?.options.volumeTarget },
+                    set: { value in model.updateWidget(widget.id) { $0.options.volumeTarget = value } }
+                )) {
+                    ForEach(VolumeTargets.choices(including: widget.options.volumeTarget), id: \.self) { id in
+                        Text(VolumeTargets.name(of: id)).tag(id)
+                    }
+                }
+                .onAppear { AppVolumeService.shared.refreshNow() }
+                if !AppVolumeService.shared.levels.isEmpty {
+                    Button("All Apps to Full Volume") { AppVolumeService.shared.resetAll() }
+                }
             case .nextEvent, .battery, .unread, .system:
                 EmptyView()
             }
@@ -101,15 +117,15 @@ private struct CryptoOptions: View {
     let widget: WidgetInstance
     @EnvironmentObject private var model: TactModel
 
-    private var coins: [String] { model.widget(id: widget.id)?.options.cryptoCoins ?? ["bitcoin"] }
+    private var coins: [String] { model.widget(id: widget.id)?.options.cryptoCoins ?? CryptoService.defaultCoins }
 
     var body: some View {
         Picker("Currency", selection: Binding(
-            get: { model.widget(id: widget.id)?.options.currency ?? "eur" },
+            get: { model.widget(id: widget.id)?.options.currency ?? CryptoService.defaultCurrency },
             set: { value in model.updateWidget(widget.id) { $0.options.currency = value } }
         )) {
-            Text("Euro").tag("eur")
             Text("US Dollar").tag("usd")
+            Text("Euro").tag("eur")
             Text("Swiss Franc").tag("chf")
         }
         ForEach(CryptoService.coins, id: \.id) { coin in
@@ -117,7 +133,7 @@ private struct CryptoOptions: View {
                 get: { coins.contains(coin.id) },
                 set: { on in
                     model.updateWidget(widget.id) { w in
-                        var list = w.options.cryptoCoins ?? ["bitcoin"]
+                        var list = w.options.cryptoCoins ?? CryptoService.defaultCoins
                         if on, !list.contains(coin.id) { list.append(coin.id) }
                         if !on, list.count > 1 { list.removeAll { $0 == coin.id } }
                         w.options.cryptoCoins = list

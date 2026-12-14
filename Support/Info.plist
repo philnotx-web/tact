@@ -41,6 +41,6 @@
 	<key>NSCalendarsUsageDescription</key>
 	<string>Tact shows your next event and a countdown to it.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Tact listens to what your Mac plays so the equalizer moves with the music. Nothing is recorded or saved.</string>
+	<string>Tact listens to what your Mac plays so the equalizer moves with the music and each app can have its own volume. Nothing is recorded or saved.</string>
 </dict>
 </plist>

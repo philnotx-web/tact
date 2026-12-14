@@ -59,6 +59,8 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
     case live
     /// A backlit LCD with dot grid and glow.
     case lcd
+    /// Barely there: a hairline and a breath of white, no blur.
+    case ghost
 
     var id: String { rawValue }
     var title: String {
@@ -72,6 +74,7 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .holo: return "Holo"
         case .live: return "Live"
         case .lcd: return "LCD"
+        case .ghost: return "Ghost"
         }
     }
     var symbol: String {
@@ -85,6 +88,7 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .holo: return "opticaldisc"
         case .live: return "wand.and.stars"
         case .lcd: return "display"
+        case .ghost: return "circle.dashed"
         }
     }
     /// Materials that use the single color (solidColor).
@@ -131,6 +135,86 @@ enum TintMode: String, Codable, CaseIterable, Identifiable {
         case .accent: return "Accent color"
         case .color: return "Color"
         case .gradient: return "Gradient"
+        }
+    }
+}
+
+/// How app icons are drawn on the Dock.
+enum IconStyle: String, Codable, CaseIterable, Identifiable {
+    case color, mono, tinted
+    /// Tact's own icons: a symbol on a tile in the app's color.
+    case symbols
+    /// The same symbols on circles.
+    case round
+    /// Only the symbol, drawn like a line icon.
+    case line
+    /// The app's own icon on a glowing tile in its color.
+    case backlit
+    /// Hand-made: real materials (metal, paper, leather, clay, wood) and
+    /// Tact's own motifs.
+    case crafted
+    /// The same motifs cut from colored card and stacked in layers.
+    case papercut
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .color: return "Color"
+        case .mono: return "Mono"
+        case .tinted: return "Tinted"
+        case .symbols: return "Symbols"
+        case .round: return "Round"
+        case .line: return "Line"
+        case .backlit: return "Backlit"
+        case .crafted: return "Crafted"
+        case .papercut: return "Papercut"
+        }
+    }
+
+    /// Looks that replace the app's picture with Tact's own symbol.
+    var usesSymbols: Bool { self == .symbols || self == .round || self == .line }
+}
+
+/// How the items of the Dock sit: on one sheet, each on its own key, floating
+/// free, standing on a glass shelf seen in perspective, or on a polished floor
+/// that mirrors them.
+enum ItemLayout: String, Codable, CaseIterable, Identifiable {
+    case sheet, tiles, floating, shelf, stage
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .sheet: return "One sheet"
+        case .tiles: return "Keys"
+        case .floating: return "Floating"
+        case .shelf: return "Shelf"
+        case .stage: return "Stage"
+        }
+    }
+}
+
+/// How the Dock shows that an app is running.
+enum IndicatorStyle: String, Codable, CaseIterable, Identifiable {
+    case dot, line, glow, none
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .dot: return "Dot"
+        case .line: return "Line"
+        case .glow: return "Glow"
+        case .none: return "None"
+        }
+    }
+}
+
+/// The outline of progress rings (battery, timer, limits).
+enum RingShape: String, Codable, CaseIterable, Identifiable {
+    case circle, hexagon, square
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .circle: return "Circle"
+        case .hexagon: return "Hexagon"
+        case .square: return "Square"
         }
     }
 }
@@ -243,6 +327,10 @@ struct StyleOverrides: Codable, Equatable {
     var spotColor: RGBA?
     /// Film grain over the surface, 0…0.3.
     var grain: Double?
+    var iconStyle: IconStyle?
+    var itemLayout: ItemLayout?
+    var ringShape: RingShape?
+    var indicator: IndicatorStyle?
 
     var isEmpty: Bool { self == StyleOverrides() }
 
@@ -252,7 +340,8 @@ struct StyleOverrides: Codable, Equatable {
             gradientStart != nil, gradientEnd != nil, gradientAngle != nil, tintMode != nil,
             tintColor != nil, tintStrength != nil, roundness != nil, borderOpacity != nil,
             shadow != nil, typeface != nil, textScale != nil, boldTitles != nil, tone != nil,
-            spotColor != nil, grain != nil
+            spotColor != nil, grain != nil, iconStyle != nil, itemLayout != nil, ringShape != nil,
+            indicator != nil
         ]
         return flags.filter { $0 }.count
     }
@@ -278,6 +367,10 @@ struct StyleOverrides: Codable, Equatable {
         if let v = tone { s.tone = v }
         if let v = spotColor { s.spotColor = v }
         if let v = grain { s.grain = v }
+        if let v = iconStyle { s.iconStyle = v }
+        if let v = itemLayout { s.itemLayout = v }
+        if let v = ringShape { s.ringShape = v }
+        if let v = indicator { s.indicator = v }
         return s
     }
 }
@@ -303,6 +396,10 @@ struct ResolvedStyle: Equatable {
     var tone: ContentTone = .auto
     var spotColor: RGBA?
     var grain: Double = 0
+    var iconStyle: IconStyle = .color
+    var itemLayout: ItemLayout = .sheet
+    var ringShape: RingShape = .circle
+    var indicator: IndicatorStyle = .dot
 
     static let macOS = ResolvedStyle()
 
@@ -362,7 +459,7 @@ struct ResolvedStyle: Equatable {
             return .light
         case .gradient, .live:
             return (gradientStart.luminance + gradientEnd.luminance) / 2 < 0.3 ? .dark : .light
-        case .glass, .vibrancy:
+        case .glass, .vibrancy, .ghost:
             break
         }
         switch appearance {
@@ -391,33 +488,203 @@ struct ThemePreset: Identifiable {
 
     var resolved: ResolvedStyle { overrides.applied(to: .macOS) }
 
-    static let all: [ThemePreset] = [macOS, clearGlass, graphite, aurora, paper, midnight]
-        + editions + [holo, liveAurora, lcd]
+    /// Looks that differ in more than color: material, corners, icons, the running
+    /// lights and how the items sit. Several after Linux docks.
+    static let all: [ThemePreset] = [macOS, ghost, showroom, gallery, atelier, kraft, glyph, ember, shelf, nightfall, daylight, graphite, keys, cyber, aero, lcd]
 
-    /// The eight editions of stole.cc: printed paper with grain and one spot color.
-    static let editions: [ThemePreset] = [
-        edition("silver", "Silver", paper: 0xDCE1E5, spot: 0xFF5F1A, grain: 0.07, font: .mono),
-        edition("black", "Black", paper: 0x0E1013, spot: 0xFF7433, grain: 0.09, font: .mono),
-        edition("ice", "Ice", paper: 0xCDDDE8, spot: 0xF0287A, grain: 0.06, font: .mono),
-        edition("bootleg", "Bootleg", paper: 0xE8E8E5, spot: 0xD42A1F, grain: 0.16, font: .mono),
-        edition("ultraviolet", "Ultraviolet", paper: 0x1C0F33, spot: 0xFF52D9, grain: 0.09, font: .rounded),
-        edition("anaglyph", "Anaglyph", paper: 0xA8121F, spot: 0x3FD0FF, grain: 0.12, font: .mono),
-        edition("pinknoise", "Pink Noise", paper: 0x0C0A0D, spot: 0xFF3796, grain: 0.09, font: .mono),
-        aero
-    ]
+    static let macOS = ThemePreset(id: "macos", name: "macOS", overrides: StyleOverrides())
 
-    private static func edition(_ id: String, _ name: String, paper: UInt32, spot: UInt32, grain: Double, font: FontChoice) -> ThemePreset {
+    /// Nearly invisible: every item floats on its own breath of glass.
+    static let ghost: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .ghost
+        o.borderOpacity = 0.5
+        o.shadow = false
+        o.itemLayout = .floating
+        return ThemePreset(id: "ghost", name: "Ghost", overrides: o)
+    }()
+
+    /// Hand-made icons on a piano-black floor that mirrors them.
+    static let showroom: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .solid
+        o.solidColor = RGBA(hex: 0x0D0D10)
+        o.tone = .light
+        o.roundness = 0.75
+        o.borderOpacity = 0.16
+        o.itemLayout = .stage
+        o.iconStyle = .crafted
+        o.indicator = .glow
+        o.spotColor = RGBA(hex: 0xFFB45E)
+        return ThemePreset(id: "showroom", name: "Showroom", overrides: o)
+    }()
+
+    /// The same hand-made icons on a white lacquered floor.
+    static let gallery: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .solid
+        o.solidColor = RGBA(hex: 0xF1F0EC)
+        o.tone = .dark
+        o.roundness = 0.75
+        o.borderOpacity = 0.24
+        o.itemLayout = .stage
+        o.iconStyle = .crafted
+        o.indicator = .dot
+        o.spotColor = RGBA(hex: 0xC2410C)
+        o.typeface = .serif
+        return ThemePreset(id: "gallery", name: "Gallery", overrides: o)
+    }()
+
+    /// Paper-cut icons on a sheet of cream drawing paper.
+    static let atelier: ThemePreset = {
         var o = StyleOverrides()
         o.material = .paper
-        o.solidColor = RGBA(hex: paper)
-        o.spotColor = RGBA(hex: spot)
-        o.grain = grain
-        o.typeface = font
-        o.roundness = 0.7
-        o.borderOpacity = 0.14
-        o.textScale = 0.95
-        return ThemePreset(id: id, name: name, overrides: o)
-    }
+        o.solidColor = RGBA(hex: 0xEFE7D8)
+        o.grain = 0.14
+        o.tone = .dark
+        o.roundness = 0.8
+        o.borderOpacity = 0.2
+        o.iconStyle = .papercut
+        o.indicator = .dot
+        o.spotColor = RGBA(hex: 0xD9683F)
+        o.typeface = .serif
+        return ThemePreset(id: "atelier", name: "Atelier", overrides: o)
+    }()
+
+    /// The same paper cuts, each on its own piece of brown kraft card.
+    static let kraft: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .paper
+        o.solidColor = RGBA(hex: 0xB48C62)
+        o.grain = 0.2
+        o.tone = .dark
+        o.roundness = 0.8
+        o.borderOpacity = 0.22
+        o.itemLayout = .floating
+        o.iconStyle = .papercut
+        o.indicator = .line
+        o.spotColor = RGBA(hex: 0x243B5A)
+        o.typeface = .rounded
+        return ThemePreset(id: "kraft", name: "Kraft", overrides: o)
+    }()
+
+    /// Tact's own icons: symbols on tiles in each app's color, on a dark outlined
+    /// bar with orange lights.
+    static let glyph: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .solid
+        o.solidColor = RGBA(hex: 0x141414)
+        o.tone = .light
+        o.roundness = 1.15
+        o.borderOpacity = 0.38
+        o.iconStyle = .symbols
+        o.indicator = .dot
+        o.spotColor = RGBA(hex: 0xF97316)
+        o.typeface = .rounded
+        return ThemePreset(id: "glyph", name: "Glyph", overrides: o)
+    }()
+
+    /// After Ubuntu's launcher: warm dark glass, each icon backlit in its own
+    /// color, glowing orange lights.
+    static let ember: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .vibrancy
+        o.vibrancy = .hud
+        o.tintMode = .gradient
+        o.gradientStart = RGBA(hex: 0x77216F)
+        o.gradientEnd = RGBA(hex: 0x2C001E)
+        o.gradientAngle = 180
+        o.tintStrength = 0.6
+        o.tone = .light
+        o.roundness = 0.5
+        o.iconStyle = .backlit
+        o.indicator = .glow
+        o.spotColor = RGBA(hex: 0xE95420)
+        return ThemePreset(id: "ember", name: "Ember", overrides: o)
+    }()
+
+    /// A glass shelf in perspective, the icons standing on it with reflections.
+    static let shelf: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .glass
+        o.glassVariant = .clear
+        o.itemLayout = .shelf
+        o.indicator = .glow
+        o.borderOpacity = 0.55
+        o.spotColor = RGBA(hex: 0x9FD8FF)
+        return ThemePreset(id: "shelf", name: "Shelf", overrides: o)
+    }()
+
+    /// Compact and dark, a violet line under each running app.
+    static let nightfall: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .solid
+        o.solidColor = RGBA(hex: 0x1B1B20)
+        o.tone = .light
+        o.roundness = 0.55
+        o.borderOpacity = 0.1
+        o.indicator = .line
+        o.spotColor = RGBA(hex: 0x8B5CF6)
+        return ThemePreset(id: "nightfall", name: "Nightfall", overrides: o)
+    }()
+
+    /// Flat and light like a Linux panel: nearly square corners, line icons and
+    /// a blue line under running apps.
+    static let daylight: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .solid
+        o.solidColor = RGBA(hex: 0xEFF0F1)
+        o.tone = .dark
+        o.roundness = 0.28
+        o.borderOpacity = 0.2
+        o.iconStyle = .line
+        o.indicator = .line
+        o.spotColor = RGBA(hex: 0x3DAEE9)
+        return ThemePreset(id: "daylight", name: "Daylight", overrides: o)
+    }()
+
+    /// Dark frosted glass with grey icons: calm, nothing shouts.
+    static let graphite: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .vibrancy
+        o.vibrancy = .hud
+        o.tone = .light
+        o.roundness = 0.9
+        o.iconStyle = .mono
+        o.spotColor = RGBA(hex: 0xD1D1D6)
+        return ThemePreset(id: "graphite", name: "Graphite", overrides: o)
+    }()
+
+    /// Every app on its own key, like a keyboard.
+    static let keys: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .solid
+        o.solidColor = RGBA(hex: 0xE4E4E0)
+        o.itemLayout = .tiles
+        o.roundness = 0.45
+        o.typeface = .mono
+        o.spotColor = RGBA(hex: 0xFF5F1A)
+        o.tone = .dark
+        o.borderOpacity = 0.2
+        o.grain = 0.04
+        return ThemePreset(id: "keys", name: "Keys", overrides: o)
+    }()
+
+    /// Sharp corners, hexagons and neon-tinted icons on black.
+    static let cyber: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .solid
+        o.solidColor = RGBA(hex: 0x06080B)
+        o.spotColor = RGBA(hex: 0x00F0FF)
+        o.roundness = 0
+        o.ringShape = .hexagon
+        o.iconStyle = .tinted
+        o.typeface = .mono
+        o.borderOpacity = 0.5
+        o.tone = .light
+        o.grain = 0.03
+        return ThemePreset(id: "cyber", name: "Cyber", overrides: o)
+    }()
 
     /// Aero: clear glass with a green-blue glow, after stole.cc's Aero edition.
     static let aero: ThemePreset = {
@@ -434,27 +701,6 @@ struct ThemePreset: Identifiable {
         return ThemePreset(id: "aero", name: "Aero", overrides: o)
     }()
 
-    static let holo: ThemePreset = {
-        var o = StyleOverrides()
-        o.material = .holo
-        o.typeface = .rounded
-        o.spotColor = RGBA(hex: 0x8A5CF6)
-        o.borderOpacity = 0.3
-        return ThemePreset(id: "holo", name: "Holo", overrides: o)
-    }()
-
-    static let liveAurora: ThemePreset = {
-        var o = StyleOverrides()
-        o.material = .live
-        o.gradientStart = RGBA(hex: 0x3A1C71)
-        o.gradientEnd = RGBA(hex: 0x00C6A7)
-        o.spotColor = RGBA(hex: 0x7CF5D2)
-        o.typeface = .rounded
-        o.tone = .light
-        o.grain = 0.05
-        return ThemePreset(id: "live", name: "Live Aurora", overrides: o)
-    }()
-
     static let lcd: ThemePreset = {
         var o = StyleOverrides()
         o.material = .lcd
@@ -463,60 +709,8 @@ struct ThemePreset: Identifiable {
         o.typeface = .mono
         o.roundness = 0.5
         o.tone = .dark
+        o.ringShape = .square
         return ThemePreset(id: "lcd", name: "LCD", overrides: o)
-    }()
-
-    static let macOS = ThemePreset(id: "macos", name: "macOS", overrides: StyleOverrides())
-
-    static let clearGlass: ThemePreset = {
-        var o = StyleOverrides()
-        o.material = .glass
-        o.glassVariant = .clear
-        o.borderOpacity = 0.3
-        return ThemePreset(id: "clear", name: "Clear Glass", overrides: o)
-    }()
-
-    static let graphite: ThemePreset = {
-        var o = StyleOverrides()
-        o.material = .vibrancy
-        o.vibrancy = .hud
-        o.tone = .light
-        o.roundness = 0.9
-        return ThemePreset(id: "graphite", name: "Graphite", overrides: o)
-    }()
-
-    static let aurora: ThemePreset = {
-        var o = StyleOverrides()
-        o.material = .gradient
-        o.gradientStart = RGBA(hex: 0x5E5CE6)
-        o.gradientEnd = RGBA(hex: 0x40C8E0)
-        o.gradientAngle = 135
-        o.typeface = .rounded
-        o.roundness = 1.15
-        o.tone = .light
-        return ThemePreset(id: "aurora", name: "Aurora", overrides: o)
-    }()
-
-    static let paper: ThemePreset = {
-        var o = StyleOverrides()
-        o.material = .solid
-        o.solidColor = RGBA(hex: 0xF4F1EA)
-        o.typeface = .serif
-        o.roundness = 0.75
-        o.borderOpacity = 0.12
-        o.tone = .dark
-        return ThemePreset(id: "paper", name: "Paper", overrides: o)
-    }()
-
-    static let midnight: ThemePreset = {
-        var o = StyleOverrides()
-        o.material = .solid
-        o.solidColor = RGBA(hex: 0x0E0F13)
-        o.typeface = .mono
-        o.textScale = 0.95
-        o.tone = .light
-        o.borderOpacity = 0.25
-        return ThemePreset(id: "midnight", name: "Midnight", overrides: o)
     }()
 }
 

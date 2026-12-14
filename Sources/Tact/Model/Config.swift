@@ -81,6 +81,30 @@ enum BarAnimation: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// How an app's icon leaves the Dock when the app quits.
+enum QuitAnimation: String, Codable, CaseIterable, Identifiable {
+    case dissolve, fade, sink, shrink, instant
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .dissolve: return "Dissolve"
+        case .fade: return "Fade"
+        case .sink: return "Sink"
+        case .shrink: return "Shrink"
+        case .instant: return "Instant"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .dissolve: return "wind"
+        case .fade: return "circle.lefthalf.filled"
+        case .sink: return "arrow.down.to.line"
+        case .shrink: return "arrow.down.right.and.arrow.up.left"
+        case .instant: return "bolt"
+        }
+    }
+}
+
 struct DockSettings: Codable, Equatable {
     var mode: DockMode = .bar
     var isEnabled: Bool = true
@@ -104,6 +128,8 @@ struct DockSettings: Codable, Equatable {
     /// Shorten maximized and snapped windows so they end above the Tact Dock.
     var keepWindowsClear: Bool = true
     var barAnimation: BarAnimation = .slide
+    /// How an app's icon goes away when the app quits.
+    var quitAnimation: QuitAnimation = .dissolve
     /// ⌘0, ⌘1, ⌘2 place the front window above the Tact Dock.
     var snapShortcuts: Bool = true
     /// Dragging a window to a screen edge or corner snaps it there (above the Dock).
@@ -112,6 +138,9 @@ struct DockSettings: Codable, Equatable {
     var pinnedApps: [String]?
     /// A stack with the newest files from Downloads, before the Trash.
     var barShowsDownloads: Bool = true
+    /// The item the Downloads stack sits right after ("app:…", "widget:…", "separator:1").
+    /// nil: at the end, before the Trash.
+    var barStackAnchor: String?
     /// Where the Tact Dock sits: "main", "pointer" (moves to the screen where you
     /// push the pointer against the bottom edge) or a display's name.
     var barScreen: String = "main"
@@ -120,6 +149,10 @@ struct DockSettings: Codable, Equatable {
     /// The system Dock's own values from before Tact hid it.
     var savedAutohide: Bool?
     var savedAutohideDelay: Double?
+    /// Saved Docks (look, apps, size) to switch between.
+    var presets: [DockPreset] = []
+    /// The preset picked last.
+    var activePresetID: UUID?
 }
 
 extension DockSettings {
@@ -148,14 +181,18 @@ extension DockSettings {
         read(.hideSystemDock, &hideSystemDock)
         read(.keepWindowsClear, &keepWindowsClear)
         read(.barAnimation, &barAnimation)
+        read(.quitAnimation, &quitAnimation)
         read(.snapShortcuts, &snapShortcuts)
         read(.edgeSnapping, &edgeSnapping)
         pinnedApps = try? c.decodeIfPresent([String].self, forKey: .pinnedApps)
         read(.barShowsDownloads, &barShowsDownloads)
+        barStackAnchor = try? c.decodeIfPresent(String.self, forKey: .barStackAnchor)
         read(.barScreen, &barScreen)
         read(.barBottomGap, &barBottomGap)
         savedAutohide = try? c.decodeIfPresent(Bool.self, forKey: .savedAutohide)
         savedAutohideDelay = try? c.decodeIfPresent(Double.self, forKey: .savedAutohideDelay)
+        read(.presets, &presets)
+        activePresetID = try? c.decodeIfPresent(UUID.self, forKey: .activePresetID)
     }
 }
 
@@ -220,9 +257,35 @@ struct TactConfig: Codable, Equatable {
     var menuBar = MenuBarSettings()
     var general = GeneralSettings()
     var importedFonts: [String] = []
+    /// Looks you saved yourself.
+    var savedLooks: [SavedLook] = []
 
     static func makeDefault() -> TactConfig {
         let scenes = TactScene.defaults()
         return TactConfig(scenes: scenes, activeSceneID: scenes[0].id)
+    }
+}
+
+extension TactConfig {
+    /// Reads every key if present, so a config from an older version, without
+    /// the newer keys, still loads instead of starting over.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            scenes: try c.decode([TactScene].self, forKey: .scenes),
+            activeSceneID: try c.decode(UUID.self, forKey: .activeSceneID)
+        )
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) {
+            if let decoded = try? c.decodeIfPresent(T.self, forKey: key) { value = decoded }
+        }
+        read(.version, &version)
+        read(.globalStyle, &globalStyle)
+        read(.segmentStyles, &segmentStyles)
+        read(.dock, &dock)
+        read(.desktop, &desktop)
+        read(.menuBar, &menuBar)
+        read(.general, &general)
+        read(.importedFonts, &importedFonts)
+        read(.savedLooks, &savedLooks)
     }
 }

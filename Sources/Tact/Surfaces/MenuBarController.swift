@@ -140,6 +140,34 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
 
+        if !model.config.dock.presets.isEmpty {
+            let dockHeader = NSMenuItem(title: "Dock", action: nil, keyEquivalent: "")
+            dockHeader.isEnabled = false
+            menu.addItem(dockHeader)
+            for preset in model.config.dock.presets {
+                let item = NSMenuItem(title: preset.name, action: #selector(selectDockPreset(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = preset.id
+                item.state = preset.id == model.config.dock.activePresetID ? .on : .off
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
+
+        if !model.savedLooks.isEmpty {
+            let lookHeader = NSMenuItem(title: "Looks", action: nil, keyEquivalent: "")
+            lookHeader.isEnabled = false
+            menu.addItem(lookHeader)
+            for look in model.savedLooks {
+                let item = NSMenuItem(title: look.name, action: #selector(selectLook(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = look.id
+                item.state = model.scope(look.origin.map { .segment($0) } ?? .global, matches: look) ? .on : .off
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
+
         if let info = NowPlayingService.shared.info {
             let now = NSMenuItem(title: Fmt.truncate("\(info.title) – \(info.artist)", to: 40), action: nil, keyEquivalent: "")
             now.isEnabled = false
@@ -162,6 +190,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(hide)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Tact", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @objc private func selectLook(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        model.applyLook(id)
+    }
+
+    @objc private func selectDockPreset(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        model.applyDockPreset(id)
     }
 
     @objc private func openEditor() {

@@ -99,6 +99,8 @@ enum CompactText {
             return NowPlayingService.shared.info?.isPlaying == true ? "music.note" : "pause.circle"
         case .battery:
             return BatteryService.shared.symbol
+        case .volume:
+            return VolumeService.shared.muted ? "speaker.slash" : widget.kind.symbol
         case .weather:
             if let report = WeatherService.shared.report {
                 return WeatherService.describe(report.code, day: report.isDay).symbol
@@ -168,6 +170,9 @@ enum CompactText {
         case .system:
             let stats = SystemStatsService.shared
             text = "CPU \(Int((stats.cpu * 100).rounded()))% · RAM \(Int((stats.memory * 100).rounded()))%"
+        case .volume:
+            let volume = VolumeService.shared
+            text = volume.muted ? "Muted" : "\(Int((volume.volume * 100).rounded()))%"
         }
         return Fmt.truncate(text, to: maxLength)
     }
@@ -258,5 +263,6 @@ extension View {
             .environmentObject(WeatherService.shared)
             .environmentObject(ClipboardService.shared)
             .environmentObject(SystemStatsService.shared)
+            .environmentObject(VolumeService.shared)
     }
 }

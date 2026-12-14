@@ -1,0 +1,646 @@
+import AppKit
+import ImageIO
+import SwiftUI
+
+/// Development aid for recording real videos of Tact (see Tools/TactCapture).
+///
+/// Only active when Tact is launched with TACT_DEMO=1. The recorder sends commands
+/// as distributed notifications and Tact answers the same way:
+///
+///   ping → pong
+///   place:<displayID> → placed       move the Dock (and later the Studio) to that display
+///   prepare:<scene> → prepared:<scene>
+///   play:<scene> → done:<scene>
+///   unplace → unplaced               everything back as it was
+///
+/// The scenes use the real app: real pointer moves and clicks (Tact already has
+/// Accessibility access), the real Dock, cards, menus and Studio window.
+@MainActor
+final class DemoDirector: NSObject {
+    static let shared = DemoDirector()
+    static let commandName = "app.tact.demo.command"
+    static let stateName = "app.tact.demo.state"
+
+    enum Scene: String, CaseIterable {
+        case intro, appear, themes, widgets, rearrange, menu, quit, studio, wallpaper, snap
+    }
+
+    weak var bar: BarController?
+    private(set) var isActive = false
+
+    private var sessionConfig: TactConfig?
+    private var frontAppBefore: NSRunningApplication?
+    private var studioFrameBefore: NSRect?
+    private var studioWasVisible = false
+    private var busy = false
+
+    // MARK: Commands
+
+    func startIfRequested() {
+        guard ProcessInfo.processInfo.environment["TACT_DEMO"] == "1" else { return }
+        isActive = true
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(received(_:)),
+            name: Notification.Name(Self.commandName),
+            object: nil,
+            suspensionBehavior: .deliverImmediately
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
+        NSLog("Tact demo mode is on")
+    }
+
+    @objc private func received(_ note: Notification) {
+        let command = note.object as? String ?? ""
+        MainActor.assumeIsolated { handle(command) }
+    }
+
+    /// The recording display went away without "unplace" (recorder stopped): clean up.
+    @objc private func screensChanged() {
+        MainActor.assumeIsolated {
+            guard let id = BarScreen.demoDisplayID, Self.screen(for: id) == nil else { return }
+            unplace(reply: false)
+        }
+    }
+
+    private func reply(_ text: String) {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(Self.stateName), object: text, userInfo: nil, deliverImmediately: true
+        )
+    }
+
+    private func handle(_ command: String) {
+        let parts = command.split(separator: ":", maxSplits: 1).map(String.init)
+        let verb = parts.first ?? ""
+        let argument = parts.count > 1 ? parts[1] : ""
+        switch verb {
+        case "ping":
+            reply("pong")
+        case "place":
+            guard let id = UInt32(argument) else { return reply("error:bad display") }
+            Task { await place(on: id) }
+        case "unplace":
+            unplace(reply: true)
+        case "prepare":
+            guard let scene = Scene(rawValue: argument) else { return reply("error:unknown scene \(argument)") }
+            Task { await prepare(scene) }
+        case "play":
+            guard let scene = Scene(rawValue: argument) else { return reply("error:unknown scene \(argument)") }
+            guard !busy else { return reply("error:busy") }
+            busy = true
+            Task {
+                await play(scene)
+                busy = false
+                reply("done:\(scene.rawValue)")
+            }
+        default:
+            reply("error:unknown command \(command)")
+        }
+    }
+
+    // MARK: Placement
+
+    static func screen(for id: CGDirectDisplayID) -> NSScreen? {
+        NSScreen.screens.first { $0.displayID == id }
+    }
+
+    private var demoScreen: NSScreen? {
+        BarScreen.demoDisplayID.flatMap(Self.screen(for:))
+    }
+
+    private func place(on id: CGDirectDisplayID) async {
+        // A freshly made display takes a moment to show up.
+        var screen = Self.screen(for: id)
+        for _ in 0..<50 where screen == nil {
+            await sleep(0.1)
+            screen = Self.screen(for: id)
+        }
+        guard let screen else { return reply("error:display \(id) not found") }
+
+        if sessionConfig == nil {
+            sessionConfig = TactModel.shared.config
+            frontAppBefore = NSWorkspace.shared.frontmostApplication
+            backUpConfigFile()
+        }
+        // The same wallpaper as the main screen.
+        copyMainWallpaper(to: screen)
+        BarScreen.demoDisplayID = id
+        bar?.demoRefresh()
+        await sleep(1.2)
+        reply("placed")
+    }
+
+    private func unplace(reply shouldReply: Bool) {
+        resetScene()
+        BarScreen.demoDisplayID = nil
+        if let sessionConfig { TactModel.shared.config = sessionConfig }
+        sessionConfig = nil
+        bar?.demoRefresh()
+        if let main = NSScreen.screens.first {
+            DemoPointer.warp(to: NSPoint(x: main.frame.midX, y: main.frame.midY))
+        }
+        frontAppBefore?.activate()
+        frontAppBefore = nil
+        if shouldReply { reply("unplaced") }
+    }
+
+    /// In case Tact stops in the middle of a recording, the settings from before are kept.
+    private func backUpConfigFile() {
+        let model = TactModel.shared
+        let backup = model.supportDirectory.appendingPathComponent("config.before-demo.json")
+        try? FileManager.default.removeItem(at: backup)
+        try? FileManager.default.copyItem(at: model.storageURL, to: backup)
+    }
+
+    // MARK: Scenes
+
+    /// Puts things back between scenes, so each starts from the same state.
+    private func resetScene() {
+        if let sessionConfig, TactModel.shared.config != sessionConfig {
+            TactModel.shared.config = sessionConfig
+        }
+        bar?.demoSetHidden(false, animated: false)
+        CardPresenter.shared.close(animated: false)
+        if let window = studioWindow, let frame = studioFrameBefore {
+            window.setFrame(frame, display: true)
+            if !studioWasVisible { window.orderOut(nil) }
+            studioFrameBefore = nil
+        }
+        StudioState.shared.page = .dock
+        if let lookScopeBefore {
+            StudioState.shared.lookScope = lookScopeBefore
+            self.lookScopeBefore = nil
+        }
+        if wallpaperChanged, let screen = demoScreen {
+            copyMainWallpaper(to: screen)
+            wallpaperChanged = false
+        }
+    }
+
+    private var lookScopeBefore: StyleScope?
+    private var wallpaperChanged = false
+
+    private func copyMainWallpaper(to screen: NSScreen) {
+        guard let main = NSScreen.screens.first, let url = NSWorkspace.shared.desktopImageURL(for: main) else { return }
+        let options = NSWorkspace.shared.desktopImageOptions(for: main) ?? [:]
+        try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: options)
+    }
+
+    /// Themes go on the Dock itself, like choosing "Dock" on the Look page: a Dock
+    /// with a look of its own would hide a theme applied to everything.
+    private func applyDockTheme(_ preset: ThemePreset) {
+        TactModel.shared.setOverrides(preset.overrides, for: .segment(.dock))
+    }
+
+    private func prepare(_ scene: Scene) async {
+        resetScene()
+        guard let screen = demoScreen ?? NSScreen.screens.first else { return reply("error:no screen") }
+        // The pointer waits above the Dock, out of the way.
+        DemoPointer.warp(to: restPoint(on: screen))
+        let model = TactModel.shared
+        switch scene {
+        case .intro:
+            if !model.config.dock.magnify { model.config.dock.magnify = true }
+            await sleep(0.3)
+            bar?.demoSetHidden(true, animated: false)
+        case .widgets, .menu, .rearrange, .quit:
+            if !model.config.dock.magnify { model.config.dock.magnify = true }
+        case .wallpaper:
+            applyDockTheme(.macOS)
+        case .themes:
+            applyDockTheme(.macOS)
+        case .appear:
+            break
+        case .studio:
+            lookScopeBefore = StudioState.shared.lookScope
+            StudioState.shared.lookScope = .segment(.dock)
+            showStudio(on: screen, size: NSSize(width: 1180, height: 820))
+        case .snap:
+            showStudio(on: screen, size: NSSize(width: 1040, height: 700))
+        }
+        await sleep(0.8)
+        reply("prepared:\(scene.rawValue)")
+    }
+
+    private func play(_ scene: Scene) async {
+        switch scene {
+        case .intro: await playIntro()
+        case .appear: await playAppear()
+        case .themes: await playThemes()
+        case .widgets: await playWidgets()
+        case .rearrange: await playRearrange()
+        case .quit: await playQuit()
+        case .wallpaper: await playWallpaper()
+        case .menu: await playMenu()
+        case .studio: await playStudio()
+        case .snap: await playSnap()
+        }
+    }
+
+    /// The Dock slides in, then the pointer runs along the apps.
+    private func playIntro() async {
+        await sleep(0.5)
+        bar?.demoSetHidden(false, animated: true)
+        await sleep(1.4)
+        let apps = items(prefix: "app:")
+        guard let first = apps.first, let last = apps.last else { return }
+        await DemoPointer.glide(to: center(first), duration: 1.0)
+        await sleep(0.35)
+        await DemoPointer.glide(to: center(last), duration: Double(apps.count) * 0.24)
+        await sleep(0.6)
+        await DemoPointer.glide(to: NSPoint(x: center(last).x + 40, y: center(last).y + 260), duration: 0.8)
+        await sleep(0.6)
+    }
+
+    /// Every way the Dock can appear.
+    private func playAppear() async {
+        let model = TactModel.shared
+        await sleep(0.6)
+        for style in [BarAnimation.slide, .bounce, .pop, .float, .fade] {
+            model.config.dock.barAnimation = style
+            await sleep(0.2)
+            bar?.demoSetHidden(true, animated: true)
+            await sleep(0.8)
+            bar?.demoSetHidden(false, animated: true)
+            await sleep(1.6)
+        }
+    }
+
+    private func playThemes() async {
+        let presets = ThemePreset.all
+        await sleep(1.2)
+        for preset in presets.dropFirst() {
+            withAnimation(.easeInOut(duration: 0.45)) { applyDockTheme(preset) }
+            await sleep(1.5)
+        }
+        withAnimation(.easeInOut(duration: 0.5)) { applyDockTheme(.macOS) }
+        await sleep(1.2)
+    }
+
+    /// Hover the widgets, open the Now Playing card, drag a widget to a new place.
+    private func playWidgets() async {
+        let widgets = items(prefix: "widget:")
+        guard let first = widgets.first else { return }
+        await sleep(0.4)
+        await DemoPointer.glide(to: center(first), duration: 1.0)
+        for item in widgets.dropFirst() {
+            await sleep(0.45)
+            await DemoPointer.glide(to: center(item), duration: 0.35)
+        }
+        await sleep(0.5)
+
+        let instances = TactModel.shared.widgets(on: .dock)
+        if let playing = instances.first(where: { $0.kind == .nowPlaying }),
+           let item = widgets.first(where: { $0.id == "widget:" + playing.id.uuidString }) {
+            // On the cover: under the pointer the widget shows play and skip
+            // buttons, and a click there would change the music.
+            let cover = NSPoint(x: item.rect.minX + min(item.rect.height * 0.5, item.rect.width * 0.25), y: item.rect.midY)
+            await DemoPointer.glide(to: cover, duration: 0.6)
+            await sleep(0.25)
+            await DemoPointer.click()
+            await sleep(2.8)
+            await DemoPointer.click()
+            await sleep(0.8)
+        }
+
+        // Drag a small widget one place to the right and back.
+        if let index = instances.indices.first(where: { instances[$0].size != .medium && $0 + 1 < instances.count }),
+           let item = widgets.first(where: { $0.id == "widget:" + instances[index].id.uuidString }),
+           let next = widgets.first(where: { $0.id == "widget:" + instances[index + 1].id.uuidString }) {
+            let start = center(item)
+            await DemoPointer.glide(to: start, duration: 0.6)
+            await sleep(0.3)
+            DemoPointer.press()
+            await sleep(0.25)
+            let distance = next.rect.maxX - item.rect.maxX
+            await DemoPointer.glide(to: NSPoint(x: start.x + distance, y: start.y), duration: 0.9, dragging: true)
+            await sleep(0.35)
+            DemoPointer.release()
+            await sleep(0.9)
+            DemoPointer.press()
+            await sleep(0.25)
+            await DemoPointer.glide(to: start, duration: 0.9, dragging: true)
+            await sleep(0.35)
+            DemoPointer.release()
+            await sleep(0.6)
+        }
+        await DemoPointer.glide(to: NSPoint(x: first.rect.midX, y: first.rect.maxY + 260), duration: 0.8)
+        await sleep(0.4)
+    }
+
+    /// Right-click an app: the menu opens above the icon.
+    private func playMenu() async {
+        let apps = items(prefix: "app:")
+        let target = apps.first { $0.id == "app:com.apple.finder" } ?? apps.first
+        guard let target else { return }
+        await sleep(0.4)
+        await DemoPointer.glide(to: center(target), duration: 1.0)
+        await sleep(0.5)
+        await DemoPointer.click(right: true)
+        await sleep(1.0)
+        // The menu opens to the right of the icon: up over Finder's places, then close it.
+        let point = center(target)
+        await DemoPointer.glide(to: NSPoint(x: point.x + 80, y: point.y + 90), duration: 0.6)
+        await sleep(0.4)
+        await DemoPointer.glide(to: NSPoint(x: point.x + 80, y: point.y + 170), duration: 0.7)
+        await sleep(0.3)
+        await DemoPointer.glide(to: NSPoint(x: point.x + 80, y: point.y + 125), duration: 0.4)
+        await sleep(0.9)
+        DemoPointer.key(53) // Escape
+        await sleep(0.6)
+        await DemoPointer.glide(to: NSPoint(x: point.x, y: point.y + 280), duration: 0.8)
+        await sleep(0.4)
+    }
+
+    /// The Studio window, page by page; on Look, two themes change the Dock live.
+    private func playStudio() async {
+        await sleep(1.0)
+        for page in [StudioPage.desktop, .look, .wallpaper, .settings, .dock] {
+            withAnimation(.easeInOut(duration: 0.3)) { StudioState.shared.page = page }
+            await sleep(1.0)
+            if page == .look {
+                for preset in [ThemePreset.cyber, .keys, .macOS] {
+                    withAnimation(.easeInOut(duration: 0.5)) { applyDockTheme(preset) }
+                    await sleep(1.3)
+                }
+            } else {
+                await sleep(1.0)
+            }
+        }
+        await sleep(0.6)
+    }
+
+    /// Now Playing goes in between the apps, then two widgets are swapped for
+    /// others through their menus: quick, one after the other.
+    private func playRearrange() async {
+        let model = TactModel.shared
+        await sleep(0.5)
+        if let playing = model.widgets(on: .dock).first(where: { $0.kind == .nowPlaying }),
+           let item = items(prefix: "widget:").first(where: { $0.id == "widget:" + playing.id.uuidString }) {
+            let apps = items(prefix: "app:")
+            if apps.count >= 3 {
+                let left = apps[apps.count - 3]
+                // Held by its cover: the buttons next to it would take the click.
+                let grip = NSPoint(x: item.rect.minX + min(item.rect.height * 0.5, item.rect.width * 0.25), y: item.rect.midY)
+                await DemoPointer.glide(to: grip, duration: 0.7)
+                await sleep(0.2)
+                DemoPointer.press()
+                await sleep(0.2)
+                let target = NSPoint(x: left.rect.maxX + 8 + (grip.x - item.rect.minX), y: grip.y)
+                await DemoPointer.glide(to: target, duration: 1.2, dragging: true)
+                await sleep(0.25)
+                DemoPointer.release()
+                await sleep(0.8)
+            }
+        }
+        await replace(.focusTimer, with: .crypto)
+        let second: WidgetKind = model.widgets(on: .dock).contains { $0.kind == .claudeUsage } ? .claudeUsage : .battery
+        await replace(second, with: .volume)
+        if let screen = demoScreen {
+            await DemoPointer.glide(to: restPoint(on: screen), duration: 0.8)
+        }
+        await sleep(0.4)
+    }
+
+    /// Right-click a widget, Replace with, pick another one with the arrow keys.
+    private func replace(_ kind: WidgetKind, with new: WidgetKind) async {
+        guard let widget = TactModel.shared.widgets(on: .dock).first(where: { $0.kind == kind }),
+              let item = items(prefix: "widget:").first(where: { $0.id == "widget:" + widget.id.uuidString }) else { return }
+        await DemoPointer.glide(to: center(item), duration: 0.55)
+        await sleep(0.2)
+        await DemoPointer.click(right: true)
+        await sleep(0.4)
+        // Down to "Replace with" (Open, Make Wide, Replace with), → opens its list
+        // with the first entry marked, then down to the new kind.
+        for _ in 0..<3 {
+            DemoPointer.key(125)
+            await sleep(0.08)
+        }
+        DemoPointer.key(124)
+        await sleep(0.3)
+        let choices = WidgetKind.allCases.sorted { $0.title < $1.title }.filter { $0 != kind }
+        for _ in 0..<(choices.firstIndex(of: new) ?? 0) {
+            DemoPointer.key(125)
+            await sleep(0.05)
+        }
+        await sleep(0.3)
+        DemoPointer.key(36) // Return
+        await sleep(1.1)
+    }
+
+    /// An app quits and its icon leaves the Dock: dissolving, sinking, fading.
+    /// Uses Calculator, opened hidden, and only when it isn't running already,
+    /// so none of your own apps is quit.
+    private func playQuit() async {
+        let bundleID = "com.apple.calculator"
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+        let model = TactModel.shared
+        for (index, style) in [QuitAnimation.dissolve, .sink, .fade].enumerated() {
+            model.config.dock.quitAnimation = style
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = false
+            configuration.hides = true
+            _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+            await sleep(1.3)
+            guard let item = items(prefix: "app:").first(where: { $0.id == "app:" + bundleID }) else { continue }
+            let point = center(item)
+            if index == 0 {
+                // Through the real menu: ↑ marks its last entry, Quit.
+                await DemoPointer.glide(to: point, duration: 0.8)
+                await sleep(0.3)
+                await DemoPointer.click(right: true)
+                await sleep(0.6)
+                DemoPointer.key(126)
+                await sleep(0.45)
+                DemoPointer.key(36)
+            } else {
+                await DemoPointer.glide(to: NSPoint(x: point.x, y: point.y + 170), duration: 0.5)
+                await sleep(0.4)
+                NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.terminate()
+            }
+            await sleep(1.7)
+        }
+    }
+
+    /// The wallpaper changes and the Dock takes on its color.
+    private func playWallpaper() async {
+        guard let screen = demoScreen else { return }
+        let folder = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("wallpapers")
+        let urls = ["field-ember", "field-tide", "tact-logo", "field-chalk"]
+            .map { folder.appendingPathComponent("\($0)-5120x2880.png") }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        await sleep(1.0)
+        for url in urls {
+            try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
+            wallpaperChanged = true
+            await sleep(0.5)
+            if let color = Self.averageColor(of: url) {
+                withAnimation(.easeInOut(duration: 0.6)) {
+                    var o = ThemePreset.macOS.overrides
+                    o.tintMode = .color
+                    o.tintColor = color
+                    o.tintStrength = 0.35
+                    o.spotColor = color.shifted(0.35)
+                    TactModel.shared.setOverrides(o, for: .segment(.dock))
+                }
+            }
+            await sleep(1.9)
+        }
+    }
+
+    private static func averageColor(of url: URL) -> RGBA? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 64
+              ] as CFDictionary),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let pixel = data.bindMemory(to: UInt8.self, capacity: 4)
+        return RGBA(Double(pixel[0]) / 255, Double(pixel[1]) / 255, Double(pixel[2]) / 255)
+    }
+
+    /// ⌘1, ⌘2, ⌘0: the window fills the left half, the right half, the whole screen,
+    /// always ending above the Dock.
+    private func playSnap() async {
+        guard let window = studioWindow, let screen = window.screen ?? demoScreen else { return }
+        let start = window.frame
+        await sleep(0.9)
+        for placement in [WindowGuard.Placement.left, .right, .full] {
+            window.setFrame(WindowGuard.shared.targetRect(placement, on: screen), display: true)
+            await sleep(1.4)
+        }
+        window.setFrame(start, display: true)
+        await sleep(1.0)
+    }
+
+    // MARK: Helpers
+
+    private struct Item {
+        let id: String
+        let rect: NSRect
+    }
+
+    private func items(prefix: String) -> [Item] {
+        (bar?.demoItems() ?? []).filter { $0.id.hasPrefix(prefix) }.map { Item(id: $0.id, rect: $0.rect) }
+    }
+
+    private func center(_ item: Item) -> NSPoint {
+        NSPoint(x: item.rect.midX, y: item.rect.midY)
+    }
+
+    private func restPoint(on screen: NSScreen) -> NSPoint {
+        NSPoint(x: screen.frame.midX - 160, y: screen.frame.minY + 380)
+    }
+
+    private var studioWindow: NSWindow? {
+        NSApp.windows.first { !($0 is TactPanel) && $0.title == "Tact" }
+    }
+
+    private func showStudio(on screen: NSScreen, size: NSSize) {
+        (NSApp.delegate as? AppDelegate)?.showEditor(nil)
+        guard let window = studioWindow else { return }
+        studioWasVisible = window.isVisible
+        studioFrameBefore = window.frame
+        let area = WindowGuard.shared.usableArea(on: screen)
+        let frame = NSRect(
+            x: (area.midX - size.width / 2).rounded(),
+            y: (area.midY - size.height / 2).rounded(),
+            width: size.width,
+            height: size.height
+        )
+        window.setFrame(frame, display: true)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    private func sleep(_ seconds: Double) async {
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    }
+}
+
+/// Real pointer input, posted like a mouse would (needs Accessibility access).
+@MainActor
+enum DemoPointer {
+    private static let source = CGEventSource(stateID: .hidSystemState)
+    private static var buttonDown = false
+
+    /// Quartz puts the origin at the top left of the main screen, Cocoa at the bottom left.
+    private static func quartz(_ point: NSPoint) -> CGPoint {
+        CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.height ?? 0) - point.y)
+    }
+
+    private static var location: CGPoint {
+        CGEvent(source: nil)?.location ?? .zero
+    }
+
+    private static func post(_ type: CGEventType, at point: CGPoint, button: CGMouseButton = .left) {
+        CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button)?
+            .post(tap: .cghidEventTap)
+    }
+
+    static func warp(to point: NSPoint) {
+        let target = quartz(point)
+        CGWarpMouseCursorPosition(target)
+        CGAssociateMouseAndMouseCursorPosition(1)
+        post(.mouseMoved, at: target)
+    }
+
+    /// Moves along a slight curve, easing in and out, 120 steps a second.
+    static func glide(to point: NSPoint, duration: Double, dragging: Bool = false) async {
+        let start = location
+        let end = quartz(point)
+        let dx = end.x - start.x, dy = end.y - start.y
+        let length = max(hypot(dx, dy), 1)
+        let bend = min(36, length * 0.08)
+        let steps = max(2, Int(duration * 120))
+        for step in 1...steps {
+            let t = Double(step) / Double(steps)
+            let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+            let lift = sin(t * .pi) * bend
+            let p = CGPoint(
+                x: start.x + dx * eased + (-dy / length) * lift,
+                y: start.y + dy * eased + (dx / length) * lift
+            )
+            post(dragging ? .leftMouseDragged : .mouseMoved, at: p)
+            try? await Task.sleep(nanoseconds: 8_333_333)
+        }
+    }
+
+    static func click(right: Bool = false) async {
+        let point = location
+        post(right ? .rightMouseDown : .leftMouseDown, at: point, button: right ? .right : .left)
+        try? await Task.sleep(nanoseconds: 90_000_000)
+        post(right ? .rightMouseUp : .leftMouseUp, at: point, button: right ? .right : .left)
+    }
+
+    static func press() {
+        buttonDown = true
+        post(.leftMouseDown, at: location)
+    }
+
+    static func release() {
+        buttonDown = false
+        post(.leftMouseUp, at: location)
+    }
+
+    static func key(_ code: CGKeyCode) {
+        CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)?.post(tap: .cghidEventTap)
+        CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)
+    }
+}
+
+extension NSScreen {
+    var displayID: CGDirectDisplayID? {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+}

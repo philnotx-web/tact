@@ -279,6 +279,58 @@ final class TactModel: ObservableObject {
         config.scenes[s].widgets = list
     }
 
+    /// Swaps a widget for another kind in the same place, keeping its size and look.
+    func replaceWidget(_ id: UUID, with kind: WidgetKind) {
+        updateWidget(id) { widget in
+            widget.kind = kind
+            widget.options = WidgetOptions()
+        }
+    }
+
+    /// Dock: puts a widget right after the item `anchor` (nil: with the other widgets
+    /// after the apps), in front of or behind the widgets already there.
+    func placeDockWidget(_ id: UUID, after anchor: String?, first: Bool) {
+        let s = activeSceneIndex
+        guard config.scenes.indices.contains(s) else { return }
+        var list = config.scenes[s].widgets
+        guard let from = list.firstIndex(where: { $0.id == id }) else { return }
+        var widget = list.remove(at: from)
+        widget.dockAnchor = anchor
+        let peers = list.indices.filter { list[$0].surface == .dock && list[$0].dockAnchor == anchor }
+        let endOfDock = list.lastIndex(where: { $0.surface == .dock }).map { $0 + 1 } ?? list.count
+        let index = first ? (peers.first ?? endOfDock) : (peers.last.map { $0 + 1 } ?? endOfDock)
+        list.insert(widget, at: index)
+        config.scenes[s].widgets = list
+    }
+
+    /// Dock: puts a widget right before or after another one, in that one's place.
+    func placeDockWidget(_ id: UUID, besides other: UUID, before: Bool) {
+        let s = activeSceneIndex
+        guard config.scenes.indices.contains(s), id != other else { return }
+        var list = config.scenes[s].widgets
+        guard let from = list.firstIndex(where: { $0.id == id }) else { return }
+        var widget = list.remove(at: from)
+        guard let target = list.firstIndex(where: { $0.id == other }) else { return }
+        widget.dockAnchor = list[target].dockAnchor
+        list.insert(widget, at: before ? target : target + 1)
+        config.scenes[s].widgets = list
+    }
+
+    /// Adds a widget to the Dock at a given place among its widgets.
+    @discardableResult
+    func insertDockWidget(_ kind: WidgetKind, size: WidgetSize = .small, after anchor: String?, at position: Int) -> UUID {
+        var widget = WidgetInstance(kind: kind, surface: .dock, size: size)
+        widget.dockAnchor = anchor
+        let s = activeSceneIndex
+        guard config.scenes.indices.contains(s) else { return widget.id }
+        var list = config.scenes[s].widgets
+        let dock = list.indices.filter { list[$0].surface == .dock }
+        let index = position < dock.count ? dock[max(position, 0)] : (dock.last.map { $0 + 1 } ?? list.count)
+        list.insert(widget, at: index)
+        config.scenes[s].widgets = list
+        return widget.id
+    }
+
     /// Puts a widget where another one is (drag and drop in the Tact window).
     func moveWidget(_ id: UUID, onto target: UUID) {
         let s = activeSceneIndex

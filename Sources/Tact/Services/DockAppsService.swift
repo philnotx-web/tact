@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import SwiftUI
 
 /// An app shown in the Tact Dock.
 struct DockApp: Identifiable, Equatable {
@@ -148,7 +149,17 @@ final class DockAppsService: ObservableObject {
     // MARK: Tact's own app list
 
     /// The pinned apps as paths, copied from the macOS Dock the first time you change them.
+    /// The order while an icon is being dragged; saved once it is let go, so
+    /// every step of a drag doesn't rewrite the settings (and redraw everything
+    /// that follows them).
+    private var draftList: [String]?
+
+    /// The pinned apps as they are now (paths, "spacer" for a gap), also while
+    /// Tact follows the macOS Dock.
+    var currentPinnedPaths: [String] { ownList }
+
     private var ownList: [String] {
+        if let draftList { return draftList }
         if let own = TactModel.shared.config.dock.pinnedApps { return own }
         return pinned.map { slot in
             switch slot {
@@ -192,10 +203,24 @@ final class DockAppsService: ObservableObject {
     }
 
     /// Moves a pinned app past its neighbour (for dragging in the Dock).
-    func movePinned(_ app: DockApp, by offset: Int) {
+    func movePinned(_ app: DockApp, by offset: Int, saving: Bool = true) {
         var list = ownList
         guard let i = list.firstIndex(of: app.url.path), list.indices.contains(i + offset) else { return }
         list.swapAt(i, i + offset)
+        if saving {
+            draftList = nil
+            save(list)
+        } else {
+            draftList = list
+            pinned = Self.slots(fromPaths: list)
+            refreshRunning()
+        }
+    }
+
+    /// Saves the order a drag left behind.
+    func commitPinnedOrder() {
+        guard let list = draftList else { return }
+        draftList = nil
         save(list)
     }
 
@@ -332,8 +357,18 @@ final class DockAppsService: ObservableObject {
             }
         }
 
-        if list != slots { slots = list }
-        if running != runningIDs { runningIDs = running }
+        // Icons that come and go (an app starting or quitting) move the way the
+        // Quit setting says, the rest of the Dock closes up around them. A new
+        // order alone (dragging) keeps the caller's animation.
+        let membership = { (list: [DockSlot]) in Set(list.map(Self.slotKey)) }
+        if membership(list) != membership(slots) || running != runningIDs {
+            withAnimation(TactModel.shared.config.dock.quitAnimation.animation) {
+                if list != slots { slots = list }
+                if running != runningIDs { runningIDs = running }
+            }
+        } else if list != slots {
+            slots = list
+        }
         if front != frontmostID { frontmostID = front }
     }
 
@@ -348,6 +383,13 @@ final class DockAppsService: ObservableObject {
         let items = (try? FileManager.default.contentsOfDirectory(atPath: Self.trashURL.path)) ?? []
         let full = items.contains { $0 != ".DS_Store" }
         if full != trashIsFull { trashIsFull = full }
+    }
+
+    private static func slotKey(_ slot: DockSlot) -> String {
+        switch slot {
+        case .app(let app): return "app:" + app.id
+        case .spacer(let n): return "spacer:\(n)"
+        }
     }
 
     private static func key(for app: NSRunningApplication) -> String? {
@@ -403,6 +445,32 @@ final class DockAppsService: ObservableObject {
 
     func quit(_ app: DockApp) {
         runningApp(app)?.terminate()
+    }
+
+    func forceQuit(_ app: DockApp) {
+        runningApp(app)?.forceTerminate()
+    }
+
+    /// Places Finder's Dock menu offers: the folders you open most.
+    static var finderPlaces: [(title: String, url: URL)] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        var places: [(String, URL)] = [
+            ("Downloads", downloadsURL),
+            ("Desktop", home.appendingPathComponent("Desktop")),
+            ("Documents", home.appendingPathComponent("Documents")),
+            ("Applications", URL(fileURLWithPath: "/Applications")),
+            (home.lastPathComponent, home)
+        ]
+        let iCloud = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+        if fm.fileExists(atPath: iCloud.path) { places.append(("iCloud Drive", iCloud)) }
+        return places.filter { fm.fileExists(atPath: $0.1.path) }
+    }
+
+    /// Opens a folder in a Finder window and brings Finder to the front.
+    func openInFinder(_ url: URL) {
+        NSWorkspace.shared.open(url)
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
     }
 
     func showInFinder(_ app: DockApp) {

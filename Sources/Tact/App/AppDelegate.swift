@@ -78,15 +78,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] widgets in
                 let crypto = widgets.filter { $0.kind == .crypto }
-                let coins = Set(crypto.flatMap { $0.options.cryptoCoins ?? ["bitcoin"] })
-                CryptoService.shared.configure(coins: coins, currency: crypto.first?.options.currency ?? "eur")
+                let coins = Set(crypto.flatMap { $0.options.cryptoCoins ?? CryptoService.defaultCoins })
+                CryptoService.shared.configure(coins: coins, currency: crypto.first?.options.currency ?? CryptoService.defaultCurrency)
                 ClaudeUsageService.shared.setActive(widgets.contains { $0.kind == .claudeUsage })
                 WeatherService.shared.configure(city: widgets.first { $0.kind == .weather }.map { $0.options.weatherCity ?? "" })
                 ClipboardService.shared.setActive(widgets.contains { $0.kind == .clipboard })
                 SystemStatsService.shared.setActive(widgets.contains { $0.kind == .system })
+                VolumeService.shared.setActive(widgets.contains { $0.kind == .volume })
                 self?.updateSpectrum()
             }
             .store(in: &cancellables)
+        // Volumes you gave single apps apply from launch, with or without the widget.
+        AppVolumeService.shared.start()
 
         NowPlayingService.shared.$info
             .map { $0?.isPlaying == true }
@@ -104,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showEditor(nil)
         }
         DebugSnapshot.runIfRequested()
+        DemoDirector.shared.startIfRequested()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

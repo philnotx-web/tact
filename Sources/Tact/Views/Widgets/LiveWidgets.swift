@@ -10,7 +10,7 @@ struct CryptoWidget: View {
     @EnvironmentObject private var crypto: CryptoService
     @Environment(\.tactStyle) private var style
 
-    private var coins: [String] { widget.options.cryptoCoins ?? ["bitcoin"] }
+    private var coins: [String] { widget.options.cryptoCoins ?? CryptoService.defaultCoins }
     private var primary: String { coins.first ?? "bitcoin" }
 
     var body: some View {
@@ -21,7 +21,7 @@ struct CryptoWidget: View {
             if widget.size == .small { tile(side) } else { wideTile(side) }
         case .card:
             VStack(alignment: .leading, spacing: 12) {
-                list(rows: 6)
+                list(rows: 8)
                 Text("Prices from CoinGecko, every 90 seconds.")
                     .font(style.font(11))
                     .foregroundStyle(.tertiary)
@@ -39,7 +39,10 @@ struct CryptoWidget: View {
     private var small: some View {
         let quote = crypto.quotes[primary]
         return VStack(alignment: .leading, spacing: 4) {
-            WidgetCaption(symbol: "bitcoinsign.circle", text: CryptoService.name(primary))
+            HStack(spacing: 6) {
+                CoinLogo(id: primary, size: 16)
+                Text(CryptoService.name(primary)).font(style.titleFont(11)).lineLimit(1)
+            }
             Spacer(minLength: 0)
             Text(quote.map { crypto.formatted($0.price) } ?? "–")
                 .font(style.font(26, .semibold))
@@ -64,6 +67,7 @@ struct CryptoWidget: View {
             ForEach(coins.prefix(rows), id: \.self) { id in
                 let quote = crypto.quotes[id]
                 HStack(spacing: 10) {
+                    CoinLogo(id: id, size: 20)
                     Text(CryptoService.ticker(id))
                         .font(style.titleFont(13))
                         .frame(width: 44, alignment: .leading)
@@ -95,9 +99,7 @@ struct CryptoWidget: View {
     private func tile(_ side: CGFloat) -> some View {
         let quote = crypto.quotes[primary]
         return VStack(spacing: side * 0.02) {
-            Text(CryptoService.ticker(primary))
-                .font(style.font(side * 0.15, .bold))
-                .foregroundStyle(.secondary)
+            CoinLogo(id: primary, size: side * 0.26)
             Text(quote.map { crypto.compact($0.price) } ?? "–")
                 .font(style.font(side * 0.2, .semibold))
                 .monospacedDigit()
@@ -118,9 +120,7 @@ struct CryptoWidget: View {
     private func wideTile(_ side: CGFloat) -> some View {
         let quote = crypto.quotes[primary]
         return HStack(spacing: side * 0.14) {
-            Image(systemName: "bitcoinsign.circle.fill")
-                .font(.system(size: side * 0.42))
-                .foregroundStyle(Color.orange)
+            CoinLogo(id: primary, size: side * 0.48)
             VStack(alignment: .leading, spacing: 1) {
                 Text(quote.map { crypto.formatted($0.price) } ?? "–")
                     .font(style.titleFont(max(11, side * 0.24)))
@@ -139,6 +139,40 @@ struct CryptoWidget: View {
         }
         .padding(.horizontal, side * 0.16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// A coin's logo. Themes with a highlight color draw it in that color.
+struct CoinLogo: View {
+    let id: String
+    let size: CGFloat
+
+    @EnvironmentObject private var crypto: CryptoService
+    @Environment(\.tactStyle) private var style
+
+    var body: some View {
+        Group {
+            if let image = crypto.logos[id] {
+                let logo = Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                if let spot = style.spotColor {
+                    logo.grayscale(1).contrast(1.2).colorMultiply(spot.color).brightness(0.06)
+                } else {
+                    logo
+                }
+            } else if id == "bitcoin" {
+                Image(systemName: "bitcoinsign.circle.fill")
+                    .resizable()
+                    .foregroundStyle(style.spotColor?.color ?? Color.orange)
+            } else {
+                Circle()
+                    .fill((style.spotColor?.color ?? Color.secondary).opacity(0.35))
+                    .overlay(
+                        Text(String(CryptoService.ticker(id).prefix(1)))
+                            .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
+                    )
+            }
+        }
+        .frame(width: size, height: size)
     }
 }
 
@@ -215,6 +249,7 @@ struct ClaudeUsageWidget: View {
                 }
             }
             .padding(16)
+            .onAppear { usage.refreshIfStale() }
         }
     }
 
@@ -223,8 +258,15 @@ struct ClaudeUsageWidget: View {
         switch usage.state {
         case .notSignedIn: Text("Sign in to Claude Code to see your limits.")
         case .expired: Text("Open Claude Code once to renew its login.")
-        case .failed: Text("Couldn't load your usage.")
-        default: EmptyView()
+        case .failed: Text("Couldn't load your usage. Check your connection.")
+        case .idle, .loading: Text("Loading your limits…")
+        case .rateLimited:
+            if let next = usage.retryAfter, next > Date() {
+                Text("Anthropic is limiting requests. Next try in \(Fmt.shortCountdown(to: next, from: Date())).")
+            } else {
+                Text("Anthropic is limiting requests. Tact tries again soon.")
+            }
+        case .ready: Text("No limits reported for this plan.")
         }
     }
 

@@ -60,6 +60,7 @@ final class BarController {
         NotificationCenter.default.publisher(for: Self.previewAnimation)
             .sink { [weak self] _ in self?.playPreview() }
             .store(in: &cancellables)
+        DemoDirector.shared.bar = self
         scheduleSync()
     }
 
@@ -125,7 +126,7 @@ final class BarController {
     private func updateVisibility() {
         guard let panel else { return }
         let fullscreen = FullscreenWatcher.shared.isFullscreen
-        let shown = !model.isHidden && !fullscreen && (!model.config.dock.autoHide || revealed)
+        let shown = !demoHidden && !model.isHidden && !fullscreen && (!model.config.dock.autoHide || revealed)
         let style = model.config.dock.barAnimation
         hideToken += 1
         updatePointer()
@@ -182,6 +183,7 @@ final class BarController {
 
     private func startPointerTracking() {
         guard pointerMonitors.isEmpty else { return }
+        watchMenus()
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.updatePointer() }
@@ -203,9 +205,48 @@ final class BarController {
     private func updatePointer() {
         followPointerIfNeeded()
         guard let panel else { return }
-        let inside = visibility.shown && (visibility.dragging || (interactiveRect?.contains(NSEvent.mouseLocation) ?? false))
+        let mouse = NSEvent.mouseLocation
+        let inside = visibility.shown && (visibility.dragging || (interactiveRect?.contains(mouse) ?? false))
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         visibility.setPointerInside(inside)
+        // While a right-click menu is open, the icon it belongs to stays magnified.
+        guard !menuOpen else { return }
+        visibility.setHovered(inside && !visibility.dragging ? item(at: mouse) : nil)
+    }
+
+    /// While a right-click menu is open the hover stays where it was; when it
+    /// closes, the hover follows the pointer from where it really is.
+    private var menuOpen = false
+
+    private func watchMenus() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.menuOpen = true }
+        }
+        center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.menuOpen = false
+                self?.updatePointer()
+            }
+        }
+    }
+
+    /// The bar item at a screen point: its icon plus half the gap to each neighbour.
+    private func item(at point: NSPoint) -> String? {
+        guard let panel else { return nil }
+        let (entries, metrics) = BarLayout.make(model: model, apps: apps, fitting: BarLayout.liveFitWidth)
+        let left = panel.frame.minX + metrics.margin
+        for (index, entry) in entries.enumerated() {
+            switch entry {
+            case .spacer, .separator: continue
+            default: break
+            }
+            let minX = left + metrics.offset(index) - metrics.spacing / 2
+            if point.x >= minX, point.x < minX + metrics.widths[index] + metrics.spacing {
+                return entry.id
+            }
+        }
+        return nil
     }
 
     /// "Follows the pointer": like the macOS Dock, the bar moves to a screen when
@@ -295,25 +336,44 @@ final class BarController {
         }
     }
 
+    /// The folder opens in Finder right away; the newest files are in its right-click menu.
     private func openDownloads() {
-        guard let panel else { return }
+        CardPresenter.shared.close(animated: true)
+        NSWorkspace.shared.open(DockAppsService.downloadsURL)
+    }
+
+    // MARK: Demo mode (recording videos)
+
+    private var demoHidden = false
+
+    /// Hides or shows the bar like ⌃⌥⌘T does, without touching the other surfaces.
+    func demoSetHidden(_ hidden: Bool, animated: Bool) {
+        demoHidden = hidden
+        if hidden, !animated, let panel {
+            hideToken += 1
+            visibility.set(false, animated: false)
+            panel.alphaValue = 0
+            return
+        }
+        updateVisibility()
+    }
+
+    func demoRefresh() {
+        scheduleSync()
+    }
+
+    /// Every item of the bar with its frame on screen (Cocoa coordinates).
+    func demoItems() -> [(id: String, rect: NSRect)] {
+        guard let panel else { return [] }
         let (entries, metrics) = BarLayout.make(model: model, apps: apps, fitting: BarLayout.liveFitWidth)
-        guard let index = entries.firstIndex(where: { $0.id == "stack" }) else { return }
-        let anchor = NSRect(
-            x: panel.frame.minX + metrics.margin + metrics.offset(index),
-            y: panel.frame.minY + metrics.gap,
-            width: metrics.widths[index],
-            height: metrics.glassHeight
-        )
-        let style = model.style(for: .dock)
-        CardPresenter.shared.toggle(key: "downloads", anchor: anchor, edge: .above, anchorWindow: panel) {
-            AnyView(
-                DownloadsCard()
-                    .frame(width: 270)
-                    .tactSurface(style, radius: style.radius(22), appearance: model.appearance)
-                    .padding(Layout.cardMargin)
-                    .withTactEnvironment()
+        return entries.indices.map { index in
+            let rect = NSRect(
+                x: panel.frame.minX + metrics.margin + metrics.offset(index),
+                y: panel.frame.minY + metrics.gap,
+                width: metrics.widths[index],
+                height: metrics.glassHeight
             )
+            return (entries[index].id, rect)
         }
     }
 

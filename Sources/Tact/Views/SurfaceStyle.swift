@@ -113,6 +113,13 @@ extension View {
                 LiveMaterial(start: style.gradientStart, end: style.gradientEnd, spot: style.spotColor, grain: style.grain)
                     .clipShape(shape)
             }
+        case .ghost:
+            self.background {
+                ZStack {
+                    shape.fill(Color.primary.opacity(0.045))
+                    GrainLayer(amount: style.grain).clipShape(shape)
+                }
+            }
         }
     }
 
@@ -166,6 +173,76 @@ extension View {
                 .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 5)
         } else {
             self
+        }
+    }
+
+    /// App icons in the Dock's icon style: in color, grey, or tinted with the highlight.
+    @ViewBuilder
+    func iconTreatment(_ style: ResolvedStyle) -> some View {
+        switch style.iconStyle {
+        case .color:
+            self
+        case .mono:
+            self.grayscale(1).contrast(1.06)
+        case .tinted:
+            self.grayscale(1).contrast(1.15).colorMultiply(style.accentTint).brightness(0.05)
+        case .symbols, .round, .line, .backlit, .crafted, .papercut:
+            // Drawn by `DockIcon` itself.
+            self
+        }
+    }
+
+    /// What an item of the Dock sits on: nothing (one sheet for all), its own key,
+    /// or, floating, its own piece of the Dock's material.
+    @ViewBuilder
+    func itemBackdrop(_ style: ResolvedStyle, size: CGFloat, inset: CGFloat, appearance: AppearanceMode) -> some View {
+        let radius = style.radius(size * 0.27)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        switch style.itemLayout {
+        case .sheet, .shelf, .stage:
+            self
+        case .tiles:
+            self.background {
+                shape.fill(Color.primary.opacity(0.08))
+                    .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
+                    .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                    .padding(-inset)
+            }
+        case .floating:
+            self.background {
+                Color.clear
+                    .tactSurface(style, radius: radius, appearance: appearance)
+                    .padding(-inset)
+            }
+        }
+    }
+
+    /// On the glass shelf, an item's faint mirror image below it; on the
+    /// polished floor of the stage a shorter one, as seen at a low angle.
+    @ViewBuilder
+    func shelfReflection(_ style: ResolvedStyle, size: CGFloat) -> some View {
+        switch style.itemLayout {
+        case .shelf:
+            reflected(squash: 1, reach: 0.45, opacity: 0.28)
+        case .stage:
+            reflected(squash: 0.42, reach: 0.42, opacity: 0.34)
+        default:
+            self
+        }
+    }
+
+    /// A mirror image hanging from the bottom edge: the lower `reach` of the
+    /// item, flipped and squashed to `squash` of its height.
+    private func reflected(squash: CGFloat, reach: CGFloat, opacity: Double) -> some View {
+        self.background(alignment: .bottom) {
+            self
+                .mask {
+                    LinearGradient(colors: [.clear, .black], startPoint: UnitPoint(x: 0.5, y: 1 - reach), endPoint: .bottom)
+                }
+                .scaleEffect(x: 1, y: -squash, anchor: .bottom)
+                .opacity(opacity)
+                .offset(y: 1)
+                .allowsHitTesting(false)
         }
     }
 

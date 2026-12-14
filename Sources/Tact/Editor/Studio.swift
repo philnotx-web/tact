@@ -464,6 +464,131 @@ private struct Stage: View {
     }
 }
 
+// MARK: - Arranging the Tact Dock
+
+/// The Tact Dock on your wallpaper, the way it looks on screen. Apps, widgets and
+/// Downloads are dragged into place right here, and the real Dock follows at once.
+/// A click on a widget brings its options into the bar below.
+private struct DockArranger: View {
+    @EnvironmentObject private var model: TactModel
+    @EnvironmentObject private var apps: DockAppsService
+    @State private var showsGallery = false
+    @State private var showsOptions = false
+
+    private let icon: CGFloat = 46
+
+    private var selected: WidgetInstance? {
+        model.widget(id: model.selectedWidgetID).flatMap { $0.surface == .dock ? $0 : nil }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            stage
+            toolbar
+            hiddenWidgets
+        }
+    }
+
+    private var stage: some View {
+        ZStack {
+            WallpaperBackdrop(alignment: .bottom)
+                .contentShape(Rectangle())
+                .onTapGesture { model.select(nil) }
+            GeometryReader { geo in
+                let size = BarLayout.make(model: model, apps: apps, fitting: nil, icon: icon).metrics.panelSize
+                let scale = min(1, (geo.size.width - 8) / size.width)
+                DockBarView(mode: .preview, previewIcon: icon, previewScale: scale)
+                    .fixedSize()
+                    .scaleEffect(scale, anchor: .bottom)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+            }
+        }
+        .environment(\.tactPreview, true)
+        .frame(height: 230)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 10) {
+            Button { showsGallery.toggle() } label: {
+                Label("Add Widget", systemImage: "plus")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().strokeBorder(Color.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showsGallery, arrowEdge: .bottom) {
+                WidgetGallery(surface: .dock) { showsGallery = false }
+            }
+
+            if let widget = selected {
+                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 18)
+                Label(widget.kind.title, systemImage: widget.kind.symbol)
+                    .font(.system(size: 12.5, weight: .semibold))
+                Button(widget.size == .small ? "Make Wide" : "Make Square") {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                        model.updateWidget(widget.id) { $0.size = $0.size == .small ? .medium : .small }
+                    }
+                }
+                Button("Options…") { showsOptions = true }
+                    .popover(isPresented: $showsOptions, arrowEdge: .bottom) {
+                        Form { WidgetOptionsSection(widget: widget) }
+                            .formStyle(.grouped)
+                            .frame(width: 340, height: 380)
+                            .withTactEnvironment()
+                    }
+                Button("Look…") { StudioState.shared.editLook(of: widget) }
+                Button("Hide") {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                        model.updateWidget(widget.id) { $0.isEnabled = false }
+                    }
+                    model.select(nil)
+                }
+                Button("Remove", role: .destructive) {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { model.removeWidget(widget.id) }
+                }
+            } else {
+                Text("Drag apps, widgets and Downloads to move them. Click a widget for its options.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .controlSize(.small)
+    }
+
+    @ViewBuilder
+    private var hiddenWidgets: some View {
+        let hidden = model.widgets(on: .dock, includeDisabled: true).filter { !$0.isEnabled }
+        if !hidden.isEmpty {
+            HStack(spacing: 8) {
+                Text("Hidden")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                ForEach(hidden) { widget in
+                    Button {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                            model.updateWidget(widget.id) { $0.isEnabled = true }
+                        }
+                    } label: {
+                        Label("Show \(widget.kind.title)", systemImage: widget.kind.symbol)
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Widgets in a place
 
 /// The widgets of one place as chips: size, visibility, options, order.
@@ -637,7 +762,13 @@ private struct DockPage: View {
 
     var body: some View {
         let dock = $model.config.dock
-        Stage(surface: .dock)
+        // The Tact Dock is arranged right here, on a copy of itself.
+        if model.config.dock.mode == .bar {
+            DockArranger()
+            DockPresetsCard()
+        } else {
+            Stage(surface: .dock)
+        }
 
         StudioCard(title: "Style") {
             HStack(spacing: 12) {
@@ -661,6 +792,10 @@ private struct DockPage: View {
                     }
                     .controlSize(.small)
                 }
+            }
+            StudioCard(title: "Quit", caption: "How an app's icon leaves the Dock when you quit it.") {
+                ChipPicker(options: QuitAnimation.allCases.map { .init(value: $0, title: $0.title, symbol: $0.symbol) },
+                           selection: dock.quitAnimation)
             }
             StudioCard(title: "Behavior") {
                 VStack(spacing: 14) {
@@ -718,7 +853,9 @@ private struct DockPage: View {
                 }
             }
         }
-        WidgetStrip(surface: .dock)
+        if model.config.dock.mode != .bar {
+            WidgetStrip(surface: .dock)
+        }
     }
 }
 
@@ -836,8 +973,8 @@ private struct LookPage: View {
             }
         }
 
-        StudioCard(title: "Themes", caption: "Pick one as a starting point. The Editions come from stole.cc.") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 12)], spacing: 12) {
+        StudioCard(title: "Themes", caption: "Pick one as a starting point, then change any detail below.") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                 ForEach(ThemePreset.all) { preset in
                     ThemeSwatch(preset: preset, selected: model.overrides(for: scope) == preset.overrides) {
                         model.setOverrides(preset.overrides, for: scope)
@@ -845,6 +982,8 @@ private struct LookPage: View {
                 }
             }
         }
+
+        SavedLooksCard(scope: scope)
 
         StudioCard(title: "Material") {
             ChipPicker(
@@ -887,12 +1026,28 @@ private struct LookPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 LabeledChips(title: "Corners") {
                     ChipPicker(options: [
-                        .init(value: 0.3, title: "Square"), .init(value: 0.7, title: "Soft"),
+                        .init(value: 0.0, title: "Sharp"), .init(value: 0.3, title: "Square"), .init(value: 0.7, title: "Soft"),
                         .init(value: 1.0, title: "Round"), .init(value: 1.5, title: "Pill")
                     ], selection: Binding(
-                        get: { [0.3, 0.7, 1.0, 1.5].min { abs($0 - resolved.roundness) < abs($1 - resolved.roundness) } ?? 1 },
+                        get: { [0.0, 0.3, 0.7, 1.0, 1.5].min { abs($0 - resolved.roundness) < abs($1 - resolved.roundness) } ?? 1 },
                         set: { field(\.roundness).wrappedValue = $0 }
                     ))
+                }
+                LabeledChips(title: "Icons") {
+                    ChipPicker(options: IconStyle.allCases.map { .init(value: $0, title: $0.title) },
+                               selection: Binding(get: { resolved.iconStyle }, set: { field(\.iconStyle).wrappedValue = $0 }))
+                }
+                LabeledChips(title: "Layout") {
+                    ChipPicker(options: ItemLayout.allCases.map { .init(value: $0, title: $0.title) },
+                               selection: Binding(get: { resolved.itemLayout }, set: { field(\.itemLayout).wrappedValue = $0 }))
+                }
+                LabeledChips(title: "Running") {
+                    ChipPicker(options: IndicatorStyle.allCases.map { .init(value: $0, title: $0.title) },
+                               selection: Binding(get: { resolved.indicator }, set: { field(\.indicator).wrappedValue = $0 }))
+                }
+                LabeledChips(title: "Rings") {
+                    ChipPicker(options: RingShape.allCases.map { .init(value: $0, title: $0.title) },
+                               selection: Binding(get: { resolved.ringShape }, set: { field(\.ringShape).wrappedValue = $0 }))
                 }
                 LabeledChips(title: "Grain") {
                     ChipPicker(options: [
@@ -938,33 +1093,236 @@ private struct LabeledChips<Content: View>: View {
     }
 }
 
-/// A theme drawn with its own material.
+/// Saved Docks: look, apps and size under a name, switched with one click.
+private struct DockPresetsCard: View {
+    @EnvironmentObject private var model: TactModel
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var renaming: DockPreset?
+    @State private var renameText = ""
+
+    var body: some View {
+        StudioCard(title: "Presets", caption: "Save the Dock as it is (theme, apps and their order, size) and switch between setups. Right-click a preset to update, rename or delete it.") {
+            VStack(alignment: .leading, spacing: 12) {
+                FlowRow(spacing: 8) {
+                    ForEach(model.dockPresets) { preset in
+                        chip(preset)
+                    }
+                    if naming {
+                        HStack(spacing: 6) {
+                            TextField("Name", text: $newName)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 150)
+                                .onSubmit(save)
+                            Button("Save", action: save)
+                                .controlSize(.small)
+                                .keyboardShortcut(.defaultAction)
+                            Button("Cancel") { naming = false }
+                                .controlSize(.small)
+                        }
+                    } else {
+                        Button {
+                            newName = ""
+                            naming = true
+                        } label: {
+                            Label("Save Current Dock", systemImage: "plus")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 7)
+                                .background(Capsule().strokeBorder(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                if let active = model.activeDockPreset, !model.dockMatches(active) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "pencil.circle")
+                            .foregroundStyle(.secondary)
+                        Text("Changed since you picked \(active.name).")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                        Button("Update \(active.name)") { model.updateDockPreset(active.id) }
+                            .controlSize(.small)
+                    }
+                }
+            }
+        }
+        .alert("Rename Preset", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $renameText)
+            Button("Rename") {
+                if let renaming { model.renameDockPreset(renaming.id, to: renameText) }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+    }
+
+    private func save() {
+        model.saveDockPreset(named: newName)
+        naming = false
+    }
+
+    private func chip(_ preset: DockPreset) -> some View {
+        let selected = model.activeDockPreset?.id == preset.id
+        return Button {
+            model.applyDockPreset(preset.id)
+        } label: {
+            HStack(spacing: 6) {
+                PresetDots(preset: preset)
+                Text(preset.name)
+                    .font(.system(size: 12.5, weight: selected ? .semibold : .medium))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .foregroundStyle(selected ? Color.black : Color.white.opacity(0.85))
+            .background(Capsule().fill(selected ? Color.white : Color.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(selected ? 0 : 0.1), lineWidth: 0.5))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Update with Current Dock") { model.updateDockPreset(preset.id) }
+            Button("Rename…") {
+                renameText = preset.name
+                renaming = preset
+            }
+            Divider()
+            Button("Delete", role: .destructive) { model.deleteDockPreset(preset.id) }
+        }
+        .help("\(preset.pinnedApps.filter { $0 != "spacer" }.count) apps")
+    }
+}
+
+/// A preset's first app icons, small, so the chips are told apart at a glance.
+private struct PresetDots: View {
+    let preset: DockPreset
+
+    var body: some View {
+        HStack(spacing: -4) {
+            ForEach(Array(preset.pinnedApps.filter { $0 != "spacer" }.prefix(3).enumerated()), id: \.offset) { _, path in
+                Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                    .resizable()
+                    .frame(width: 16, height: 16)
+            }
+        }
+    }
+}
+
+/// Looks you made yourself, kept under a name and put back with one click.
+private struct SavedLooksCard: View {
+    let scope: StyleScope
+    @EnvironmentObject private var model: TactModel
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var renaming: SavedLook?
+    @State private var renameText = ""
+
+    /// What picking a look changes, in words.
+    private var place: String {
+        switch scope {
+        case .global: return "everything"
+        case .segment(.dock): return "the Dock"
+        case .segment(.desktop): return "the desktop"
+        case .segment(.menuBar): return "the menu bar"
+        case .widget: return "this widget"
+        }
+    }
+
+    var body: some View {
+        StudioCard(
+            title: "Your Looks",
+            caption: "Save the look you made and switch back to it with one click, here or from Tact's menu. Picking one here changes \(place). Right-click a look to update, rename or delete it."
+        ) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                ForEach(model.savedLooks) { look in
+                    ThemeSwatch(
+                        preset: ThemePreset(id: look.id.uuidString, name: look.name, overrides: look.style),
+                        selected: model.scope(scope, matches: look)
+                    ) {
+                        model.applyLook(look.id, to: scope)
+                    }
+                    .contextMenu {
+                        Button("Update with Current Look") { model.updateLook(look.id, from: scope) }
+                        Button("Rename…") {
+                            renameText = look.name
+                            renaming = look
+                        }
+                        Divider()
+                        Button("Delete", role: .destructive) { model.deleteLook(look.id) }
+                    }
+                    .help(look.origin.map { "Made for the \($0.title.lowercased())" } ?? "Made for everything")
+                }
+                saveTile
+            }
+        }
+        .alert("Rename Look", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $renameText)
+            Button("Rename") {
+                if let renaming { model.renameLook(renaming.id, to: renameText) }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+    }
+
+    private var saveTile: some View {
+        Button {
+            newName = ""
+            naming = true
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .frame(height: 78)
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.7))
+                    }
+                Text("Save Current Look")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.75))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .alert("Save Look", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Save") { model.saveLook(named: newName, from: scope) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Keeps the look of \(place) as it is now.")
+        }
+    }
+}
+
+/// A theme drawn with its own material: a little Dock with real app icons
+/// on your wallpaper, so the themes differ the way they will on screen.
 private struct ThemeSwatch: View {
     let preset: ThemePreset
     let selected: Bool
     let action: () -> Void
     @EnvironmentObject private var model: TactModel
+    @EnvironmentObject private var apps: DockAppsService
+    @EnvironmentObject private var wallpaper: WallpaperProvider
+
+    private var icons: [DockApp] {
+        Array(apps.slots.compactMap { slot -> DockApp? in
+            if case .app(let app) = slot { return app }
+            return nil
+        }.prefix(3))
+    }
 
     var body: some View {
         let style = preset.resolved
         Button(action: action) {
             VStack(alignment: .leading, spacing: 7) {
                 ZStack {
-                    LinearGradient(colors: [Color(red: 0.3, green: 0.35, blue: 0.55), Color(red: 0.75, green: 0.5, blue: 0.55)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                    HStack(spacing: 8) {
-                        RingView(progress: 0.68, lineWidth: 4, tint: style.accentTint)
-                            .frame(width: 26, height: 26)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Aa").font(style.titleFont(15))
-                            Text("12:34").font(style.font(10)).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .tactSurface(style, radius: style.radius(14), appearance: model.appearance)
+                    backdrop
+                    miniDock(style)
                 }
-                .frame(height: 74)
+                .frame(height: 78)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -977,6 +1335,60 @@ private struct ThemeSwatch: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// Your wallpaper, toned down; a neutral grey without one.
+    @ViewBuilder
+    private var backdrop: some View {
+        if let image = wallpaper.image {
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .overlay(Color.black.opacity(0.18))
+        } else {
+            LinearGradient(colors: [Color(white: 0.24), Color(white: 0.14)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    private func miniDock(_ style: ResolvedStyle) -> some View {
+        let icon: CGFloat = 20
+        return HStack(spacing: [.sheet, .shelf, .stage].contains(style.itemLayout) ? 5 : 8) {
+            ForEach(Array(icons.enumerated()), id: \.offset) { index, app in
+                DockIcon(image: apps.icon(for: app), key: app.bundleID ?? app.id, name: app.name, size: icon)
+                    .itemBackdrop(style, size: icon, inset: 2.5, appearance: model.appearance)
+                    .shelfReflection(style, size: icon)
+                    // The first two show how running apps are marked.
+                    .overlay(alignment: .bottom) {
+                        if index < 2 {
+                            RunningIndicator(size: icon)
+                                .scaleEffect(0.75)
+                                .offset(y: 5)
+                        }
+                    }
+            }
+            RingView(progress: 0.68, lineWidth: 3, tint: style.accentTint)
+                .frame(width: icon, height: icon)
+                .itemBackdrop(style, size: icon, inset: 2.5, appearance: model.appearance)
+            Text("Aa")
+                .font(style.titleFont(13))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .environment(\.tactStyle, style)
+        .modifier(OptionalColorScheme(scheme: style.preferredScheme(appearance: model.appearance)))
+        .background {
+            switch style.itemLayout {
+            case .floating:
+                EmptyView()
+            case .shelf:
+                ShelfBackdrop(style: style, height: 14, appearance: model.appearance)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            case .stage:
+                StageBackdrop(style: style, radius: style.radius(11), appearance: model.appearance)
+            default:
+                Color.clear.tactSurface(style, radius: style.radius(11), appearance: model.appearance)
+            }
+        }
     }
 }
 

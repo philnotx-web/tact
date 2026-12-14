@@ -89,6 +89,45 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
 - **Widgets:** Wetter (Open-Meteo), Zwischenablage, Datei-Ablage, System (CPU, RAM, Netzwerk). Der **Equalizer** folgt dem echten Ton über die Systemaudio-Aufnahme (macOS 14.2+); ohne Erlaubnis läuft ein simulierter Takt.
 - **Studio:** neue Einstellungsseiten, Einrichtungsassistent beim ersten Start, Bildschirmwahl für die Leiste (Hauptbildschirm, folgt der Maus, ein bestimmter).
 - Fensterposition prüfen: `log stream --predicate 'subsystem == "app.tact"'` zeigt, was Tact mit Fenstern tut.
+- **Zehn Themes statt siebzehn,** die sich in mehr als der Farbe unterscheiden: macOS, Ghost (fast unsichtbar, Icons schweben frei), Graphite (graue Icons), Paper, Keys (jede App auf einer eigenen Taste), Cyber (scharfe Ecken, Sechsecke, neonfarbene Icons), Silver, Pink Noise, Aero, LCD. Die Vorschau zeigt eine kleine Leiste mit echten App-Icons auf deinem Hintergrundbild.
+- **Neue Stil-Optionen unter Look → Details:** Ecken bis „Sharp“, Icons (Color, Mono, Tinted), Layout (One sheet, Keys, Floating), Ringe (Circle, Hexagon, Square). Neues Material „Ghost“.
+- **Widgets zwischen den Apps:** ein Widget lässt sich zwischen die Apps ziehen und wieder zurück. Rechtsklick auf ein Widget → **Replace with** tauscht es an derselben Stelle gegen ein anderes.
+- **Beenden mit Animation:** das Icon einer beendeten App löst sich auf, sinkt nach unten, blendet aus oder schrumpft (Dock → Quit).
+- **Rechtsklick-Menüs wie im macOS-Dock:** öffnen rechts vom Icon, Optionen-Untermenü, ⌥ macht aus Quit ein Force Quit. Finder bietet Downloads, Schreibtisch, Dokumente, Programme, Benutzerordner und iCloud Drive.
+- **Downloads** öffnet direkt im Finder; der Rechtsklick zeigt die neuesten Dateien.
+- **Neues Widget Volume:** drei Stile (Slider, Steps, Knob). Im Dock ziehst du direkt auf der Kachel, ein Klick öffnet die Karte. Du wählst, was es regelt: das ganze System oder eine App (Karte, Rechtsklick „Controls“ oder Optionen). Ein kleines Icon zeigt das Ziel. Musik und Spotify werden über ihren eigenen Regler gesteuert, andere Apps wie Brave über einen Core-Audio-Tap (ab macOS 14.2, braucht „Systemaudio-Aufnahme“).
+- **Now Playing:** Beim Songwechsel blendet das neue Cover weich über das alte.
+- **Neue Themes nach Linux-Docks:** Glyph (eigene Symbol-Icons, orange Punkte), Ember (hinterleuchtete Icons wie Ubuntus Launcher), Shelf (3D-Glasregal mit Spiegelung), Nightfall (violette Striche) und Daylight (helles Panel, Linien-Icons). Paper, Silver und Pink Noise sind dafür raus.
+- **Icons:** neben Farbe, Mono und Getönt jetzt Symbols, Round, Line und Backlit. Die Farbe jeder App kommt aus ihrem Icon. Laufende Apps zeigen Punkt, Strich, Leuchten oder nichts (Details → Running).
+- **Dock-Presets:** Theme, Apps samt Reihenfolge und Größe unter einem Namen speichern und umschalten (Studio → Dock → Presets, oder im Tact-Menü in der Menüleiste).
+- **Handgemachte Icons („Crafted“):** echte Materialien und eigene Motive statt Symbol-Kacheln: ein Zahnrad auf gelochtem Blech (Einstellungen), ein Luftpostbrief (Mail), ein Papierflieger (Telegram), Sprechblasen auf genähtem Leder (Discord, Nachrichten), ein Messingkompass (Browser), eine Schallplatte mit Tonarm (Last.fm, Spotify), ein Code-Bildschirm (VS Code), Funken in Ton (Claude), eine Schublade aus Nussholz (Finder), ein Karton mit Stempel (Downloads), ein Drahtkorb (Papierkorb), Kalender und Uhr mit Datum und Uhrzeit von heute und mehr. Andere Apps bekommen eine Lackkachel oder ihr eigenes Icon mit Glanz.
+- **Neue Themes Showroom und Gallery:** die handgemachten Icons auf einem polierten schwarzen oder weißen Boden, der sie spiegelt (neues Layout „Stage“).
+- **Papierschnitt-Icons („Papercut“):** ein zweites handgemachtes Set mit denselben Motiv-Zuordnungen, aber aus Lagen von farbigem Karton geschnitten, mit Papierfaser, leicht unregelmäßigen Kanten und Schatten zwischen den Lagen: ein Tunnel aus Zahnrädern (Einstellungen), ein offener Umschlag mit Brief (Mail), ein gefalteter Papierflieger über Wolken (Telegram), ein Fenster mit farbigen Codestreifen (VS Code), eine Papierblume (Claude), eine Schallplatte in ihrer Hülle (Last.fm, Spotify), ein Kraftpapier-Ordner (Finder), Pfeile in Pfeilen (Downloads), ein Abreißkalender, eine Uhr, ein Block mit Bleistift (Notizen), eine Checkliste (Erinnerungen) und mehr. Andere Apps bekommen ihr Symbol auf Kartonlagen oder ihr eigenes Icon als Sticker.
+- **Eigene Looks speichern:** In Studio → Look unter „Your Looks“ den aktuellen Look unter einem Namen sichern (für alles, das Dock, den Schreibtisch oder die Menüleiste) und mit einem Klick wieder anwenden. Rechtsklick zum Aktualisieren, Umbenennen oder Löschen. Die Looks stehen auch im Menü von Tact in der Menüleiste und kommen dort zurück, wo sie gemacht wurden.
+- **Neue Themes Atelier und Kraft:** die Papierschnitt-Icons auf cremefarbenem Zeichenpapier oder jedes auf einem eigenen Stück Kraftkarton.
+- **Widgets im Dock bleiben, wo sie sind:** Ziehen bedient das Widget, angeordnet wird im Studio (Dock-Seite). Apps und Downloads lassen sich im Dock weiter verschieben.
+- **Crypto** in US-Dollar mit Coin-Logos (in Themes mit Highlight-Farbe eingefärbt), zwölf Coins und eine 24-Stunden-Kurve ab dem ersten Laden.
+- **Claude Limits:** liest die Anmeldung von Claude Code über das `security`-Werkzeug (keine Nachfrage nach jedem Neubau), zeigt klare Hinweise statt einer leeren Karte und friert Tact nicht mehr ein, während macOS nach dem Schlüsselbund fragt.
+- **Karten von Dock-Widgets** öffnen wieder sichtbar (vorher 0 × 0 Punkte groß).
+- `swift Tools/wallpapers.swift build/wallpapers` zeichnet das Hintergrundbild „tact.“ (4K, 1440p, 5K) und drei Farbflächen.
+
+## Videos für die Website aufnehmen
+
+`tact-capture` nimmt echte Videos von Tact auf: die echte Leiste, das echte Studio, echte Mausbewegungen. Damit die Videos auch beim Ranzoomen scharf bleiben, legt das Tool für die Aufnahme ein unsichtbares Retina-Display an (2560 × 1440 pt mit 5120 × 2880 px). Aufgenommen werden nur Tact und das Hintergrundbild: keine anderen Fenster, keine Menüleiste.
+
+```bash
+swift build -c release --product tact-capture
+open --env TACT_DEMO=1 build/Tact.app        # Tact im Demo-Modus starten
+.build/release/tact-capture scenes           # Szenen anzeigen
+.build/release/tact-capture rehearse intro   # Szene nur abspielen, ohne Aufnahme
+.build/release/tact-capture record all --out captures
+```
+
+- Szenen: `intro`, `appear`, `themes`, `widgets`, `rearrange`, `menu`, `quit`, `studio`, `wallpaper`, `snap`. Pro Szene entsteht eine `.mov` in 60 fps (HEVC, mit `--codec prores` als ProRes 422 HQ).
+- `wallpaper` braucht die Bilder aus `swift Tools/wallpapers.swift build/wallpapers`; `quit` öffnet den Rechner versteckt und nur, wenn er nicht schon läuft.
+- Der Mac muss entsperrt sein; während der Aufnahme bewegt Tact die Maus selbst, also Finger weg.
+- Danach ist alles wie vorher: Leiste zurück, Einstellungen zurück (Sicherung: `config.before-demo.json`).
+- `--main` nimmt den echten Hauptbildschirm auf, `--cursor on|off` überschreibt, ob der Zeiger zu sehen ist.
 
 ## In Xcode weiterentwickeln
 

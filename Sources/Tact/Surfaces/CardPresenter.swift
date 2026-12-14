@@ -25,9 +25,24 @@ final class CardPresenter {
         }
         close(animated: false)
 
-        let host = TactHostingView(rootView: content())
-        host.sizingOptions = []
+        // The card grows or shrinks with its content (an app starts playing in
+        // the volume card), keeping the edge next to its tile in place.
+        let root = AnyView(
+            content()
+                .fixedSize()
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: CardSizeKey.self, value: geo.size)
+                    }
+                }
+                .onPreferenceChange(CardSizeKey.self) { [weak self] size in
+                    MainActor.assumeIsolated { self?.fit(size) }
+                }
+        )
+        let host = TactHostingView(rootView: root)
+        // Measured first: without sizing options the view reports a size of zero.
         let size = host.fittingSize
+        host.sizingOptions = []
         let panel = TactPanel(contentRect: NSRect(origin: .zero, size: size))
         panel.level = .popUpMenu
         panel.contentView = host
@@ -58,8 +73,22 @@ final class CardPresenter {
 
         self.panel = panel
         self.key = key
+        self.edge = edge
         self.anchorWindow = anchorWindow
         installMonitors()
+    }
+
+    private var edge: Edge = .above
+
+    /// A new content size: the card keeps its tile-side edge and its center.
+    private func fit(_ size: CGSize) {
+        guard let panel, size.width > 1, size.height > 1 else { return }
+        var frame = panel.frame
+        guard abs(frame.width - size.width) > 0.5 || abs(frame.height - size.height) > 0.5 else { return }
+        if edge == .below { frame.origin.y += frame.height - size.height }
+        frame.origin.x += (frame.width - size.width) / 2
+        frame.size = size
+        panel.setFrame(frame, display: true)
     }
 
     func close(animated: Bool = true) {
@@ -100,5 +129,12 @@ final class CardPresenter {
     private func removeMonitors() {
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
+    }
+}
+
+private struct CardSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        value = nextValue()
     }
 }

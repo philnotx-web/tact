@@ -30,6 +30,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case nowPlaying, clock, nextEvent, battery, focusTimer, note
     case crypto, claudeUsage, unread, equalizer
     case weather, clipboard, fileShelf, system
+    case volume
 
     var id: String { rawValue }
 
@@ -49,6 +50,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clipboard: return "Clipboard"
         case .fileShelf: return "File Shelf"
         case .system: return "System"
+        case .volume: return "Volume"
         }
     }
 
@@ -68,6 +70,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clipboard: return "doc.on.clipboard"
         case .fileShelf: return "tray"
         case .system: return "cpu"
+        case .volume: return "speaker.wave.2"
         }
     }
 
@@ -87,6 +90,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clipboard: return "The last texts you copied, one click to copy again."
         case .fileShelf: return "Park files here and drag them out later."
         case .system: return "CPU, memory and network at a glance."
+        case .volume: return "The sound, as a slider, steps or a knob, and a volume for each app that plays."
         }
     }
 }
@@ -134,6 +138,10 @@ struct WidgetOptions: Codable, Equatable {
     /// eur, usd, chf …
     var currency: String?
     var eqStyle: String?
+    /// slider, steps or knob (`VolumeStyle`).
+    var volumeStyle: String?
+    /// What a volume widget changes: nil for the whole Mac, else an app's bundle id.
+    var volumeTarget: String?
     /// Follow the real sound (needs "System Audio Recording"). Off: a simulated beat.
     var eqLive: Bool?
     var weatherCity: String?
@@ -155,6 +163,9 @@ struct WidgetInstance: Codable, Identifiable, Equatable {
     var origin: CodablePoint?
     var style: StyleOverrides = StyleOverrides()
     var options: WidgetOptions = WidgetOptions()
+    /// Dock only: the item this widget sits right after ("app:…" or "spacer:…").
+    /// nil: with the other widgets after the apps.
+    var dockAnchor: String?
 }
 
 /// A scene remembers which widgets live where.
