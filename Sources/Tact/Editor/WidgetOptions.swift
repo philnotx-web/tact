@@ -108,6 +108,22 @@ struct WidgetOptionsSection: View {
                 Picker("Record", selection: option(\.recordKind, default: RecordKind.black.rawValue)) {
                     ForEach(RecordKind.allCases) { Text($0.title).tag($0.rawValue) }
                 }
+            case .habitat:
+                ForEach(PetKind.allCases) { pet in
+                    Toggle(pet.title, isOn: Binding(
+                        get: { (model.widget(id: widget.id)?.options.pets ?? ["cat", "claude"]).contains(pet.rawValue) },
+                        set: { on in
+                            model.updateWidget(widget.id) { w in
+                                var list = w.options.pets ?? ["cat", "claude"]
+                                if on, !list.contains(pet.rawValue), list.count < 4 { list.append(pet.rawValue) }
+                                if !on, list.count > 1 { list.removeAll { $0 == pet.rawValue } }
+                                w.options.pets = list
+                            }
+                        }
+                    ))
+                }
+                Text("Up to four. The cat wears the coat from Studio → Desktop → Pixel Cat.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
             case .bigClock:
                 finishPicker
                 Toggle("Show date", isOn: option(\.clockDate, default: true))

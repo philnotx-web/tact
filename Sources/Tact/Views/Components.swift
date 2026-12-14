@@ -77,6 +77,7 @@ struct WidgetContent: View {
         case .volume: VolumeWidget(widget: widget, form: form)
         case .turntable: TurntableWidget(widget: widget, form: form)
         case .bigClock: BigClockWidget(widget: widget, form: form)
+        case .habitat: HabitatWidget(widget: widget, form: form)
         }
     }
 }

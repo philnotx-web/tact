@@ -32,6 +32,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case weather, clipboard, fileShelf, system
     case volume
     case turntable, bigClock
+    case habitat
 
     var id: String { rawValue }
 
@@ -57,6 +58,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .volume: return "Volume"
         case .turntable: return "Turntable"
         case .bigClock: return "Big Clock"
+        case .habitat: return "Pets"
         }
     }
 
@@ -79,6 +81,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .volume: return "speaker.wave.2"
         case .turntable: return "opticaldisc"
         case .bigClock: return "clock.fill"
+        case .habitat: return "pawprint.fill"
         }
     }
 
@@ -101,6 +104,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .volume: return "The sound, as a slider, steps or a knob, and a volume for each app that plays."
         case .turntable: return "What plays, on a record that turns. The arm follows the song."
         case .bigClock: return "The time in tubes of light, big, right on your wallpaper."
+        case .habitat: return "A little pen seen from above where your pets live: cat, dog, bunny, chick and Claude."
         }
     }
 }
@@ -162,6 +166,8 @@ struct WidgetOptions: Codable, Equatable {
     var recordKind: String?
     /// Big clock: the weekday and date under the time.
     var clockDate: Bool?
+    /// Who lives in the pen (`PetKind`).
+    var pets: [String]?
 }
 
 struct CodablePoint: Codable, Equatable {
@@ -192,6 +198,9 @@ extension WidgetInstance {
             return size == .small ? CGSize(width: 250, height: 200) : CGSize(width: 400, height: 300)
         case .bigClock:
             return BigClockMetrics(digitHeight: size == .small ? 104 : 190, date: options.clockDate ?? true).size
+        case .habitat:
+            let pen = size == .small ? (72, 72) : (120, 72)
+            return CGSize(width: CGFloat(pen.0) * 3 + 16, height: CGFloat(pen.1) * 3 + 16)
         default:
             return size.desktopSize
         }

@@ -25,11 +25,11 @@ enum CatCoat: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    fileprivate struct Palette {
+    struct Palette {
         var fur: UInt32, shade: UInt32, chest: UInt32, rim: UInt32, eye: UInt32, nose: UInt32, outline: UInt32
     }
 
-    fileprivate var palette: Palette {
+    var palette: Palette {
         switch self {
         case .black:
             return Palette(fur: 0x18181C, shade: 0x0C0C0F, chest: 0x18181C, rim: 0x6E6E7A, eye: 0xF2CF4E, nose: 0xD98A98, outline: 0x000000)
