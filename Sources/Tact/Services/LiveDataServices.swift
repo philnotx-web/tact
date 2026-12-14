@@ -191,13 +191,32 @@ final class ClaudeUsageService: ObservableObject {
     }
 
     private static let savedKey = "claudeUsage.last"
-    /// The usage endpoint allows few requests: never ask more often than this.
-    private static let minimumInterval: TimeInterval = 120
+    /// The usage endpoint allows very few requests: it is only the last resort,
+    /// at most this often, when Claude Code has passed on nothing recent.
+    private static let minimumInterval: TimeInterval = 1800
+    private static let lastRequestKey = "claudeUsage.lastRequest"
+
+    /// Where the numbers come from.
+    enum Source: Equatable {
+        /// Tact's status line in Claude Code, after every answer.
+        case statusLine
+        /// What Claude Code fetched for its own /usage.
+        case claudeCode
+        /// Tact asked Anthropic itself.
+        case server
+    }
 
     @Published private(set) var fiveHour: Window?
     @Published private(set) var weekly: Window?
     @Published private(set) var state: State = .idle
     @Published private(set) var updatedAt: Date?
+    @Published private(set) var source: Source?
+    /// Whether Tact's status line is set up in Claude Code.
+    @Published private(set) var connection: ClaudeStatusLine.Status = .notConnected
+    private var seenFiles: [String: Date] = [:]
+    private var lastRequest: Date? {
+        didSet { UserDefaults.standard.set(lastRequest, forKey: Self.lastRequestKey) }
+    }
 
     private var timer: Timer?
     private var active = false
@@ -222,8 +241,9 @@ final class ClaudeUsageService: ObservableObject {
         }
         if let date = UserDefaults.standard.object(forKey: Self.retryKey) as? Date, date > Date() {
             retryAfter = date
-            state = .rateLimited
+            if fiveHour == nil && weekly == nil { state = .rateLimited }
         }
+        lastRequest = UserDefaults.standard.object(forKey: Self.lastRequestKey) as? Date
     }
 
     func setActive(_ value: Bool) {
@@ -232,15 +252,75 @@ final class ClaudeUsageService: ObservableObject {
         timer?.invalidate()
         timer = nil
         guard value else { return }
+        readLocal()
         refreshIfStale()
-        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+        // Reading the two small files is cheap; they only get parsed when they changed.
+        timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !PowerState.shared.reduced else { return }
+                self.readLocal()
+                self.refreshIfStale()
+            }
         }
     }
 
-    func refresh() {
+    /// Picks up what Claude Code passed on: the status line file, or its own /usage cache.
+    func readLocal() {
+        connection = ClaudeStatusLine.status()
+        func changed(_ url: URL) -> Bool {
+            let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+            guard let modified, seenFiles[url.path] != modified else { return false }
+            seenFiles[url.path] = modified
+            return true
+        }
+        var candidates: [(fiveHour: Window?, weekly: Window?, at: Date, source: Source)] = []
+        if changed(ClaudeStatusLine.limitsURL), let read = ClaudeStatusLine.read() {
+            candidates.append((read.fiveHour, read.weekly, read.at, .statusLine))
+        }
+        let claudeJSON = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude.json")
+        if changed(claudeJSON), let read = ClaudeStatusLine.readClaudeCodeCache() {
+            candidates.append((read.fiveHour, read.weekly, read.at, .claudeCode))
+        }
+        if let newest = candidates.max(by: { $0.at < $1.at }), newest.at > (updatedAt ?? .distantPast) {
+            fiveHour = newest.fiveHour
+            weekly = newest.weekly
+            updatedAt = newest.at
+            source = newest.source
+            state = .ready
+            save()
+        }
+        // A window whose time ran out starts again at zero.
+        if let reset = fiveHour?.resetsAt, reset < Date() { fiveHour = Window(used: 0, resetsAt: nil) }
+        if let reset = weekly?.resetsAt, reset < Date() { weekly = Window(used: 0, resetsAt: nil) }
+    }
+
+    private func save() {
+        guard let updatedAt,
+              let data = try? JSONEncoder().encode(Saved(fiveHour: fiveHour, weekly: weekly, updatedAt: updatedAt)) else { return }
+        UserDefaults.standard.set(data, forKey: Self.savedKey)
+    }
+
+    /// Sets up Tact's status line in Claude Code (see `ClaudeStatusLine`).
+    func connectClaudeCode() throws {
+        try ClaudeStatusLine.connect()
+        readLocal()
+    }
+
+    func disconnectClaudeCode() throws {
+        try ClaudeStatusLine.disconnect()
+        readLocal()
+    }
+
+    /// The button: read what Claude Code passed on, and ask Anthropic only if that is old.
+    func refreshNow() {
+        readLocal()
+        refreshIfStale()
+    }
+
+    private func refresh() {
         guard active, !readingLogin else { return }
         if let retryAfter, retryAfter > Date() { return }
+        if let lastRequest, Date().timeIntervalSince(lastRequest) < Self.minimumInterval { return }
         // Videos for the website are recorded in demo mode: no personal login there.
         guard ProcessInfo.processInfo.environment["TACT_DEMO"] == nil else { return }
         readingLogin = true
@@ -260,6 +340,7 @@ final class ClaudeUsageService: ObservableObject {
             // The stored expiry is only a hint (Claude Code renews the login in the
             // background), so ask anyway: a 401 says for sure that it has expired.
             if self.fiveHour == nil { self.state = .loading }
+            self.lastRequest = Date()
             var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
             request.setValue("Bearer \(login.token)", forHTTPHeaderField: "Authorization")
             request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
@@ -274,14 +355,14 @@ final class ClaudeUsageService: ObservableObject {
                     let wait = (http?.value(forHTTPHeaderField: "Retry-After")).flatMap(Double.init) ?? 300
                     self.retryAfter = Date().addingTimeInterval(max(wait, 60))
                     usageLog.info("usage request rate limited, next try in \(Int(max(wait, 60)), privacy: .public) s")
-                    self.state = .rateLimited
+                    if self.fiveHour == nil && self.weekly == nil { self.state = .rateLimited }
                     return
                 }
                 guard status == 200 else {
                     // The answer's text says why (never contains the login).
                     let reason = String(decoding: data.prefix(300), as: UTF8.self)
                     usageLog.info("usage request failed: HTTP \(status, privacy: .public) \(reason, privacy: .public)")
-                    self.state = status == 401 ? .expired : .failed
+                    if self.fiveHour == nil && self.weekly == nil { self.state = status == 401 ? .expired : .failed }
                     return
                 }
                 let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
@@ -291,14 +372,16 @@ final class ClaudeUsageService: ObservableObject {
                 self.apply(json)
             } catch {
                 usageLog.info("usage request error: \(error.localizedDescription, privacy: .public)")
-                if !Task.isCancelled { self.state = .failed }
+                if !Task.isCancelled, self.fiveHour == nil, self.weekly == nil { self.state = .failed }
             }
         }
     }
 
-    /// At launch and when a card opens: fresh numbers unless the last ones are recent.
+    /// At launch and when a card opens: ask Anthropic only when nothing recent came from Claude Code.
     func refreshIfStale() {
         if let updatedAt, Date().timeIntervalSince(updatedAt) < Self.minimumInterval { return }
+        // While Claude Code passes the limits on, its numbers are the ones that count.
+        if connection == .connected, source == .statusLine { return }
         refresh()
     }
 
@@ -307,14 +390,12 @@ final class ClaudeUsageService: ObservableObject {
         weekly = Self.window(json["seven_day"])
         state = (fiveHour == nil && weekly == nil) ? .failed : .ready
         updatedAt = Date()
+        source = .server
         retryAfter = nil
-        if state == .ready, let updatedAt,
-           let data = try? JSONEncoder().encode(Saved(fiveHour: fiveHour, weekly: weekly, updatedAt: updatedAt)) {
-            UserDefaults.standard.set(data, forKey: Self.savedKey)
-        }
+        if state == .ready { save() }
     }
 
-    private static func window(_ value: Any?) -> Window? {
+    static func window(_ value: Any?) -> Window? {
         guard let dict = value as? [String: Any] else { return nil }
         let raw = (dict["utilization"] as? NSNumber)?.doubleValue ?? 0
         let reset = (dict["resets_at"] as? String).flatMap(parseDate)

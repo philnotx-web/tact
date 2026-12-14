@@ -239,13 +239,16 @@ struct ClaudeUsageWidget: View {
                 medium.frame(height: 130)
                 HStack {
                     if let updated = usage.updatedAt {
-                        Text("Updated \(Fmt.time(updated))")
+                        Text("Updated \(Fmt.time(updated))" + (usage.source == .server ? "" : " · from Claude Code"))
                             .font(style.font(11))
                             .foregroundStyle(.tertiary)
                     }
                     Spacer()
-                    Button("Refresh") { usage.refresh() }
+                    Button("Refresh") { usage.refreshNow() }
                         .controlSize(.small)
+                }
+                if usage.connection != .connected {
+                    ClaudeConnectRow(compact: true)
                 }
             }
             .padding(16)
@@ -261,7 +264,15 @@ struct ClaudeUsageWidget: View {
         case .failed: Text("Couldn't load your usage. Check your connection.")
         case .idle, .loading: Text("Loading your limits…")
         case .rateLimited:
-            if let next = usage.retryAfter, next > Date() {
+            if usage.connection == .notConnected {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Limited by Anthropic.")
+                    Button("Connect Claude Code") { try? usage.connectClaudeCode() }
+                        .controlSize(.small)
+                }
+            } else if usage.connection == .connected {
+                Text("Connected. Your limits show after Claude Code's next answer.")
+            } else if let next = usage.retryAfter, next > Date() {
                 Text("Anthropic is limiting requests. Next try in \(Fmt.shortCountdown(to: next, from: Date())).")
             } else {
                 Text("Anthropic is limiting requests. Tact tries again soon.")
@@ -697,5 +708,43 @@ struct EqualizerWidget: View {
         if position > 0.82 { return Color(red: 1, green: 0.32, blue: 0.24) }
         if position > 0.6 { return Color(red: 1, green: 0.74, blue: 0.2) }
         return Color(red: 0.35, green: 0.9, blue: 0.55)
+    }
+}
+
+/// Connect or disconnect Tact's status line in Claude Code, which passes the limits on.
+struct ClaudeConnectRow: View {
+    var compact = false
+    @ObservedObject private var usage = ClaudeUsageService.shared
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch usage.connection {
+            case .connected:
+                if !compact {
+                    Text("Claude Code passes your limits on after each answer, through its status line.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Button("Disconnect Claude Code") { act { try usage.disconnectClaudeCode() } }
+                }
+            case .notConnected:
+                Text("Connect Claude Code: its status line then shows your limits and passes them to Tact after each answer. No extra requests, no waiting.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Connect Claude Code") { act { try usage.connectClaudeCode() } }
+                    .controlSize(compact ? .small : .regular)
+            case .otherStatusLine:
+                Text("Claude Code has a status line of yours, so Tact reads the limits another way.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let problem {
+                Text(problem).font(.system(size: 11)).foregroundStyle(.red)
+            }
+        }
+        .onAppear { usage.readLocal() }
+    }
+
+    private func act(_ work: () throws -> Void) {
+        do { try work(); problem = nil } catch { problem = error.localizedDescription }
     }
 }

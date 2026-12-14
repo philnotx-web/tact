@@ -75,7 +75,8 @@ struct WidgetOptionsSection: View {
                 }
                 Toggle("Follow the real sound", isOn: option(\.eqLive, default: true))
             case .claudeUsage:
-                Button("Refresh Now") { ClaudeUsageService.shared.refresh() }
+                ClaudeConnectRow(compact: false)
+                Button("Refresh Now") { ClaudeUsageService.shared.refreshNow() }
             case .weather:
                 TextField("City", text: Binding(
                     get: { model.widget(id: widget.id)?.options.weatherCity ?? "" },
