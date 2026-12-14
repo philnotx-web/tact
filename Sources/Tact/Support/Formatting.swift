@@ -95,7 +95,7 @@ enum Fmt {
 enum CompactText {
     static func symbol(for widget: WidgetInstance) -> String {
         switch widget.kind {
-        case .nowPlaying:
+        case .nowPlaying, .turntable:
             return NowPlayingService.shared.info?.isPlaying == true ? "music.note" : "pause.circle"
         case .battery:
             return BatteryService.shared.symbol
@@ -114,13 +114,13 @@ enum CompactText {
     static func text(for widget: WidgetInstance, maxLength: Int, now: Date = Date()) -> String {
         let text: String
         switch widget.kind {
-        case .nowPlaying:
+        case .nowPlaying, .turntable:
             if let info = NowPlayingService.shared.info {
                 text = info.artist.isEmpty ? info.title : "\(info.title) – \(info.artist)"
             } else {
                 text = ""
             }
-        case .clock:
+        case .clock, .bigClock:
             text = "\(Fmt.shortWeekday(now)) \(Fmt.clock(now, seconds: widget.options.clockSeconds ?? false, h24: widget.options.clock24h))"
         case .nextEvent:
             if let event = CalendarService.shared.next(after: now) {

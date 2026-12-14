@@ -25,11 +25,17 @@ struct WidgetView: View {
         let style = styleOverride ?? model.style(for: widget)
         switch form {
         case .desktop:
-            let size = widget.size.desktopSize
-            WidgetContent(widget: widget, form: form)
-                .frame(width: size.width, height: size.height)
-                .environment(\.tactStyle, style)
-                .tactSurface(style, radius: style.radius(22), appearance: model.appearance)
+            let size = widget.desktopSize
+            if widget.kind.isFreestanding {
+                WidgetContent(widget: widget, form: form)
+                    .frame(width: size.width, height: size.height)
+                    .environment(\.tactStyle, style)
+            } else {
+                WidgetContent(widget: widget, form: form)
+                    .frame(width: size.width, height: size.height)
+                    .environment(\.tactStyle, style)
+                    .tactSurface(style, radius: style.radius(22), appearance: model.appearance)
+            }
         case .tile(let side):
             let width = widget.size == .medium ? ShelfMetrics.wideWidth(side) : side
             WidgetContent(widget: widget, form: form)
@@ -69,6 +75,8 @@ struct WidgetContent: View {
         case .fileShelf: FileShelfWidget(widget: widget, form: form)
         case .system: SystemWidget(widget: widget, form: form)
         case .volume: VolumeWidget(widget: widget, form: form)
+        case .turntable: TurntableWidget(widget: widget, form: form)
+        case .bigClock: BigClockWidget(widget: widget, form: form)
         }
     }
 }

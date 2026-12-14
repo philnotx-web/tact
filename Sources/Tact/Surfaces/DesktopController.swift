@@ -54,7 +54,7 @@ final class DesktopController {
         for widget in widgets {
             let panel = panels[widget.id] ?? makePanel(for: widget.id)
             panels[widget.id] = panel
-            let size = widget.size.desktopSize
+            let size = widget.desktopSize
             let panelSize = NSSize(width: size.width + Layout.panelMargin * 2, height: size.height + Layout.panelMargin * 2)
             if let origin = widget.origin {
                 let frame = NSRect(
@@ -96,11 +96,11 @@ final class DesktopController {
         let area = screen.visibleFrame.insetBy(dx: 28, dy: 28)
         var occupied = model.widgets(on: .desktop).compactMap { widget -> CGRect? in
             guard let origin = widget.origin else { return nil }
-            return CGRect(origin: CGPoint(x: origin.x, y: origin.y), size: widget.size.desktopSize)
+            return CGRect(origin: CGPoint(x: origin.x, y: origin.y), size: widget.desktopSize)
         }
         var updates: [(UUID, CodablePoint)] = []
         for widget in widgets {
-            let size = widget.size.desktopSize
+            let size = widget.desktopSize
             var x = area.minX
             var y = area.maxY - size.height
             var found = false

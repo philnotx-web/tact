@@ -8,7 +8,7 @@ struct WidgetOptionsSection: View {
     @EnvironmentObject private var model: TactModel
     @EnvironmentObject private var timer: FocusTimerService
 
-    private func option<Value>(_ keyPath: WritableKeyPath<WidgetOptions, Value?>, default fallback: Value) -> Binding<Value> {
+    func option<Value>(_ keyPath: WritableKeyPath<WidgetOptions, Value?>, default fallback: Value) -> Binding<Value> {
         Binding(
             get: { model.widget(id: widget.id)?.options[keyPath: keyPath] ?? fallback },
             set: { value in model.updateWidget(widget.id) { $0.options[keyPath: keyPath] = value } }
@@ -23,7 +23,7 @@ struct WidgetOptionsSection: View {
                     set: { value in model.updateWidget(widget.id) { $0.size = value } }
                 )) {
                     ForEach(WidgetSize.allCases) { size in
-                        Text(size.title(on: widget.surface)).tag(size)
+                        Text(sizeTitle(size)).tag(size)
                     }
                 }
             }
@@ -102,12 +102,54 @@ struct WidgetOptionsSection: View {
                 if !AppVolumeService.shared.levels.isEmpty {
                     Button("All Apps to Full Volume") { AppVolumeService.shared.resetAll() }
                 }
+            case .turntable:
+                finishPicker
+                Picker("Record", selection: option(\.recordKind, default: RecordKind.black.rawValue)) {
+                    ForEach(RecordKind.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+            case .bigClock:
+                finishPicker
+                Toggle("Show date", isOn: option(\.clockDate, default: true))
+                Picker("Format", selection: Binding<Int>(
+                    get: {
+                        switch model.widget(id: widget.id)?.options.clock24h {
+                        case .some(true): return 24
+                        case .some(false): return 12
+                        case .none: return 0
+                        }
+                    },
+                    set: { value in
+                        model.updateWidget(widget.id) { $0.options.clock24h = value == 0 ? nil : (value == 24) }
+                    }
+                )) {
+                    Text("System").tag(0)
+                    Text("12-hour").tag(12)
+                    Text("24-hour").tag(24)
+                }
             case .nextEvent, .battery, .unread, .system:
                 EmptyView()
             }
             Button("Remove Widget", role: .destructive) {
                 model.removeWidget(widget.id)
             }
+        }
+    }
+}
+
+extension WidgetOptionsSection {
+    /// Graphite, Prism or Light, for the widgets drawn in tubes of light.
+    var finishPicker: some View {
+        Picker("Finish", selection: option(\.noirFinish, default: NoirFinish.graphite.rawValue)) {
+            ForEach(NoirFinish.allCases) { Text($0.title).tag($0.rawValue) }
+        }
+    }
+
+    func sizeTitle(_ size: WidgetSize) -> String {
+        guard widget.surface == .desktop else { return size.title(on: widget.surface) }
+        switch widget.kind {
+        case .turntable: return size == .small ? "Record" : "Deck"
+        case .bigClock: return size == .small ? "Large" : "Huge"
+        default: return size.title(on: widget.surface)
         }
     }
 }

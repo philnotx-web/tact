@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 WeatherService.shared.configure(city: widgets.first { $0.kind == .weather }.map { $0.options.weatherCity ?? "" })
                 ClipboardService.shared.setActive(widgets.contains { $0.kind == .clipboard })
                 SystemStatsService.shared.setActive(widgets.contains { $0.kind == .system })
-                VolumeService.shared.setActive(widgets.contains { $0.kind == .volume })
+                VolumeService.shared.setActive(widgets.contains { $0.kind == .volume || $0.kind == .turntable })
                 self?.updateSpectrum()
             }
             .store(in: &cancellables)

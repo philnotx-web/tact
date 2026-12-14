@@ -235,7 +235,8 @@ final class TactModel: ObservableObject {
 
     @discardableResult
     func addWidget(_ kind: WidgetKind, to surface: Surface) -> UUID {
-        let size: WidgetSize = (surface != .menuBar && kind == .nowPlaying) ? .medium : .small
+        let wide = (surface != .menuBar && kind == .nowPlaying) || (surface == .desktop && kind.isFreestanding)
+        let size: WidgetSize = wide ? .medium : .small
         let widget = WidgetInstance(kind: kind, surface: surface, size: size)
         let s = activeSceneIndex
         guard config.scenes.indices.contains(s) else { return widget.id }

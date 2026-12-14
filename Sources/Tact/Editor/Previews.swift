@@ -141,7 +141,11 @@ private struct DesktopPreview: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 18) {
                     ForEach(widgets) { widget in
+                        let size = widget.desktopSize
+                        let fit = min(1, 190 / size.height)
                         WidgetView(widget: widget, form: .desktop)
+                            .scaleEffect(fit, anchor: .topLeading)
+                            .frame(width: size.width * fit, height: size.height * fit, alignment: .topLeading)
                             .overlay {
                                 if model.selectedWidgetID == widget.id {
                                     RoundedRectangle(cornerRadius: 26, style: .continuous)

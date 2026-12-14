@@ -31,8 +31,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case crypto, claudeUsage, unread, equalizer
     case weather, clipboard, fileShelf, system
     case volume
+    case turntable, bigClock
 
     var id: String { rawValue }
+
+    /// Drawn without a card behind it on the desktop: the widget is the object itself.
+    var isFreestanding: Bool { self == .turntable || self == .bigClock }
 
     var title: String {
         switch self {
@@ -51,6 +55,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .fileShelf: return "File Shelf"
         case .system: return "System"
         case .volume: return "Volume"
+        case .turntable: return "Turntable"
+        case .bigClock: return "Big Clock"
         }
     }
 
@@ -71,6 +77,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .fileShelf: return "tray"
         case .system: return "cpu"
         case .volume: return "speaker.wave.2"
+        case .turntable: return "opticaldisc"
+        case .bigClock: return "clock.fill"
         }
     }
 
@@ -91,6 +99,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .fileShelf: return "Park files here and drag them out later."
         case .system: return "CPU, memory and network at a glance."
         case .volume: return "The sound, as a slider, steps or a knob, and a volume for each app that plays."
+        case .turntable: return "What plays, on a record that turns. The arm follows the song."
+        case .bigClock: return "The time in tubes of light, big, right on your wallpaper."
         }
     }
 }
@@ -146,6 +156,12 @@ struct WidgetOptions: Codable, Equatable {
     var eqLive: Bool?
     var weatherCity: String?
     var shelfFiles: [String]?
+    /// graphite, prism or light (`NoirFinish`), for the turntable and the big clock.
+    var noirFinish: String?
+    /// black or picture (`RecordKind`).
+    var recordKind: String?
+    /// Big clock: the weekday and date under the time.
+    var clockDate: Bool?
 }
 
 struct CodablePoint: Codable, Equatable {
@@ -166,6 +182,40 @@ struct WidgetInstance: Codable, Identifiable, Equatable {
     /// Dock only: the item this widget sits right after ("app:…" or "spacer:…").
     /// nil: with the other widgets after the apps.
     var dockAnchor: String?
+}
+
+extension WidgetInstance {
+    /// Size of the widget body on the desktop.
+    var desktopSize: CGSize {
+        switch kind {
+        case .turntable:
+            return size == .small ? CGSize(width: 250, height: 200) : CGSize(width: 400, height: 300)
+        case .bigClock:
+            return BigClockMetrics(digitHeight: size == .small ? 104 : 190, date: options.clockDate ?? true).size
+        default:
+            return size.desktopSize
+        }
+    }
+}
+
+/// Room the big clock needs: four digits and a colon in tubes, and the date line.
+struct BigClockMetrics {
+    let digitHeight: CGFloat
+    let date: Bool
+
+    var tube: CGFloat { (digitHeight * 0.165).rounded() }
+    /// Around the digits, for their light and shadow.
+    var pad: CGFloat { (tube * 1.1).rounded() }
+    var dateSize: CGFloat { max(11, (digitHeight * 0.085).rounded()) }
+    var dateGap: CGFloat { (digitHeight * 0.16).rounded() }
+    var digitsWidth: CGFloat {
+        let h = digitHeight
+        return 4 * h * 0.58 + h * 0.26 + 4 * h * 0.17
+    }
+    var size: CGSize {
+        CGSize(width: (digitsWidth + pad * 2).rounded(),
+               height: (digitHeight + pad * 2 + (date ? dateGap + dateSize : 0)).rounded())
+    }
 }
 
 /// A scene remembers which widgets live where.
