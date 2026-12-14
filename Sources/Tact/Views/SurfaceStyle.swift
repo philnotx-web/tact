@@ -120,6 +120,8 @@ extension View {
                     GrainLayer(amount: style.grain).clipShape(shape)
                 }
             }
+        case .noir, .prism:
+            self.background { NoirMaterial(shape: shape, prism: style.material == .prism) }
         }
     }
 

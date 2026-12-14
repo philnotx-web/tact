@@ -61,6 +61,10 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
     case lcd
     /// Barely there: a hairline and a breath of white, no blur.
     case ghost
+    /// Matte black lit from the upper left, like the turntable and the big clock.
+    case noir
+    /// Noir with a rim that splits the light into colors.
+    case prism
 
     var id: String { rawValue }
     var title: String {
@@ -75,6 +79,8 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .live: return "Live"
         case .lcd: return "LCD"
         case .ghost: return "Ghost"
+        case .noir: return "Noir"
+        case .prism: return "Prism"
         }
     }
     var symbol: String {
@@ -89,6 +95,8 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .live: return "wand.and.stars"
         case .lcd: return "display"
         case .ghost: return "circle.dashed"
+        case .noir: return "circle.lefthalf.filled"
+        case .prism: return "rainbow"
         }
     }
     /// Materials that use the single color (solidColor).
@@ -457,6 +465,8 @@ struct ResolvedStyle: Equatable {
             return .light
         case .holo:
             return .light
+        case .noir, .prism:
+            return .dark
         case .gradient, .live:
             return (gradientStart.luminance + gradientEnd.luminance) / 2 < 0.3 ? .dark : .light
         case .glass, .vibrancy, .ghost:
@@ -490,7 +500,31 @@ struct ThemePreset: Identifiable {
 
     /// Looks that differ in more than color: material, corners, icons, the running
     /// lights and how the items sit. Several after Linux docks.
-    static let all: [ThemePreset] = [macOS, ghost, showroom, gallery, atelier, kraft, glyph, ember, shelf, nightfall, daylight, graphite, keys, cyber, aero, lcd]
+    static let all: [ThemePreset] = [macOS, ghost, obsidian, prism, showroom, gallery, atelier, kraft, glyph, ember, shelf, nightfall, daylight, graphite, keys, cyber, aero, lcd]
+
+    /// Matte black lit from the upper left: the turntable's plinth for every surface.
+    static let obsidian: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .noir
+        o.tone = .light
+        o.roundness = 0.9
+        o.borderOpacity = 0
+        o.indicator = .glow
+        o.spotColor = RGBA(hex: 0xFF6A21)
+        return ThemePreset(id: "obsidian", name: "Obsidian", overrides: o)
+    }()
+
+    /// The same black with a rim that breaks the light into colors.
+    static let prism: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .prism
+        o.tone = .light
+        o.roundness = 0.9
+        o.borderOpacity = 0
+        o.indicator = .line
+        o.spotColor = RGBA(hex: 0x6FDCFF)
+        return ThemePreset(id: "prism", name: "Prism", overrides: o)
+    }()
 
     static let macOS = ThemePreset(id: "macos", name: "macOS", overrides: StyleOverrides())
 
