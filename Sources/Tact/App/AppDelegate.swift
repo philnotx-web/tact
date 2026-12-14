@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var desktop: DesktopController?
     private var shelf: ShelfController?
     private var bar: BarController?
+    private var cat: CatController?
     private var menuBar: MenuBarController?
     private var dockTile: DockTileController?
     private var cancellables = Set<AnyCancellable>()
@@ -32,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         desktop = DesktopController(model: model)
         shelf = ShelfController(model: model)
-        bar = BarController(model: model)
+        let bar = BarController(model: model)
+        self.bar = bar
+        cat = CatController(model: model, bar: bar)
         menuBar = MenuBarController(model: model, appDelegate: self)
         dockTile = DockTileController(model: model)
 

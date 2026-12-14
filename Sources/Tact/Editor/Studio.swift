@@ -894,6 +894,57 @@ private struct DesktopPage: View {
                 }
             }
         }
+        CatCard()
+    }
+}
+
+/// The pixel cat: on or off, which coat, how big, and whether it talks.
+private struct CatCard: View {
+    @EnvironmentObject private var model: TactModel
+
+    var body: some View {
+        StudioCard(title: "Pixel Cat", caption: "A cat that lives on top of your Dock. Click to pet it, drag to pick it up.") {
+            VStack(alignment: .leading, spacing: 14) {
+                StudioToggle(title: "Show the cat", isOn: $model.config.gadgets.cat)
+                HStack(spacing: 10) {
+                    ForEach(CatCoat.allCases) { coat in
+                        let selected = model.config.gadgets.catCoat == coat
+                        Button {
+                            model.config.gadgets.catCoat = coat
+                            if !model.config.gadgets.cat { model.config.gadgets.cat = true }
+                        } label: {
+                            VStack(spacing: 6) {
+                                if let image = CatArt.image(.sit, coat: coat) {
+                                    Image(decorative: image, scale: 1)
+                                        .interpolation(.none)
+                                        .resizable()
+                                        .frame(width: 28 * 2, height: 20 * 2)
+                                }
+                                Text(coat.title)
+                                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                            }
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Color.primary.opacity(selected ? 0.12 : 0.04))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1.5)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                ChipPicker(options: [
+                    .init(value: 2, title: "Small"),
+                    .init(value: 3, title: "Medium"),
+                    .init(value: 4, title: "Large")
+                ], selection: $model.config.gadgets.catSize)
+                StudioToggle(title: "Talks now and then", isOn: $model.config.gadgets.catTalks)
+            }
+        }
     }
 }
 

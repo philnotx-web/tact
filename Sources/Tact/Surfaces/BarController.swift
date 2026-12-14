@@ -168,6 +168,16 @@ final class BarController {
 
     // MARK: Pointer
 
+    /// The glass on screen while the bar shows, for things that sit on top of it (the cat).
+    var restingSurface: NSRect? {
+        guard let panel, panel.isVisible, panel.alphaValue > 0.5, !demoHidden, !model.isHidden,
+              !FullscreenWatcher.shared.isFullscreen, !model.config.dock.autoHide || revealed else { return nil }
+        return interactiveRect
+    }
+
+    /// The level of the bar, so something can sit right above it.
+    var level: NSWindow.Level? { panel?.level }
+
     /// The panel is taller than the glass (room for magnified icons and labels).
     /// It only takes clicks where the bar really is, so the windows behind the
     /// empty part stay clickable.

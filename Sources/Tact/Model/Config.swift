@@ -259,6 +259,8 @@ struct TactConfig: Codable, Equatable {
     var importedFonts: [String] = []
     /// Looks you saved yourself.
     var savedLooks: [SavedLook] = []
+    /// Little extras like the pixel cat.
+    var gadgets = GadgetSettings()
 
     static func makeDefault() -> TactConfig {
         let scenes = TactScene.defaults()
@@ -287,5 +289,27 @@ extension TactConfig {
         read(.general, &general)
         read(.importedFonts, &importedFonts)
         read(.savedLooks, &savedLooks)
+        read(.gadgets, &gadgets)
+    }
+}
+
+/// Extras that live on the desktop but are not widgets.
+struct GadgetSettings: Codable, Equatable {
+    /// A pixel cat that walks along the Dock.
+    var cat = false
+    var catCoat: CatCoat = .black
+    /// Now and then it says something in a bubble.
+    var catTalks = true
+    /// Pixel size in points: 2, 3 or 4.
+    var catSize = 3
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cat = (try? c.decodeIfPresent(Bool.self, forKey: .cat)) ?? false
+        catCoat = (try? c.decodeIfPresent(CatCoat.self, forKey: .catCoat)) ?? .black
+        catTalks = (try? c.decodeIfPresent(Bool.self, forKey: .catTalks)) ?? true
+        catSize = (try? c.decodeIfPresent(Int.self, forKey: .catSize)) ?? 3
     }
 }
