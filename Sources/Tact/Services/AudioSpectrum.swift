@@ -17,6 +17,11 @@ final class SpectrumService: ObservableObject {
     private(set) var levels: [Double] = Array(repeating: 0, count: bandCount)
     /// Loudness of the left and right channel, 0…1 (on a 42 dB scale).
     private(set) var stereo: (left: Double, right: Double) = (0, 0)
+    /// A finer spectrum for the visualizers: 96 bands from 40 Hz to 15 kHz, 0…1 on a 70 dB scale.
+    nonisolated static let fineCount = 96
+    private(set) var fine: [Double] = Array(repeating: 0, count: fineCount)
+    /// The sound itself, 256 points from -1 to 1.
+    private(set) var wave: [Double] = Array(repeating: 0, count: 256)
     /// True while real audio arrives. False: no permission, nothing playing, or older macOS.
     @Published private(set) var isLive = false
 
@@ -66,8 +71,11 @@ final class SpectrumService: ObservableObject {
         if live {
             levels = bands
             stereo = tap.currentStereo()
+            (fine, wave) = tap.currentDetail()
         } else {
             stereo = (0, 0)
+            fine = Array(repeating: 0, count: Self.fineCount)
+            wave = Array(repeating: 0, count: 256)
         }
     }
 
@@ -117,6 +125,17 @@ final class ProcessTapEngine: @unchecked Sendable {
         defer { lock.unlock() }
         return bands
     }
+
+    func currentDetail() -> (fine: [Double], wave: [Double]) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (fine, wave)
+    }
+
+    private var fine = [Double](repeating: 0, count: SpectrumService.fineCount)
+    private var wave = [Double](repeating: 0, count: 256)
+    /// The loudest recent bin, for the fine spectrum's scale.
+    private var reference: Float = 1e-6
 
     func currentStereo() -> (left: Double, right: Double) {
         lock.lock()
@@ -247,7 +266,29 @@ final class ProcessTapEngine: @unchecked Sendable {
             next[b] = Double(energy)
         }
 
+        // The fine spectrum: the loudest bin in each of 96 bands, on one scale for all.
+        var loudest: Float = 0
+        for i in 1..<half { loudest = max(loudest, magnitudes[i]) }
+        let fineCount = SpectrumService.fineCount
+        var fineNext = [Double](repeating: 0, count: fineCount)
+        let reference = max(loudest, self.reference * 0.997, 1e-7)
+        for b in 0..<fineCount {
+            let low = 40 * pow(375, Double(b) / Double(fineCount))
+            let high = 40 * pow(375, Double(b + 1) / Double(fineCount))
+            let from = max(1, Int(low / binHz))
+            let to = min(half - 1, max(from, Int(high / binHz)))
+            var energy: Float = 0
+            for i in from...to { energy = max(energy, magnitudes[i]) }
+            let db = 10 * log10(Double(energy / reference) + 1e-12)
+            fineNext[b] = min(1, max(0, (db + 70) / 70))
+        }
+        var waveNext = [Double](repeating: 0, count: 256)
+        for i in 0..<256 { waveNext[i] = Double(max(-1, min(1, block[i * fftSize / 256] * 1.6))) }
+
         lock.lock()
+        self.reference = reference
+        fine = fineNext
+        wave = waveNext
         for b in 0..<bandCount {
             // Automatic gain per band: the loudest recent value is the top.
             peaks[b] = max(next[b], peaks[b] * 0.995, 1e-6)

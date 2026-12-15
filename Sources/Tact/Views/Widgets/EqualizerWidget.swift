@@ -36,25 +36,36 @@ struct EqualizerWidget: View {
         Group {
             switch form {
             case .desktop:
-                display(bands: widget.size == .small ? 12 : 24, segments: widget.size == .small ? 12 : 14,
-                        scale: widget.size != .small)
-                    .padding(14)
-                    .contentShape(Rectangle())
-                    .onTapGesture { cycle() }
+                Group {
+                    if eqStyle.isVisualizer {
+                        visualizer.padding(8)
+                    } else {
+                        display(bands: widget.size == .small ? 12 : 24, segments: widget.size == .small ? 12 : 14,
+                                scale: widget.size != .small)
+                            .padding(14)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { cycle() }
             case .tile(let side):
-                display(bands: widget.size == .small ? 8 : 16, segments: 8, scale: false, meters: false, title: false)
-                    .padding(side * 0.14)
+                if eqStyle.isVisualizer {
+                    visualizer.padding(side * 0.06)
+                } else {
+                    display(bands: widget.size == .small ? 8 : 16, segments: 8, scale: false, meters: false, title: false)
+                        .padding(side * 0.14)
+                }
             case .card:
                 VStack(alignment: .leading, spacing: 12) {
-                    display(bands: 24, segments: 14, scale: true)
-                        .frame(height: 150)
+                    Group {
+                        if eqStyle.isVisualizer { visualizer } else { display(bands: 24, segments: 14, scale: true) }
+                    }
+                    .frame(height: 150)
                     Picker("Style", selection: Binding(
                         get: { eqStyle },
                         set: { value in model.updateWidget(widget.id) { $0.options.eqStyle = value.rawValue } }
                     )) {
                         ForEach(EqualizerStyle.allCases) { Text($0.title).tag($0) }
                     }
-                    .pickerStyle(.segmented)
                     .labelsHidden()
                     Toggle("Follow the real sound", isOn: Binding(
                         get: { widget.options.eqLive ?? true },
@@ -72,6 +83,31 @@ struct EqualizerWidget: View {
                 settling = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { settling = false }
             }
+        }
+    }
+
+    @State private var box = VisualizerBox()
+
+    /// One of stole.cc's visualizers, in the colours of the cover.
+    private var visualizer: some View {
+        let paused = preview || power.reduced || (!playing && !settling)
+        let look = eqStyle
+        return TimelineView(.animation(minimumInterval: 1 / 30, paused: paused)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let art = player.info != nil ? player.artwork : nil
+            let sound: (fine: [Double], wave: [Double]) = {
+                if playing && useLive { return (spectrum.fine, spectrum.wave) }
+                if playing || preview { return VisualizerBox.simulate(at: preview ? 1.3 : t) }
+                return (Array(repeating: 0, count: SpectrumFineCount.value), Array(repeating: 0, count: 256))
+            }()
+            let _ = box.reader.update(fine: sound.fine, wave: sound.wave, playing: playing || preview,
+                                      palette: CoverColors.palette(of: art), now: t)
+            let viz = box.visualizer(for: look)
+            let reader = box.reader
+            Canvas { canvas, size in
+                viz.draw(canvas, size: size, a: reader, art: art)
+            }
+            .shadow(color: reader.colour(1).color(0.4), radius: 4)
         }
     }
 
@@ -114,5 +150,37 @@ extension EqualizerPalette {
         } else {
             self = .glass(peak: style.spotColor.map { $0.luminance > 0.1 ? $0.color : Color.primary } ?? style.accentTint)
         }
+    }
+}
+
+/// Keeps the reader and one visualizer of each kind for a widget, so their motion carries on.
+final class VisualizerBox {
+    let reader = MusicReader()
+    private var visualizers: [EqualizerStyle: MusicVisualizer] = [:]
+
+    func visualizer(for style: EqualizerStyle) -> MusicVisualizer {
+        if let existing = visualizers[style] { return existing }
+        let made: MusicVisualizer
+        switch style {
+        case .ring: made = RingVisualizer()
+        case .waves: made = WavesVisualizer()
+        case .orb: made = OrbVisualizer()
+        case .terrain: made = TerrainVisualizer()
+        case .ascii: made = AsciiVisualizer()
+        default: made = BarsVisualizer()
+        }
+        visualizers[style] = made
+        return made
+    }
+
+    /// A beat that moves like music, for when the real sound can't be heard.
+    static func simulate(at t: Double) -> (fine: [Double], wave: [Double]) {
+        let simulated = EqualizerMeter.simulate(bands: SpectrumFineCount.value, at: t)
+        let beat = 60.0 / 132, phase = (t / beat).truncatingRemainder(dividingBy: 1), kick = exp(-phase * 7)
+        let wave: [Double] = (0..<256).map { j -> Double in
+            let carrier: Double = sin(Double(j) * 0.3 + t * 18)
+            return 0.35 * carrier * (0.4 + kick) + 0.1 * sin(Double(j) * 1.7 + t * 5)
+        }
+        return (simulated.bands, wave)
     }
 }

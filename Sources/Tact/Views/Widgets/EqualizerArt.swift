@@ -6,8 +6,8 @@ enum EqualizerStyle: String, Codable, CaseIterable, Identifiable {
     case glass
     /// A backlit amber LCD, like stole.cc.
     case lcd
-    /// Soft rounded bars.
-    case bars
+    /// The visualizers of stole.cc's terminal, in the cover's colours.
+    case bars, ring, waves, orb, terrain, ascii
 
     var id: String { rawValue }
 
@@ -16,8 +16,16 @@ enum EqualizerStyle: String, Codable, CaseIterable, Identifiable {
         case .glass: return "Glass"
         case .lcd: return "LCD"
         case .bars: return "Bars"
+        case .ring: return "Ring"
+        case .waves: return "Waves"
+        case .orb: return "Orb"
+        case .terrain: return "Terrain"
+        case .ascii: return "ASCII"
         }
     }
+
+    /// Drawn by a visualizer rather than the meters.
+    var isVisualizer: Bool { self != .glass && self != .lcd }
 
     var next: EqualizerStyle {
         let all = Self.allCases
@@ -199,15 +207,6 @@ struct EqualizerDrawing {
         guard count > 0 else { return }
         let gap: CGFloat = count > 16 ? 3 : 4
         let column = (rect.width - gap * CGFloat(count - 1)) / CGFloat(count)
-        if look == .bars {
-            for i in 0..<count {
-                let height = max(column, rect.height * CGFloat(meter.bands[i]))
-                let bar = CGRect(x: rect.minX + CGFloat(i) * (column + gap), y: rect.maxY - height, width: column, height: height)
-                canvas.fill(Path(roundedRect: bar, cornerRadius: column / 2), with: .color(palette.ghost))
-                canvas.fill(Path(roundedRect: bar, cornerRadius: column / 2), with: .color(palette.ink))
-            }
-            return
-        }
         let pitch = rect.height / CGFloat(segments)
         let segment = max(1, pitch * 0.62)
         for i in 0..<count {
