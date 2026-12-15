@@ -15,6 +15,8 @@ final class SpectrumService: ObservableObject {
     /// 0…1 per band, low to high. Not published: the equalizer reads it on each frame,
     /// so the levels don't cause extra redraws on top of the animation.
     private(set) var levels: [Double] = Array(repeating: 0, count: bandCount)
+    /// Loudness of the left and right channel, 0…1 (on a 42 dB scale).
+    private(set) var stereo: (left: Double, right: Double) = (0, 0)
     /// True while real audio arrives. False: no permission, nothing playing, or older macOS.
     @Published private(set) var isLive = false
 
@@ -51,6 +53,7 @@ final class SpectrumService: ObservableObject {
         engine = nil
         isLive = false
         levels = Array(repeating: 0, count: Self.bandCount)
+        stereo = (0, 0)
     }
 
     private func pull() {
@@ -60,7 +63,12 @@ final class SpectrumService: ObservableObject {
         // Without permission macOS delivers silence; then the simulated beat takes over.
         let live = Date().timeIntervalSince(lastSound) < 2.5
         if live != isLive { isLive = live }
-        if live { levels = bands }
+        if live {
+            levels = bands
+            stereo = tap.currentStereo()
+        } else {
+            stereo = (0, 0)
+        }
     }
 
     /// Bands resampled to the number of columns a view wants.
@@ -108,6 +116,22 @@ final class ProcessTapEngine: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return bands
+    }
+
+    func currentStereo() -> (left: Double, right: Double) {
+        lock.lock()
+        defer { lock.unlock() }
+        return stereo
+    }
+
+    private var stereo: (left: Double, right: Double) = (0, 0)
+
+    /// Root mean square as 0…1 on a 42 dB scale, like a hardware meter.
+    private static func meter(_ sumOfSquares: Float, _ count: Int) -> Double {
+        guard count > 0 else { return 0 }
+        let rms = sqrt(Double(sumOfSquares) / Double(count))
+        guard rms > 0 else { return 0 }
+        return min(1, max(0, (20 * log10(rms) + 42) / 42))
     }
 
     func start() -> Bool {
@@ -163,13 +187,24 @@ final class ProcessTapEngine: @unchecked Sendable {
         let channels = max(Int(first.mNumberChannels), 1)
         let count = Int(first.mDataByteSize) / MemoryLayout<Float>.size
         let floats = data.assumingMemoryBound(to: Float.self)
-        // Mix interleaved channels down to mono.
+        // Mix interleaved channels down to mono, and measure left and right on the way.
         var index = 0
+        var left: Float = 0, right: Float = 0, frames = 0
         while index + channels <= count {
             var sum: Float = 0
             for c in 0..<channels { sum += floats[index + c] }
             samples.append(sum / Float(channels))
+            let l = floats[index], r = channels > 1 ? floats[index + 1] : floats[index]
+            left += l * l
+            right += r * r
+            frames += 1
             index += channels
+        }
+        if frames > 0 {
+            let measured = (Self.meter(left, frames), Self.meter(right, frames))
+            lock.lock()
+            stereo = measured
+            lock.unlock()
         }
         while samples.count >= fftSize {
             analyze(Array(samples.prefix(fftSize)))

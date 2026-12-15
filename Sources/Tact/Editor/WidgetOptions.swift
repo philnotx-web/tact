@@ -70,7 +70,10 @@ struct WidgetOptionsSection: View {
             case .crypto:
                 CryptoOptions(widget: widget)
             case .equalizer:
-                Picker("Style", selection: option(\.eqStyle, default: EqualizerStyle.led.rawValue)) {
+                Picker("Style", selection: Binding(
+                    get: { EqualizerStyle.from(model.widget(id: widget.id)?.options.eqStyle).rawValue },
+                    set: { value in model.updateWidget(widget.id) { $0.options.eqStyle = value } }
+                )) {
                     ForEach(EqualizerStyle.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 Toggle("Follow the real sound", isOn: option(\.eqLive, default: true))
