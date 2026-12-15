@@ -171,6 +171,8 @@ final class MusicReader {
     private(set) var dt = 1.0 / 30
     private var fine: [Double] = []
     private var bassAvg = 0.0, lastBeat = -9.0
+    /// True for the first frame after a pause: everything is set at once instead of easing.
+    private var jumped = true
 
     private func ease(_ from: Double, _ to: Double, _ up: Double, _ down: Double) -> Double {
         from + (to - from) * (1 - exp(-dt * (to > from ? up : down)))
@@ -195,7 +197,7 @@ final class MusicReader {
     }
 
     func update(fine: [Double], wave input: [Double], playing: Bool, palette target: CoverPalette, now: Double) {
-        let jumped = self.now == 0 || now - self.now > 0.5
+        jumped = self.now == 0 || now - self.now > 0.5
         dt = min(0.05, max(0.001, now - self.now))
         if self.now == 0 { dt = 1.0 / 30 }
         self.now = now
@@ -230,7 +232,8 @@ final class MusicReader {
             var v = raw(lo, hi)
             v = pow(max(0, (v - 0.1) / 0.9), 1.4) * (0.82 + 0.36 * Double(i) / Double(n))
             let idle = (0.1 + 0.07 * sin(now * 1.4 - Double(i) * 0.3) + 0.04 * sin(now * 2.7 + Double(i) * 0.8)) * (1 - L)
-            out[i] = ease(out[i], max(0, min(1, v * L + idle)), up, down)
+            let target = max(0, min(1, v * L + idle))
+            out[i] = jumped ? target : ease(out[i], target, up, down)
         }
     }
 

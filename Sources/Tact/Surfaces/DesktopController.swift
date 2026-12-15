@@ -40,10 +40,33 @@ final class DesktopController {
         }
     }
 
+    /// How far all widgets are moved to fit the screen they are shown on. Positions are kept
+    /// as they were placed; on a smaller screen (a lower resolution) the whole layout moves
+    /// down and left together until it fits, and on the larger screen it is back where it was.
+    private var shift = CGVector(dx: 0, dy: 0)
+
+    private func fitShift(for widgets: [WidgetInstance]) -> CGVector {
+        let rects = widgets.compactMap { widget -> CGRect? in
+            guard let origin = widget.origin else { return nil }
+            return CGRect(origin: CGPoint(x: origin.x, y: origin.y), size: widget.desktopSize)
+        }
+        guard let screen = NSScreen.screens.first, let first = rects.first else { return .zero }
+        let union = rects.dropFirst().reduce(first) { $0.union($1) }
+        let area = screen.visibleFrame.insetBy(dx: 8, dy: 8)
+        var dx: CGFloat = 0, dy: CGFloat = 0
+        if union.maxY > area.maxY { dy = area.maxY - union.maxY }
+        if union.maxX > area.maxX { dx = area.maxX - union.maxX }
+        // Never push the layout off the other edge.
+        if union.minY + dy < area.minY { dy = min(0, area.minY - union.minY) }
+        if union.minX + dx < area.minX { dx = min(0, area.minX - union.minX) }
+        return CGVector(dx: dx, dy: dy)
+    }
+
     private func sync() {
         let visible = model.config.desktop.isEnabled && !model.isHidden
         let widgets = visible ? model.widgets(on: .desktop) : []
         let ids = Set(widgets.map(\.id))
+        shift = fitShift(for: widgets)
 
         for (id, panel) in panels where !ids.contains(id) {
             panel.orderOut(nil)
@@ -58,8 +81,8 @@ final class DesktopController {
             let panelSize = NSSize(width: size.width + Layout.panelMargin * 2, height: size.height + Layout.panelMargin * 2)
             if let origin = widget.origin {
                 let frame = NSRect(
-                    x: CGFloat(origin.x) - Layout.panelMargin,
-                    y: CGFloat(origin.y) - Layout.panelMargin,
+                    x: CGFloat(origin.x) + shift.dx - Layout.panelMargin,
+                    y: CGFloat(origin.y) + shift.dy - Layout.panelMargin,
                     width: panelSize.width,
                     height: panelSize.height
                 )
@@ -96,7 +119,8 @@ final class DesktopController {
         let area = screen.visibleFrame.insetBy(dx: 28, dy: 28)
         var occupied = model.widgets(on: .desktop).compactMap { widget -> CGRect? in
             guard let origin = widget.origin else { return nil }
-            return CGRect(origin: CGPoint(x: origin.x, y: origin.y), size: widget.desktopSize)
+            // Where it is shown on this screen.
+            return CGRect(origin: CGPoint(x: origin.x + shift.dx, y: origin.y + shift.dy), size: widget.desktopSize)
         }
         var updates: [(UUID, CodablePoint)] = []
         for widget in widgets {
@@ -121,7 +145,7 @@ final class DesktopController {
                 y = area.maxY - size.height
             }
             occupied.append(CGRect(x: x, y: y, width: size.width, height: size.height))
-            updates.append((widget.id, CodablePoint(x: Double(x), y: Double(y))))
+            updates.append((widget.id, CodablePoint(x: Double(x - shift.dx), y: Double(y - shift.dy))))
         }
         for (id, point) in updates {
             model.updateWidget(id) { $0.origin = point }
@@ -140,7 +164,8 @@ final class DesktopController {
             snapEnabled ? Magnet.snap(content, others: others, bounds: bounds) : (origin: content.origin, aligned: false)
         }
         NSCursor.pop()
-        let origin = CodablePoint(x: Double(final.x + Layout.panelMargin), y: Double(final.y + Layout.panelMargin))
+        // Stored as placed, without the shift that fits the layout to this screen.
+        let origin = CodablePoint(x: Double(final.x + Layout.panelMargin - shift.dx), y: Double(final.y + Layout.panelMargin - shift.dy))
         model.updateWidget(widgetID) { $0.origin = origin }
         return true
     }

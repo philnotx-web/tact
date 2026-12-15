@@ -104,7 +104,10 @@ struct EqualizerWidget: View {
                                       palette: CoverColors.palette(of: art), now: t)
             let viz = box.visualizer(for: look)
             let reader = box.reader
+            // The time goes into the canvas: SwiftUI redraws a Canvas only when what it was
+            // given changes, and the visualizer and the reader are the same objects every frame.
             Canvas { canvas, size in
+                guard t > 0 else { return }
                 viz.draw(canvas, size: size, a: reader, art: art)
             }
             .shadow(color: reader.colour(1).color(0.4), radius: 4)
