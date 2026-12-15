@@ -55,6 +55,11 @@ enum Fmt {
         if minutes < 60 { return "\(minutes)m" }
         let h = minutes / 60
         let m = minutes % 60
+        // From a day on, days and hours read better than "44h 5m".
+        if h >= 24 {
+            let d = h / 24, rest = h % 24
+            return d >= 3 || rest == 0 ? "\(d)d" : "\(d)d \(rest)h"
+        }
         return m == 0 ? "\(h)h" : "\(h)h \(m)m"
     }
 
@@ -120,7 +125,7 @@ enum CompactText {
             } else {
                 text = ""
             }
-        case .clock, .bigClock:
+        case .clock, .bigClock, .wallClock:
             text = "\(Fmt.shortWeekday(now)) \(Fmt.clock(now, seconds: widget.options.clockSeconds ?? false, h24: widget.options.clock24h))"
         case .nextEvent:
             if let event = CalendarService.shared.next(after: now) {

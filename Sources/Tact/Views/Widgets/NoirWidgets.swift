@@ -28,7 +28,11 @@ struct TurntableWidget: View {
     var body: some View {
         switch form {
         case .desktop:
-            deck(size: widget.desktopSize, compact: widget.size == .small)
+            if widget.size == .small {
+                record(side: widget.desktopSize.width)
+            } else {
+                deck(size: widget.desktopSize, compact: false)
+            }
         case .tile(let side):
             tile(side)
         case .card:
@@ -51,6 +55,7 @@ struct TurntableWidget: View {
             TurntableArt(
                 size: size,
                 compact: compact,
+                plinth: widget.options.deckPlinth == "noir",
                 artwork: hasTrack ? player.artwork : nil,
                 record: record,
                 finish: finish,
@@ -80,6 +85,33 @@ struct TurntableWidget: View {
         if !info.artist.isEmpty { return info.artist }
         if !info.album.isEmpty { return info.album }
         return player.appName
+    }
+
+    /// The small widget: the record alone, turning on the widget. A click plays or pauses.
+    private func record(side: CGFloat) -> some View {
+        let d = side - 26
+        let picture = RecordPicture.image(
+            diameter: d, artwork: hasTrack ? player.artwork : nil, kind: record, finish: finish,
+            labelRadius: d * 0.5 * (record == .black ? 0.4 : 0.36), rim: false
+        )
+        return ZStack {
+            SpinningPicture(image: picture, spinning: playing && !power.reduced)
+                .frame(width: RecordPicture.side(d), height: RecordPicture.side(d))
+            Circle()
+                .fill(Color(white: 0.85))
+                .frame(width: 6, height: 6)
+                .shadow(color: .black.opacity(0.5), radius: 0.5, y: 0.5)
+            if !playing {
+                Image(systemName: hasTrack ? "play.fill" : "music.note")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Color.black.opacity(0.45)))
+            }
+        }
+        .frame(width: side, height: side)
+        .contentShape(Rectangle())
+        .onTapGesture { player.togglePlayPause() }
     }
 
     /// In the Dock: just the record, turning.

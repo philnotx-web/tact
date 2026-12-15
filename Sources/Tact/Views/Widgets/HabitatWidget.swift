@@ -10,6 +10,7 @@ struct HabitatWidget: View {
     @EnvironmentObject private var model: TactModel
     @StateObject private var sim = HabitatSim()
     @ObservedObject private var power = PowerState.shared
+    @Environment(\.tactStyle) private var style
 
     static let pixel: CGFloat = 3
 
@@ -18,26 +19,26 @@ struct HabitatWidget: View {
         return list.isEmpty ? [.cat] : list
     }
 
-    /// The pen in pixels for a size.
+    /// The pen in pixels for a size: at 3 points a pixel it fills a standard widget.
     static func pen(_ size: WidgetSize) -> (width: Int, height: Int) {
-        size == .small ? (72, 72) : (120, 72)
+        size == .small ? (54, 54) : (114, 54)
     }
 
     var body: some View {
         switch form {
         case .desktop:
             let pen = Self.pen(widget.size)
-            scene(width: pen.width, height: pen.height, pixel: Self.pixel)
-                .padding(8)
+            // Edge to edge, like a photo widget.
+            scene(width: pen.width, height: pen.height, pixel: Self.pixel, radius: style.radius(22) - 1)
         case .tile(let side):
             tile(side)
         case .card:
-            scene(width: 120, height: 72, pixel: 2)
-                .padding(16)
+            scene(width: 114, height: 54, pixel: 2.4, radius: 12)
+                .padding(14)
         }
     }
 
-    private func scene(width: Int, height: Int, pixel: CGFloat) -> some View {
+    private func scene(width: Int, height: Int, pixel: CGFloat, radius: CGFloat) -> some View {
         let night: Bool = {
             let hour = Calendar.current.component(.hour, from: Date())
             return hour >= 22 || hour < 6
@@ -51,11 +52,12 @@ struct HabitatWidget: View {
             }
         }
         .frame(width: CGFloat(width) * pixel, height: CGFloat(height) * pixel)
-        .clipShape(RoundedRectangle(cornerRadius: pixel * 3, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: max(4, radius), style: .continuous))
         .overlay {
-            // Set into the widget like a little diorama.
-            RoundedRectangle(cornerRadius: pixel * 3, style: .continuous)
-                .fill(Color.clear.shadow(.inner(color: Color.black.opacity(0.45), radius: 3, x: 1, y: 2)))
+            // A fine light edge, like glass over a photo.
+            RoundedRectangle(cornerRadius: max(4, radius), style: .continuous)
+                .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.45), Color.white.opacity(0.08), Color.white.opacity(0.25)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .contentShape(Rectangle())

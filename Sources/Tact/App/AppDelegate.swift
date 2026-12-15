@@ -165,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             editor = EditorWindowController(model: model)
         }
         WallpaperProvider.shared.refresh()
+        DesktopBackdrop.shared.start()
         editor?.showWindow(nil)
         editor?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate()

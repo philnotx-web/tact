@@ -26,7 +26,7 @@ struct WidgetView: View {
         switch form {
         case .desktop:
             let size = widget.desktopSize
-            if widget.kind.isFreestanding {
+            if widget.isFreestanding {
                 WidgetContent(widget: widget, form: form)
                     .frame(width: size.width, height: size.height)
                     .environment(\.tactStyle, style)
@@ -78,6 +78,7 @@ struct WidgetContent: View {
         case .turntable: TurntableWidget(widget: widget, form: form)
         case .bigClock: BigClockWidget(widget: widget, form: form)
         case .habitat: HabitatWidget(widget: widget, form: form)
+        case .wallClock: WallClockWidget(widget: widget, form: form)
         }
     }
 }
@@ -86,13 +87,59 @@ struct WidgetContent: View {
 struct DesktopWidgetHost: View {
     let widgetID: UUID
     @EnvironmentObject private var model: TactModel
+    /// The panel on screen, followed live (also while it is dragged).
+    @State private var panelFrame: NSRect?
 
     var body: some View {
         if let widget = model.widget(id: widgetID) {
             WidgetView(widget: widget, form: .desktop)
+                .environment(\.backdropRect, panelFrame.map { $0.insetBy(dx: Layout.panelMargin, dy: Layout.panelMargin) })
                 .padding(Layout.panelMargin)
+                .background(WindowFrameReader { panelFrame = $0 })
         }
     }
+}
+
+/// Reports where its window is on screen, now and whenever it moves.
+struct WindowFrameReader: NSViewRepresentable {
+    let onChange: (NSRect) -> Void
+
+    func makeNSView(context: Context) -> FrameReportingView {
+        let view = FrameReportingView()
+        view.onChange = onChange
+        return view
+    }
+
+    func updateNSView(_ view: FrameReportingView, context: Context) {
+        view.onChange = onChange
+    }
+}
+
+final class FrameReportingView: NSView {
+    var onChange: ((NSRect) -> Void)?
+    private var observers: [NSObjectProtocol] = []
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        guard let window else { return }
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.report() }
+            })
+        }
+        DispatchQueue.main.async { [weak self] in self?.report() }
+    }
+
+    private func report() {
+        guard let frame = window?.frame else { return }
+        onChange?(frame)
+    }
+
+    deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
 }
 
 /// Root of the floating card that opens from a shelf tile or a menu bar item.

@@ -122,6 +122,8 @@ extension View {
             }
         case .noir, .prism:
             self.background { NoirMaterial(shape: shape, prism: style.material == .prism) }
+        case .liquid:
+            self.background { LiquidGlass(shape: shape) }
         }
     }
 

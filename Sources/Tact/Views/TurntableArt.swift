@@ -115,6 +115,8 @@ struct DeckLayout {
 struct TurntableArt: View {
     let size: CGSize
     var compact = false
+    /// Its own plinth; without it the deck sits on whatever is behind (the widget's surface).
+    var plinth = true
     var artwork: NSImage?
     var record: RecordKind = .black
     var finish: NoirFinish = .graphite
@@ -146,10 +148,10 @@ struct TurntableArt: View {
     var body: some View {
         let layout = layout
         ZStack(alignment: .topLeading) {
-            DeckPlinth(size: size, corner: corner, finish: finish)
+            if plinth { DeckPlinth(size: size, corner: corner, finish: finish) }
             platter(layout)
             record(layout)
-            if !compact {
+            if !compact, layout.pivot.x - (layout.recordCenter.x + layout.recordRadius) > 64 {
                 DeckKnob(value: volume, light: finish == .light, spot: spot, onChange: onVolume)
                     .position(layout.knobCenter)
             }

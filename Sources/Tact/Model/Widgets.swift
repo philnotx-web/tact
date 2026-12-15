@@ -33,11 +33,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case volume
     case turntable, bigClock
     case habitat
+    case wallClock
 
     var id: String { rawValue }
 
     /// Drawn without a card behind it on the desktop: the widget is the object itself.
-    var isFreestanding: Bool { self == .turntable || self == .bigClock }
+    var isFreestanding: Bool { self == .turntable || self == .bigClock || self == .wallClock }
 
     var title: String {
         switch self {
@@ -59,6 +60,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .turntable: return "Turntable"
         case .bigClock: return "Big Clock"
         case .habitat: return "Pets"
+        case .wallClock: return "Wallpaper Clock"
         }
     }
 
@@ -82,6 +84,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .turntable: return "opticaldisc"
         case .bigClock: return "clock.fill"
         case .habitat: return "pawprint.fill"
+        case .wallClock: return "lock.display"
         }
     }
 
@@ -105,6 +108,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .turntable: return "What plays, on a record that turns. The arm follows the song."
         case .bigClock: return "The time in tubes of light, big, right on your wallpaper."
         case .habitat: return "A little pen seen from above where your pets live: cat, dog, bunny, chick and Claude."
+        case .wallClock: return "The lock screen clock: tall glass figures behind the subject of your wallpaper."
         }
     }
 }
@@ -168,6 +172,12 @@ struct WidgetOptions: Codable, Equatable {
     var clockDate: Bool?
     /// Who lives in the pen (`PetKind`).
     var pets: [String]?
+    /// Turntable: "widget" sits on the widget's surface (default), "noir" brings its own black plinth.
+    var deckPlinth: String?
+    /// Wallpaper clock: figures of Liquid Glass (else solid white).
+    var wallGlass: Bool?
+    /// Wallpaper clock: the wallpaper's subject stands in front of the time.
+    var clockDepth: Bool?
 }
 
 struct CodablePoint: Codable, Equatable {
@@ -191,16 +201,22 @@ struct WidgetInstance: Codable, Identifiable, Equatable {
 }
 
 extension WidgetInstance {
+    /// Drawn without the widget's surface behind it. The turntable sits on the surface
+    /// like every other widget, unless it has its own black plinth.
+    var isFreestanding: Bool {
+        kind == .turntable ? options.deckPlinth == "noir" : kind.isFreestanding
+    }
+
     /// Size of the widget body on the desktop.
     var desktopSize: CGSize {
         switch kind {
         case .turntable:
-            return size == .small ? CGSize(width: 250, height: 200) : CGSize(width: 400, height: 300)
+            // On the widget grid: a small square, or two rows tall like a large widget.
+            return size == .small ? CGSize(width: 164, height: 164) : CGSize(width: 344, height: 344)
         case .bigClock:
             return BigClockMetrics(digitHeight: size == .small ? 104 : 190, date: options.clockDate ?? true).size
-        case .habitat:
-            let pen = size == .small ? (72, 72) : (120, 72)
-            return CGSize(width: CGFloat(pen.0) * 3 + 16, height: CGFloat(pen.1) * 3 + 16)
+        case .wallClock:
+            return WallClockMetrics(fontSize: WallClockMetrics.fontSize(for: size), date: options.clockDate ?? true).size
         default:
             return size.desktopSize
         }

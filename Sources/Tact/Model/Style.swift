@@ -65,6 +65,8 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
     case noir
     /// Noir with a rim that splits the light into colors.
     case prism
+    /// Apple's Liquid Glass: the wallpaper behind, frosted and lit at the rim.
+    case liquid
 
     var id: String { rawValue }
     var title: String {
@@ -81,6 +83,7 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .ghost: return "Ghost"
         case .noir: return "Noir"
         case .prism: return "Prism"
+        case .liquid: return "Liquid"
         }
     }
     var symbol: String {
@@ -97,6 +100,7 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .ghost: return "circle.dashed"
         case .noir: return "circle.lefthalf.filled"
         case .prism: return "rainbow"
+        case .liquid: return "drop.halffull"
         }
     }
     /// Materials that use the single color (solidColor).
@@ -465,7 +469,7 @@ struct ResolvedStyle: Equatable {
             return .light
         case .holo:
             return .light
-        case .noir, .prism:
+        case .noir, .prism, .liquid:
             return .dark
         case .gradient, .live:
             return (gradientStart.luminance + gradientEnd.luminance) / 2 < 0.3 ? .dark : .light
@@ -500,7 +504,20 @@ struct ThemePreset: Identifiable {
 
     /// Looks that differ in more than color: material, corners, icons, the running
     /// lights and how the items sit. Several after Linux docks.
-    static let all: [ThemePreset] = [macOS, ghost, obsidian, prism, showroom, gallery, atelier, kraft, glyph, ember, shelf, nightfall, daylight, graphite, keys, cyber, aero, lcd]
+    static let all: [ThemePreset] = [macOS, vitrine, ghost, obsidian, prism, showroom, gallery, atelier, kraft, glyph, ember, shelf, nightfall, daylight, graphite, keys, cyber, aero, lcd]
+
+    /// Liquid Glass as Apple draws it: the wallpaper refracted, white type, rims that catch the light.
+    static let vitrine: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .liquid
+        o.tone = .light
+        o.roundness = 1
+        o.borderOpacity = 0
+        o.typeface = .system
+        o.indicator = .dot
+        o.spotColor = RGBA(hex: 0x2997FF)
+        return ThemePreset(id: "vitrine", name: "Vitrine", overrides: o)
+    }()
 
     /// Matte black lit from the upper left: the turntable's plinth for every surface.
     static let obsidian: ThemePreset = {

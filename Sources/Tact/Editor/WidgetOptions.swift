@@ -107,6 +107,10 @@ struct WidgetOptionsSection: View {
                     Button("All Apps to Full Volume") { AppVolumeService.shared.resetAll() }
                 }
             case .turntable:
+                Picker("Plinth", selection: option(\.deckPlinth, default: "widget")) {
+                    Text("Like my widgets").tag("widget")
+                    Text("Black (Noir)").tag("noir")
+                }
                 finishPicker
                 Picker("Record", selection: option(\.recordKind, default: RecordKind.black.rawValue)) {
                     ForEach(RecordKind.allCases) { Text($0.title).tag($0.rawValue) }
@@ -126,6 +130,12 @@ struct WidgetOptionsSection: View {
                     ))
                 }
                 Text("Up to four. The cat wears the coat from Studio → Desktop → Pixel Cat.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            case .wallClock:
+                Toggle("Figures of glass", isOn: option(\.wallGlass, default: true))
+                Toggle("Subject in front (depth)", isOn: option(\.clockDepth, default: true))
+                Toggle("Show date", isOn: option(\.clockDate, default: true))
+                Text("Depth uses the subject Vision finds in your wallpaper. Not every picture has one.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             case .bigClock:
                 finishPicker
@@ -167,8 +177,8 @@ extension WidgetOptionsSection {
     func sizeTitle(_ size: WidgetSize) -> String {
         guard widget.surface == .desktop else { return size.title(on: widget.surface) }
         switch widget.kind {
-        case .turntable: return size == .small ? "Record" : "Deck"
-        case .bigClock: return size == .small ? "Large" : "Huge"
+        case .turntable: return size == .small ? "Record" : "Deck (large)"
+        case .bigClock, .wallClock: return size == .small ? "Large" : "Huge"
         default: return size.title(on: widget.surface)
         }
     }
