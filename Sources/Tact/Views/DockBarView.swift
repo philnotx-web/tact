@@ -254,6 +254,10 @@ struct DockBarView: View {
     @State private var dragStartX: CGFloat = 0
     /// The app icon being dragged.
     @State private var appDragID: String?
+    /// How far the dragged app is lifted above the bar (negative: up), and whether
+    /// letting go now takes it out of the Dock.
+    @State private var appDragLift: CGFloat = 0
+    @State private var appRemoving = false
     /// Whether the Downloads stack is being dragged.
     @State private var stackDragging = false
 
@@ -394,9 +398,13 @@ struct DockBarView: View {
                 magnify: model.config.dock.magnify,
                 interactive: mode == .live,
                 dragOffset: appDragID == app.id ? dragOffset(at: x) : 0,
+                lift: appDragID == app.id ? appDragLift : 0,
+                removing: appDragID == app.id && appRemoving,
                 hovered: hoverBinding(entry.id),
-                onDrag: { translation in appDragChanged(app, translation / previewScale) },
-                onDragEnd: { appDragEnded() }
+                onDrag: { translation in
+                    appDragChanged(app, CGSize(width: translation.width / previewScale, height: translation.height / previewScale))
+                },
+                onDragEnd: { appDragEnded(app) }
             )
         case .spacer:
             Color.clear
@@ -566,8 +574,19 @@ struct DockBarView: View {
         }
     }
 
-    private func appDragChanged(_ app: DockApp, _ translation: CGFloat) {
+    private func appDragChanged(_ app: DockApp, _ drag: CGSize) {
         guard app.isPinned, app.bundleID != "com.apple.finder" else { return }
+        let translation = drag.width
+        // Pulled up out of the bar, like in the macOS Dock: the icon follows, and
+        // past about an icon's height it is taken out when let go.
+        let icon = currentLayout().1.icon
+        let up = max(0, -drag.height)
+        appDragLift = -min(up, icon * 1.25)
+        let removing = up > icon * 0.9
+        if removing != appRemoving {
+            withAnimation(.easeOut(duration: 0.15)) { appRemoving = removing }
+            Haptics.play(model.config.general.hapticSnap)
+        }
         let id = BarEntry.app(app).id
         let start: CGFloat
         if appDragID != app.id {
@@ -577,6 +596,8 @@ struct DockBarView: View {
             start = dragStartX
         }
         dragTranslation = translation
+        // Out of the bar, the others keep their places.
+        if removing { return }
         // Widgets sitting after an app move with it.
         let docked = model.widgets(on: .dock)
         for _ in 0..<12 {
@@ -660,9 +681,26 @@ struct DockBarView: View {
         endDrag { stackDragging = false }
     }
 
-    private func appDragEnded() {
-        endDrag { appDragID = nil }
+    private func appDragEnded(_ app: DockApp) {
+        let remove = appRemoving
         apps.commitPinnedOrder()
+        if remove {
+            // Gone in a puff, the way the macOS Dock lets an app go.
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                apps.unpin(app)
+                appDragID = nil
+                appRemoving = false
+                appDragLift = 0
+                dragTranslation = 0
+            }
+            visibility.setDragging(false)
+            return
+        }
+        endDrag {
+            appDragID = nil
+            appRemoving = false
+            appDragLift = 0
+        }
     }
 
     private func dragEnded() {
@@ -795,8 +833,10 @@ private struct BarAppIcon: View {
     let magnify: Bool
     let interactive: Bool
     let dragOffset: CGFloat
+    var lift: CGFloat = 0
+    var removing = false
     @Binding var hovered: Bool
-    let onDrag: (CGFloat) -> Void
+    let onDrag: (CGSize) -> Void
     let onDragEnd: () -> Void
 
     @EnvironmentObject private var apps: DockAppsService
@@ -831,7 +871,23 @@ private struct BarAppIcon: View {
                         .transition(.opacity)
                 }
             }
-            .offset(x: dragOffset)
+            .opacity(removing ? 0.55 : 1)
+            .overlay(alignment: .top) {
+                if removing {
+                    Text("Remove")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5))
+                        .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+                        .fixedSize()
+                        .offset(y: -30)
+                        .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottom)))
+                }
+            }
+            .offset(x: dragOffset, y: lift)
             .frame(width: size, height: size)
             .padding(slot)
             .contentShape(Rectangle())
@@ -862,7 +918,7 @@ private struct BarAppIcon: View {
                         // Also in the Tact window's preview: rearranging there moves the real Dock.
                         guard app.isPinned else { return }
                         if !dragging { withAnimation(.easeOut(duration: 0.12)) { dragging = true } }
-                        onDrag(value.translation.width)
+                        onDrag(value.translation)
                     }
                     .onEnded { _ in
                         withAnimation(.easeOut(duration: 0.15)) { dragging = false }
