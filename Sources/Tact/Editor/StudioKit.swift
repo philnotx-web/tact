@@ -328,8 +328,11 @@ private struct StudioSidebar: View {
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(searching ? 0.25 : 0.06), lineWidth: 0.6))
     }
 
+    /// Like System Settings: the page changes at once, without a crossfade.
     private func select(_ page: StudioPage) {
-        withAnimation(.snappy(duration: 0.25)) { state.page = page }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { state.page = page }
     }
 
     private func row(_ page: StudioPage) -> some View {

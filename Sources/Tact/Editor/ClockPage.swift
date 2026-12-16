@@ -171,8 +171,9 @@ private struct FontSection: View {
                 }
                 weightRow
                 if model.config.lockClock.font.hasWidth {
-                    sliderRow("Width", value: clock.width, low: Text("|||").font(.system(size: 9, weight: .bold).width(.compressed)),
-                              high: Text("| |").font(.system(size: 11, weight: .bold).width(.expanded)))
+                    sliderRow("Width", value: clock.width,
+                              low: Image(systemName: "arrow.right.and.line.vertical.and.arrow.left").font(.system(size: 11, weight: .medium)),
+                              high: Image(systemName: "arrow.left.and.line.vertical.and.arrow.right").font(.system(size: 13, weight: .semibold)))
                 }
                 sliderRow("Size", value: Binding(
                     get: { (model.config.lockClock.size - LockClockSettings.sizes.lowerBound) / (LockClockSettings.sizes.upperBound - LockClockSettings.sizes.lowerBound) },
