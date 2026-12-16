@@ -119,6 +119,9 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
   - Darüber das Datum in fünf Formen, darunter auf Wunsch Now Playing, der nächste Termin oder der Akku. Dazu Ausrichtung, 12/24 Stunden und führende Null.
   - Das Motiv des Hintergrunds steht auf Wunsch vor der Uhrzeit. Im Studio gibt es eine große Vorschau, in der man die Uhr verschiebt (sie rastet in der Mitte ein).
   - Eine Wallpaper-Uhr, die bisher als Widget lief, zieht automatisch mit ihren Einstellungen um.
+  - Zwölf Stil-Vorlagen (Glass, Tall, Bold, Serif, Mono, Wide, Sunset, Aurora, Neon, Gold, Vibrant, Ocean) setzen Schrift, Stärke, Breite und Farbe auf einen Klick.
+  - Verläufe: zwölf Vorlagen oder zwei eigene Farben, mit Tauschen-Knopf, Richtung und Deckkraft.
+  - „Lock position and size“ sperrt Ziehen und Pinch.
 - **Studio im Apple-Design:** eine schwebende Seitenleiste aus Liquid Glass wie in macOS 26, mit Suche, farbigen Symbol-Kacheln, Gruppen und der Szene oben. Die Seiten haben große Titel, gruppierte Abschnitte mit Haarlinien zwischen den Zeilen und Segment-Schalter mit gleitender Markierung. Neue Seiten sind „Clock“ und „Gadgets“ (die Pixelkatze).
 - **Liquid Glass wie bei Apple (Theme „Vitrine“, Material „Liquid“):** Schreibtisch-Widgets zeigen dein echtes Hintergrundbild durch das Glas, leicht vergrößert, gefrostet, satter und heller. Dazu kommen ein weißer Schleier, ein Glanz, ein weiches Leuchten am Rand und eine Lichtkante oben links und unten rechts, nach dem Rezept von [vitrine](https://github.com/Acarfilms/vitrine). Das Glas folgt beim Ziehen live mit. Im Dock und in Karten nimmt es die echte Unschärfe dahinter.
 - **Wallpaper-Uhr:** die Uhr des iPhone-Sperrbildschirms auf dem Mac, mit hohen, schmalen, dünnen Ziffern aus Liquid Glass und dem Datum darüber. Mit „Depth“ stellt Apples Vision-Framework das Motiv deines Hintergrundbilds frei und legt es vor die Uhrzeit.

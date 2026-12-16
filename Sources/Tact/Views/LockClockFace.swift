@@ -68,6 +68,10 @@ struct LockClockFace: View {
                        lines: AnyShapeStyle(color))
                     .opacity(settings.opacity)
                     .shadow(color: Color.black.opacity(0.22), radius: size * 0.035, y: size * 0.01)
+            case .gradient:
+                layout(time: AnyShapeStyle(settings.gradient), lines: AnyShapeStyle(settings.gradient))
+                    .opacity(settings.opacity)
+                    .shadow(color: Color.black.opacity(0.22), radius: size * 0.035, y: size * 0.01)
             case .vibrant:
                 layout(time: AnyShapeStyle(vibrant), lines: AnyShapeStyle(vibrant))
                     .opacity(settings.opacity)

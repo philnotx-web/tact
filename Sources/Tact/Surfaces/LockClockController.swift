@@ -77,7 +77,7 @@ final class LockClockController {
         let host = TactHostingView(rootView: AnyView(LockClockHost().withTactEnvironment()))
         host.sizingOptions = []
         host.moveHandler = { [weak self, weak panel] in
-            guard let self, let panel else { return }
+            guard let self, let panel, !self.model.config.lockClock.locked else { return }
             self.drag(panel)
         }
         panel.contentView = host
@@ -128,6 +128,7 @@ struct LockClockHost: View {
         .gesture(
             MagnifyGesture()
                 .onChanged { value in
+                    guard !settings.locked else { return }
                     let start = pinchStart ?? settings.size
                     if pinchStart == nil { pinchStart = start }
                     resize(to: start * value.magnification)

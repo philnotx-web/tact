@@ -44,6 +44,8 @@ enum LockClockFinish: String, Codable, CaseIterable, Identifiable {
     case solid
     /// A colour taken from the wallpaper that glows on it.
     case vibrant
+    /// Two colours running into each other.
+    case gradient
 
     var id: String { rawValue }
     var title: String {
@@ -51,6 +53,7 @@ enum LockClockFinish: String, Codable, CaseIterable, Identifiable {
         case .glass: return "Glass"
         case .solid: return "Solid"
         case .vibrant: return "Vibrant"
+        case .gradient: return "Gradient"
         }
     }
 }
@@ -188,6 +191,12 @@ struct LockClockSettings: Codable, Equatable {
     var alignment: LockClockAlignment = .center
     /// Bottom left of the clock on screen; nil: centred near the top of the main screen.
     var origin: CodablePoint?
+    /// Neither dragging nor pinching moves or resizes it.
+    var locked = false
+    var gradientStart = RGBA(hex: 0xFF9A5A)
+    var gradientEnd = RGBA(hex: 0xFF3F81)
+    /// Direction of the gradient in degrees: 90 runs from top to bottom.
+    var gradientAngle = 90.0
 
     static let sizes: ClosedRange<Double> = 60...640
 
@@ -216,6 +225,10 @@ struct LockClockSettings: Codable, Equatable {
         leadingZero = read(.leadingZero, d.leadingZero)
         alignment = read(.alignment, d.alignment)
         origin = read(.origin, d.origin)
+        locked = read(.locked, d.locked)
+        gradientStart = read(.gradientStart, d.gradientStart)
+        gradientEnd = read(.gradientEnd, d.gradientEnd)
+        gradientAngle = read(.gradientAngle, d.gradientAngle)
     }
 }
 
@@ -293,4 +306,82 @@ extension RGBA {
         func byte(_ v: Double) -> UInt32 { UInt32(max(0, min(255, (v * 255).rounded()))) }
         return byte(r) << 16 | byte(g) << 8 | byte(b)
     }
+}
+
+// MARK: - Gradients and styles
+
+struct ClockGradient: Identifiable, Equatable {
+    var id: String { name }
+    let name: String
+    let start: UInt32
+    let end: UInt32
+
+    static let presets: [ClockGradient] = [
+        ClockGradient(name: "Sunset", start: 0xFFB36B, end: 0xFF3F81),
+        ClockGradient(name: "Peach", start: 0xFFE0B5, end: 0xFD6585),
+        ClockGradient(name: "Fire", start: 0xF9D423, end: 0xF83600),
+        ClockGradient(name: "Gold", start: 0xFFF1B8, end: 0xC8A24B),
+        ClockGradient(name: "Mint", start: 0xF9F586, end: 0x96FBC4),
+        ClockGradient(name: "Aurora", start: 0x38F9D7, end: 0x43E97B),
+        ClockGradient(name: "Ocean", start: 0x00F2FE, end: 0x4FACFE),
+        ClockGradient(name: "Ice", start: 0xFFFFFF, end: 0xA6C8FF),
+        ClockGradient(name: "Lavender", start: 0xE2D1FF, end: 0x7F7FD5),
+        ClockGradient(name: "Berry", start: 0xFF6A88, end: 0x8E2DE2),
+        ClockGradient(name: "Neon", start: 0x00E5FF, end: 0xFF2BD6),
+        ClockGradient(name: "Mono", start: 0xFFFFFF, end: 0x8E8E93)
+    ]
+}
+
+extension LockClockSettings {
+    /// The fill of a gradient, running in its direction.
+    var gradient: LinearGradient {
+        let a = gradientAngle * .pi / 180
+        let dx = cos(a) / 2, dy = sin(a) / 2
+        return LinearGradient(colors: [gradientStart.color, gradientEnd.color],
+                              startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
+                              endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
+    }
+}
+
+/// Ready-made looks for the clock, like the Lock Screen gallery: font, weight, width and colour in one go.
+struct ClockStyle: Identifiable {
+    var id: String { name }
+    let name: String
+    let apply: (inout LockClockSettings) -> Void
+
+    private static func make(_ name: String, font: LockClockFont, weight: Double, width: Double = 0.2,
+                             finish: LockClockFinish, color: UInt32 = 0xFFFFFF, gradient: ClockGradient? = nil,
+                             angle: Double = 90) -> ClockStyle {
+        ClockStyle(name: name) { s in
+            s.font = font
+            s.family = nil
+            s.weight = weight
+            s.width = width
+            s.finish = finish
+            s.color = RGBA(hex: color)
+            s.opacity = finish == .glass ? s.opacity : 0.95
+            if let gradient {
+                s.gradientStart = RGBA(hex: gradient.start)
+                s.gradientEnd = RGBA(hex: gradient.end)
+                s.gradientAngle = angle
+            }
+        }
+    }
+
+    static func gradient(_ name: String) -> ClockGradient { ClockGradient.presets.first { $0.name == name }! }
+
+    static let all: [ClockStyle] = [
+        make("Glass", font: .classic, weight: 0.18, width: 0.2, finish: .glass),
+        make("Tall", font: .classic, weight: 0.08, width: 0, finish: .solid),
+        make("Bold", font: .rounded, weight: 0.85, finish: .solid),
+        make("Serif", font: .serif, weight: 0.35, finish: .solid, color: 0xFFF3D6),
+        make("Mono", font: .mono, weight: 0.5, finish: .solid, color: 0x63E6E2),
+        make("Wide", font: .classic, weight: 0.55, width: 1, finish: .solid),
+        make("Sunset", font: .classic, weight: 0.6, width: 0.1, finish: .gradient, gradient: gradient("Sunset")),
+        make("Aurora", font: .rounded, weight: 0.35, finish: .gradient, gradient: gradient("Aurora"), angle: 45),
+        make("Neon", font: .mono, weight: 0.7, finish: .gradient, gradient: gradient("Neon"), angle: 0),
+        make("Gold", font: .serif, weight: 0.6, finish: .gradient, gradient: gradient("Gold")),
+        make("Vibrant", font: .classic, weight: 0.25, width: 0.3, finish: .vibrant),
+        make("Ocean", font: .rounded, weight: 0.12, finish: .gradient, gradient: gradient("Ocean"), angle: 120)
+    ]
 }

@@ -19,9 +19,13 @@ struct ClockPage: View {
                 StudioToggle(title: "Show the clock on your desktop",
                              caption: "Behind your windows, like the time on the Lock Screen. Drag it to move it, pinch on the trackpad to resize it.",
                              isOn: clock.isEnabled)
+                StudioToggle(title: "Lock position and size",
+                             caption: "Dragging and pinching leave the clock where it is. The settings here still change it.",
+                             isOn: clock.locked)
             }
         }
         ClockPreview()
+        ClockStylesSection()
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 18) {
                 FontSection()
@@ -103,6 +107,16 @@ private struct ClockPreview: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 0.7)
         }
+        .overlay(alignment: .topTrailing) {
+            if model.config.lockClock.locked {
+                Label("Locked", systemImage: "lock.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(.ultraThinMaterial))
+                    .padding(12)
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 8) {
                 previewButton("Top", symbol: "rectangle.topthird.inset.filled") { place(top: true) }
@@ -137,6 +151,7 @@ private struct ClockPreview: View {
     private func drag(scale: CGFloat, rect: NSRect) -> some Gesture {
         DragGesture(minimumDistance: 2)
             .onChanged { value in
+                guard !model.config.lockClock.locked else { return }
                 let start = dragStart ?? CodablePoint(x: Double(rect.minX), y: Double(rect.minY))
                 if dragStart == nil { dragStart = start }
                 var x = start.x + Double(value.translation.width / scale)
@@ -303,7 +318,7 @@ private struct ColourSection: View {
         StudioCard(title: "Colour") {
             VStack(alignment: .leading, spacing: 14) {
                 ChipPicker(options: LockClockFinish.allCases.map { finish in
-                    .init(value: finish, title: finish.title, symbol: finish == .glass ? "drop.halffull" : finish == .solid ? "circle.fill" : "sparkles")
+                    .init(value: finish, title: finish.title, symbol: finish == .glass ? "drop.halffull" : finish == .solid ? "circle.fill" : finish == .gradient ? "rainbow" : "sparkles")
                 }, selection: clock.finish)
                 switch model.config.lockClock.finish {
                 case .glass:
@@ -311,6 +326,9 @@ private struct ColourSection: View {
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 case .solid:
                     swatchRow
+                    opacityRow
+                case .gradient:
+                    ClockGradientControls()
                     opacityRow
                 case .vibrant:
                     Text("The colour comes from your wallpaper and glows on it.")
