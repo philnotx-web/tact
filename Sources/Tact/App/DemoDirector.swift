@@ -23,6 +23,9 @@ final class DemoDirector: NSObject {
 
     enum Scene: String, CaseIterable {
         case intro, appear, themes, widgets, rearrange, menu, quit, studio, wallpaper, snap
+        // For the website, best recorded on the main screen (--main): the desktop
+        // widgets, the clock and the ambience live there.
+        case tour, cards, clock, ambience, desktop
     }
 
     weak var bar: BarController?
@@ -168,7 +171,7 @@ final class DemoDirector: NSObject {
         CardPresenter.shared.close(animated: false)
         if let window = studioWindow, let frame = studioFrameBefore {
             window.setFrame(frame, display: true)
-            if !studioWasVisible { window.orderOut(nil) }
+            if studioWasVisible { window.orderFront(nil) } else { window.orderOut(nil) }
             studioFrameBefore = nil
         }
         StudioState.shared.page = .dock
@@ -222,6 +225,25 @@ final class DemoDirector: NSObject {
             showStudio(on: screen, size: NSSize(width: 1180, height: 820))
         case .snap:
             showStudio(on: screen, size: NSSize(width: 1040, height: 700))
+        case .tour, .cards:
+            if !model.config.dock.magnify { model.config.dock.magnify = true }
+            if !model.widgets(on: .dock).contains(where: { $0.kind == .crypto }) {
+                let after = model.widgets(on: .dock).last { $0.kind == .claudeUsage }
+                let position = model.widgets(on: .dock).count
+                _ = model.insertDockWidget(.crypto, after: after?.dockAnchor, at: position)
+            }
+            hideStudio()
+        case .clock:
+            if !model.config.lockClock.isEnabled { model.config.lockClock.isEnabled = true }
+            model.config.lockClock.texture = .none
+            hideStudio()
+        case .ambience:
+            model.config.ambience.isEnabled = true
+            model.config.ambience.amount = max(model.config.ambience.amount, 0.65)
+            model.config.ambience.visibility = max(model.config.ambience.visibility, 0.8)
+            hideStudio()
+        case .desktop:
+            hideStudio()
         }
         await sleep(0.8)
         reply("prepared:\(scene.rawValue)")
@@ -239,7 +261,90 @@ final class DemoDirector: NSObject {
         case .menu: await playMenu()
         case .studio: await playStudio()
         case .snap: await playSnap()
+        case .tour: await playTour()
+        case .cards: await playCards()
+        case .clock: await playClock()
+        case .ambience: await playAmbience()
+        case .desktop: await sleep(9)
         }
+    }
+
+    /// Slowly along the whole Dock: the apps grow under the pointer, every widget shows its hover state.
+    private func playTour() async {
+        await sleep(0.8)
+        let apps = items(prefix: "app:")
+        guard let first = apps.first, let last = apps.last else { return }
+        await DemoPointer.glide(to: center(first), duration: 1.1)
+        await sleep(0.5)
+        await DemoPointer.glide(to: center(last), duration: Double(apps.count) * 0.3)
+        await sleep(0.4)
+        // Widget positions move while the apps are magnified: ask again for each.
+        for id in items(prefix: "widget:").map(\.id) {
+            guard let item = items(prefix: "widget:").first(where: { $0.id == id }) else { continue }
+            await DemoPointer.glide(to: center(item), duration: 0.55)
+            await sleep(1.2)
+        }
+        if let screen = demoScreen {
+            await DemoPointer.glide(to: restPoint(on: screen), duration: 0.9)
+        }
+        await sleep(0.8)
+    }
+
+    /// Claude Limits, Crypto and Now Playing each open their card.
+    private func playCards() async {
+        await sleep(0.6)
+        for kind in [WidgetKind.claudeUsage, .crypto, .nowPlaying] {
+            guard let widget = TactModel.shared.widgets(on: .dock).first(where: { $0.kind == kind }),
+                  let item = items(prefix: "widget:").first(where: { $0.id == "widget:" + widget.id.uuidString }) else { continue }
+            // Now Playing by its cover: the buttons beside it would change the music.
+            let point = kind == .nowPlaying
+                ? NSPoint(x: item.rect.minX + min(item.rect.height * 0.5, item.rect.width * 0.25), y: item.rect.midY)
+                : center(item)
+            await DemoPointer.glide(to: point, duration: 0.8)
+            await sleep(0.4)
+            await DemoPointer.click()
+            await sleep(3.2)
+            CardPresenter.shared.close(animated: true)
+            await sleep(0.9)
+        }
+        if let screen = demoScreen {
+            await DemoPointer.glide(to: restPoint(on: screen), duration: 0.8)
+        }
+        await sleep(0.5)
+    }
+
+    /// The clock on the wallpaper: every style, then every texture inside the digits.
+    private func playClock() async {
+        let model = TactModel.shared
+        await sleep(1.0)
+        for style in ClockStyle.all {
+            withAnimation(.easeInOut(duration: 0.4)) { style.apply(&model.config.lockClock) }
+            await sleep(1.4)
+        }
+        if let sunset = ClockStyle.all.first(where: { $0.name == "Bold" }) { sunset.apply(&model.config.lockClock) }
+        for texture in ClockTexture.allCases where texture != .none {
+            model.config.lockClock.texture = texture
+            await sleep(2.6)
+        }
+        model.config.lockClock.texture = .none
+        await sleep(0.8)
+    }
+
+    /// Dust, snow, embers, fireflies, waves and fish over the wallpaper.
+    private func playAmbience() async {
+        await sleep(1.0)
+        for effect in AmbienceEffect.allCases {
+            TactModel.shared.config.ambience.effect = effect
+            await sleep(3.4)
+        }
+    }
+
+    /// Out of the way for scenes on the desktop; back afterwards (resetScene).
+    private func hideStudio() {
+        guard let window = studioWindow, studioFrameBefore == nil else { return }
+        studioWasVisible = window.isVisible
+        studioFrameBefore = window.frame
+        window.orderOut(nil)
     }
 
     /// The Dock slides in, then the pointer runs along the apps.

@@ -47,45 +47,98 @@ struct LockClockFace: View {
         .frame(width: size.width, height: size.height, alignment: settings.alignment.frame)
     }
 
+    /// Light from above and shade from below inside the digits, so they have volume.
+    private func lit<S: ShapeStyle>(_ style: S) -> AnyShapeStyle {
+        guard settings.dimension else { return AnyShapeStyle(style) }
+        let size = CGFloat(settings.size)
+        return AnyShapeStyle(style
+            .shadow(.inner(color: Color.white.opacity(0.5), radius: size * 0.012, x: 0, y: size * 0.012))
+            .shadow(.inner(color: Color.black.opacity(0.32), radius: size * 0.03, x: 0, y: -size * 0.022)))
+    }
+
+    /// The colour that glows behind the digits.
+    private var bloom: AnyShapeStyle? {
+        if settings.texture != .none && !settings.texture.isOverlay { return AnyShapeStyle(settings.texture.glow) }
+        switch settings.finish {
+        case .glass: return nil
+        case .solid: return AnyShapeStyle(settings.color.color)
+        case .gradient: return AnyShapeStyle(settings.gradient)
+        case .vibrant: return AnyShapeStyle(vibrant)
+        }
+    }
+
     var body: some View {
         let size = CGFloat(settings.size)
+        // Soft edges: the digits melt a little into the wallpaper.
+        let soft = size * 0.016 * settings.softness
         ZStack {
+            if settings.dimension, let bloom {
+                layout(time: bloom, lines: nil)
+                    .blur(radius: size * 0.05)
+                    .opacity(0.4 * (settings.finish == .glass ? 1 : settings.opacity))
+                    .allowsHitTesting(false)
+            }
             switch settings.finish {
             case .glass:
                 if let rect, let layer {
                     ScreenAligned(image: layer.frost, screen: layer.frame, rect: rect)
                         .scaleEffect(1.05)
-                        .mask { layout(time: AnyShapeStyle(Color.white), lines: nil) }
+                        .mask { layout(time: AnyShapeStyle(Color.white), lines: nil).blur(radius: soft) }
                 }
                 layout(time: AnyShapeStyle(
                     LinearGradient(colors: [Color.white.opacity(0.42), Color.white.opacity(0.22)], startPoint: .top, endPoint: .bottom)
                         .shadow(.inner(color: Color.white.opacity(0.95), radius: size * 0.005, x: size * 0.005, y: size * 0.006))
                         .shadow(.inner(color: Color.white.opacity(0.5), radius: size * 0.03, x: 0, y: size * 0.012))
                 ), lines: nil)
+                .blur(radius: soft)
                 .shadow(color: Color.black.opacity(0.22), radius: size * 0.04, y: size * 0.012)
                 layout(time: nil, lines: AnyShapeStyle(Color.white.opacity(0.94)))
             case .solid:
                 let color = settings.color.color
-                layout(time: AnyShapeStyle(LinearGradient(colors: [color, color.opacity(0.86)], startPoint: .top, endPoint: .bottom)),
-                       lines: AnyShapeStyle(color))
-                    .opacity(settings.opacity)
-                    .shadow(color: Color.black.opacity(0.22), radius: size * 0.035, y: size * 0.01)
+                Group {
+                    layout(time: lit(LinearGradient(colors: [color, color.opacity(0.86)], startPoint: .top, endPoint: .bottom)), lines: nil)
+                        .blur(radius: soft)
+                    layout(time: nil, lines: AnyShapeStyle(color))
+                }
+                .opacity(settings.opacity)
+                .shadow(color: Color.black.opacity(0.22), radius: size * 0.035, y: size * 0.01)
             case .gradient:
-                layout(time: AnyShapeStyle(settings.gradient), lines: AnyShapeStyle(settings.gradient))
-                    .opacity(settings.opacity)
-                    .shadow(color: Color.black.opacity(0.22), radius: size * 0.035, y: size * 0.01)
+                Group {
+                    layout(time: lit(settings.gradient), lines: nil)
+                        .blur(radius: soft)
+                    layout(time: nil, lines: AnyShapeStyle(settings.gradient))
+                }
+                .opacity(settings.opacity)
+                .shadow(color: Color.black.opacity(0.22), radius: size * 0.035, y: size * 0.01)
             case .vibrant:
-                layout(time: AnyShapeStyle(vibrant), lines: AnyShapeStyle(vibrant))
-                    .opacity(settings.opacity)
-                    .blendMode(.plusLighter)
+                Group {
+                    layout(time: lit(vibrant), lines: nil)
+                        .blur(radius: soft)
+                    layout(time: nil, lines: AnyShapeStyle(vibrant))
+                }
+                .opacity(settings.opacity)
+                .blendMode(.plusLighter)
             }
             if settings.texture != .none {
+                let strength = settings.textureStrength * (settings.finish == .glass || settings.texture.isOverlay ? 1 : settings.opacity)
                 // The texture lives in the digits only: they cut it out.
                 ClockTextureLayer(texture: settings.texture, speed: settings.textureSpeed, animated: !power.reduced)
                     .frame(width: settings.layoutSize.width, height: settings.layoutSize.height)
-                    .mask { layout(time: AnyShapeStyle(Color.white), lines: nil) }
-                    .opacity(settings.textureStrength * (settings.finish == .glass || settings.texture.isOverlay ? 1 : settings.opacity))
+                    .mask { layout(time: AnyShapeStyle(Color.white), lines: nil).blur(radius: soft) }
+                    .opacity(strength)
                     .allowsHitTesting(false)
+                if settings.dimension && !settings.texture.isOverlay {
+                    // The same light and shade as the plain colours, laid over the texture.
+                    layout(time: AnyShapeStyle(LinearGradient(stops: [
+                        .init(color: Color.white.opacity(0.26), location: 0.08),
+                        .init(color: Color.white.opacity(0), location: 0.4),
+                        .init(color: Color.black.opacity(0), location: 0.62),
+                        .init(color: Color.black.opacity(0.32), location: 0.95),
+                    ], startPoint: .top, endPoint: .bottom)), lines: nil)
+                    .blur(radius: soft)
+                    .opacity(strength)
+                    .allowsHitTesting(false)
+                }
             }
             if settings.depth, let rect, let layer, let subject = layer.subject {
                 ScreenAligned(image: subject, screen: layer.frame, rect: rect)

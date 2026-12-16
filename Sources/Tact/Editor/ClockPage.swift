@@ -336,6 +336,12 @@ private struct ColourSection: View {
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     opacityRow
                 }
+                Divider().opacity(0.5)
+                StudioSlider(title: "Soft edges", value: clock.softness, low: "square", high: "circle.dotted",
+                             valueText: model.config.lockClock.softness < 0.02 ? "Crisp" : "\(Int((model.config.lockClock.softness * 100).rounded())) %")
+                StudioToggle(title: "Light and shade",
+                             caption: "Light from above, shade below and a soft glow behind the digits, so they have depth.",
+                             isOn: clock.dimension)
             }
         }
     }

@@ -122,6 +122,29 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
+    /// Ends everything, the adapter process included (when Tact quits).
+    func stop() {
+        stopAll()
+    }
+
+    /// Adapters left behind by an earlier Tact that did not get to end them (a crash, a forced quit).
+    private func endStrayAdapters(script: URL) {
+        let ps = Process()
+        ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+        ps.arguments = ["-axo", "pid=,ppid=,command="]
+        let pipe = Pipe()
+        ps.standardOutput = pipe
+        guard (try? ps.run()) != nil else { return }
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        ps.waitUntilExit()
+        for line in output.split(separator: "\n") {
+            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+            // Only orphans (their parent is gone, so launchd took them) running our own script.
+            guard parts.count == 3, parts[1] == "1", parts[2].contains(script.path), let pid = pid_t(parts[0]) else { continue }
+            kill(pid, SIGTERM)
+        }
+    }
+
     private func stopAll() {
         if let process = adapterProcess {
             process.terminationHandler = nil
@@ -138,6 +161,7 @@ final class NowPlayingService: ObservableObject {
     @discardableResult
     private func startAdapter() -> Bool {
         guard let urls = adapterURLs else { return false }
+        endStrayAdapters(script: urls.script)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
         process.arguments = [urls.script.path, urls.framework.path, "stream", "--micros", "--debounce=60"]

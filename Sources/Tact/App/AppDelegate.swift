@@ -119,6 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         bar?.prepareForQuit()
+        // The adapter is a process of its own: without this it would outlive Tact.
+        NowPlayingService.shared.stop()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

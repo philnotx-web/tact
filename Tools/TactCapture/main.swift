@@ -28,6 +28,11 @@ let sceneInfo: [(name: String, cursor: Bool, about: String)] = [
     ("studio", false, "the Tact window page by page, themes change the Dock live"),
     ("wallpaper", false, "the wallpaper changes and the Dock takes on its color"),
     ("snap", false, "a window fills left, right, everything, always above the Dock"),
+    ("tour", true, "slowly along the whole Dock: apps magnify, every widget hovered (best with --main)"),
+    ("cards", true, "Claude Limits, Crypto and Now Playing open their cards (best with --main)"),
+    ("clock", false, "the desktop clock: every style, then every texture (--main)"),
+    ("ambience", false, "dust, snow, embers, fireflies, waves, fish (--main)"),
+    ("desktop", false, "nine quiet seconds of the desktop with all its widgets (--main)"),
 ]
 
 struct Options {

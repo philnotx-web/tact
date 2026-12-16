@@ -202,6 +202,10 @@ struct LockClockSettings: Codable, Equatable {
     /// How strongly the texture shows: 1 covers the colour completely.
     var textureStrength = 1.0
     var textureSpeed = 0.45
+    /// How soft the edges of the digits are: 0 crisp, 1 blurred.
+    var softness = 0.2
+    /// Light from above and shade below inside the digits, and a soft glow behind them.
+    var dimension = true
 
     static let sizes: ClosedRange<Double> = 60...640
 
@@ -237,6 +241,8 @@ struct LockClockSettings: Codable, Equatable {
         texture = read(.texture, d.texture)
         textureStrength = read(.textureStrength, d.textureStrength)
         textureSpeed = read(.textureSpeed, d.textureSpeed)
+        softness = read(.softness, d.softness)
+        dimension = read(.dimension, d.dimension)
     }
 }
 
@@ -345,7 +351,15 @@ extension LockClockSettings {
     var gradient: LinearGradient {
         let a = gradientAngle * .pi / 180
         let dx = cos(a) / 2, dy = sin(a) / 2
-        return LinearGradient(colors: [gradientStart.color, gradientEnd.color],
+        // Eased in between, so the colours melt into each other instead of meeting in a straight ramp.
+        let start = NSColor(srgbRed: gradientStart.r, green: gradientStart.g, blue: gradientStart.b, alpha: 1)
+        let end = NSColor(srgbRed: gradientEnd.r, green: gradientEnd.g, blue: gradientEnd.b, alpha: 1)
+        let stops = (0...8).map { i -> Gradient.Stop in
+            let x = CGFloat(i) / 8
+            let k = x * x * (3 - 2 * x)
+            return .init(color: Color(nsColor: start.blended(withFraction: k, of: end) ?? start), location: x)
+        }
+        return LinearGradient(stops: stops,
                               startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
                               endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
     }
