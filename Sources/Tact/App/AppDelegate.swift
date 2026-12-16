@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bar: BarController?
     private var cat: CatController?
     private var lockClock: LockClockController?
+    private var ambience: AmbienceController?
     private var menuBar: MenuBarController?
     private var dockTile: DockTileController?
     private var cancellables = Set<AnyCancellable>()
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let bar = BarController(model: model)
         self.bar = bar
         cat = CatController(model: model, bar: bar)
+        ambience = AmbienceController(model: model)
         lockClock = LockClockController(model: model)
         menuBar = MenuBarController(model: model, appDelegate: self)
         dockTile = DockTileController(model: model)

@@ -11,6 +11,7 @@ struct HabitatWidget: View {
     @StateObject private var sim = HabitatSim()
     @ObservedObject private var power = PowerState.shared
     @Environment(\.tactStyle) private var style
+    @Environment(\.surfaceVisible) private var visible
 
     static let pixel: CGFloat = 3
 
@@ -75,6 +76,8 @@ struct HabitatWidget: View {
             sim.start()
         }
         .onDisappear { sim.stop() }
+        // Nobody sees the pen while windows cover it: the pets rest.
+        .onChange(of: visible) { shown in if shown { sim.start() } else { sim.stop() } }
         .onChange(of: kinds) { _ in
             sim.configure(kinds: kinds, width: width, height: height, coat: model.config.gadgets.catCoat)
         }

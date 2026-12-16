@@ -17,6 +17,7 @@ struct EqualizerWidget: View {
     @ObservedObject private var spectrum = SpectrumService.shared
     @Environment(\.tactStyle) private var style
     @Environment(\.tactPreview) private var preview
+    @Environment(\.surfaceVisible) private var visible
     @ObservedObject private var power = PowerState.shared
     @State private var meter = EqualizerMeter()
     /// Keeps drawing for a moment after the music stops, so everything falls to rest.
@@ -90,9 +91,9 @@ struct EqualizerWidget: View {
 
     /// One of stole.cc's visualizers, in the colours of the cover.
     private var visualizer: some View {
-        let paused = preview || power.reduced || (!playing && !settling)
+        let paused = preview || power.reduced || !visible || (!playing && !settling)
         let look = eqStyle
-        return TimelineView(.animation(minimumInterval: 1 / 30, paused: paused)) { context in
+        return TimelineView(.animation(minimumInterval: 1 / 24, paused: paused)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let art = player.info != nil ? player.artwork : nil
             let sound: (fine: [Double], wave: [Double]) = {
@@ -119,9 +120,9 @@ struct EqualizerWidget: View {
     }
 
     private func display(bands: Int, segments: Int, scale: Bool, meters: Bool = true, title: Bool = true) -> some View {
-        let paused = preview || power.reduced || (!playing && !settling)
+        let paused = preview || power.reduced || !visible || (!playing && !settling)
         let look = eqStyle
-        return TimelineView(.animation(minimumInterval: 1 / 30, paused: paused)) { context in
+        return TimelineView(.animation(minimumInterval: 1 / 24, paused: paused)) { context in
             let date = context.date
             let raw: (bands: [Double], stereo: [Double]) = {
                 if preview { return EqualizerMeter.simulate(bands: bands, at: 1.3) }

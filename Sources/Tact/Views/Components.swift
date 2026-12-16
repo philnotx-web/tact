@@ -89,13 +89,15 @@ struct DesktopWidgetHost: View {
     @EnvironmentObject private var model: TactModel
     /// The panel on screen, followed live (also while it is dragged).
     @State private var panelFrame: NSRect?
+    @State private var visible = true
 
     var body: some View {
         if let widget = model.widget(id: widgetID) {
             WidgetView(widget: widget, form: .desktop)
                 .environment(\.backdropRect, panelFrame.map { $0.insetBy(dx: Layout.panelMargin, dy: Layout.panelMargin) })
+                .environment(\.surfaceVisible, visible)
                 .padding(Layout.panelMargin)
-                .background(WindowFrameReader { panelFrame = $0 })
+                .background(WindowFrameReader(onChange: { panelFrame = $0 }, onVisible: { visible = $0 }))
         }
     }
 }
@@ -103,21 +105,39 @@ struct DesktopWidgetHost: View {
 /// Reports where its window is on screen, now and whenever it moves.
 struct WindowFrameReader: NSViewRepresentable {
     let onChange: (NSRect) -> Void
+    /// Whether any of the window can be seen (false while other windows cover it).
+    var onVisible: ((Bool) -> Void)? = nil
 
     func makeNSView(context: Context) -> FrameReportingView {
         let view = FrameReportingView()
         view.onChange = onChange
+        view.onVisible = onVisible
         return view
     }
 
     func updateNSView(_ view: FrameReportingView, context: Context) {
         view.onChange = onChange
+        view.onVisible = onVisible
+    }
+}
+
+private struct SurfaceVisibleKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    /// False while the widget's window is covered completely: animations can rest.
+    var surfaceVisible: Bool {
+        get { self[SurfaceVisibleKey.self] }
+        set { self[SurfaceVisibleKey.self] = newValue }
     }
 }
 
 final class FrameReportingView: NSView {
     var onChange: ((NSRect) -> Void)?
+    var onVisible: ((Bool) -> Void)?
     private var observers: [NSObjectProtocol] = []
+    private var lastVisible: Bool?
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -126,7 +146,7 @@ final class FrameReportingView: NSView {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         guard let window else { return }
-        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeOcclusionStateNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.report() }
             })
@@ -135,8 +155,13 @@ final class FrameReportingView: NSView {
     }
 
     private func report() {
-        guard let frame = window?.frame else { return }
-        onChange?(frame)
+        guard let window else { return }
+        onChange?(window.frame)
+        let visible = window.occlusionState.contains(.visible)
+        if visible != lastVisible {
+            lastVisible = visible
+            onVisible?(visible)
+        }
     }
 
     deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }

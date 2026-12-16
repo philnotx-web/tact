@@ -26,6 +26,7 @@ struct ClockPage: View {
         }
         ClockPreview()
         ClockStylesSection()
+        ClockTextureSection()
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 18) {
                 FontSection()
@@ -424,5 +425,80 @@ private struct LayoutSection: View {
                 StudioToggle(title: "Subject in front", caption: "Vision finds the subject of your wallpaper and puts it in front of the time, like the Depth Effect.", isOn: clock.depth)
             }
         }
+    }
+}
+
+// MARK: Texture
+
+/// Living textures inside the digits, each tile showing its own live.
+private struct ClockTextureSection: View {
+    @EnvironmentObject private var model: TactModel
+    private var clock: Binding<LockClockSettings> { $model.config.lockClock }
+
+    var body: some View {
+        let settings = model.config.lockClock
+        StudioCard(title: "Texture", caption: "Moves inside the digits only. It rests while Tact saves power.") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 8), spacing: 8) {
+                ForEach(ClockTexture.allCases) { texture in
+                    TextureTile(texture: texture, selected: settings.texture == texture) {
+                        model.config.lockClock.texture = texture
+                    }
+                }
+            }
+            Text(settings.texture.blurb)
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+            if settings.texture != .none {
+                HStack(spacing: 24) {
+                    StudioSlider(title: "Strength", value: clock.textureStrength, low: "circle.lefthalf.filled", high: "circle.fill",
+                                 valueText: "\(Int((settings.textureStrength * 100).rounded())) %")
+                    StudioSlider(title: "Speed", value: clock.textureSpeed, low: "tortoise", high: "hare",
+                                 valueText: "\(Int((settings.textureSpeed * 100).rounded())) %")
+                }
+                .padding(.top, 4)
+            }
+        }
+    }
+}
+
+private struct TextureTile: View {
+    let texture: ClockTexture
+    let selected: Bool
+    let action: () -> Void
+
+    private var sample: some View {
+        Text("41")
+            .font(.system(size: 34, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .fixedSize()
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(LinearGradient(colors: [Color(white: 0.16), Color(white: 0.07)], startPoint: .top, endPoint: .bottom))
+                    if texture == .none || texture.isOverlay {
+                        sample.foregroundStyle(Color.white.opacity(0.92))
+                    }
+                    if texture != .none {
+                        ClockTextureLayer(texture: texture, speed: 0.45, animated: true)
+                            .frame(width: 64, height: 44)
+                            .mask { sample.foregroundStyle(Color.white) }
+                    }
+                }
+                .frame(height: 54)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(selected ? Color.accentColor : Color.white.opacity(0.08), lineWidth: selected ? 2 : 0.6)
+                }
+                Text(texture.title)
+                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(texture.blurb)
     }
 }

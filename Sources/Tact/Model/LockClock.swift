@@ -197,6 +197,11 @@ struct LockClockSettings: Codable, Equatable {
     var gradientEnd = RGBA(hex: 0xFF3F81)
     /// Direction of the gradient in degrees: 90 runs from top to bottom.
     var gradientAngle = 90.0
+    /// A living texture inside the digits.
+    var texture: ClockTexture = .none
+    /// How strongly the texture shows: 1 covers the colour completely.
+    var textureStrength = 1.0
+    var textureSpeed = 0.45
 
     static let sizes: ClosedRange<Double> = 60...640
 
@@ -229,6 +234,9 @@ struct LockClockSettings: Codable, Equatable {
         gradientStart = read(.gradientStart, d.gradientStart)
         gradientEnd = read(.gradientEnd, d.gradientEnd)
         gradientAngle = read(.gradientAngle, d.gradientAngle)
+        texture = read(.texture, d.texture)
+        textureStrength = read(.textureStrength, d.textureStrength)
+        textureSpeed = read(.textureSpeed, d.textureSpeed)
     }
 }
 

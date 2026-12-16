@@ -263,6 +263,8 @@ struct TactConfig: Codable, Equatable {
     var gadgets = GadgetSettings()
     /// The lock screen clock on the desktop.
     var lockClock = LockClockSettings()
+    /// Quiet motion over the wallpaper.
+    var ambience = AmbienceSettings()
 
     static func makeDefault() -> TactConfig {
         let scenes = TactScene.defaults()
@@ -293,6 +295,7 @@ extension TactConfig {
         read(.savedLooks, &savedLooks)
         read(.gadgets, &gadgets)
         read(.lockClock, &lockClock)
+        read(.ambience, &ambience)
     }
 }
 

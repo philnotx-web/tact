@@ -12,6 +12,8 @@ struct LockClockFace: View {
     /// The colour of Vibrant, taken from the wallpaper.
     var vibrant: Color = .white
     var info: String?
+    /// Textures rest while Tact saves power.
+    @ObservedObject var power = PowerState.shared
 
     private var timeFont: Font { Font(settings.timeFont) }
     private var lineFont: Font { Font(settings.lineFont) }
@@ -76,6 +78,14 @@ struct LockClockFace: View {
                 layout(time: AnyShapeStyle(vibrant), lines: AnyShapeStyle(vibrant))
                     .opacity(settings.opacity)
                     .blendMode(.plusLighter)
+            }
+            if settings.texture != .none {
+                // The texture lives in the digits only: they cut it out.
+                ClockTextureLayer(texture: settings.texture, speed: settings.textureSpeed, animated: !power.reduced)
+                    .frame(width: settings.layoutSize.width, height: settings.layoutSize.height)
+                    .mask { layout(time: AnyShapeStyle(Color.white), lines: nil) }
+                    .opacity(settings.textureStrength * (settings.finish == .glass || settings.texture.isOverlay ? 1 : settings.opacity))
+                    .allowsHitTesting(false)
             }
             if settings.depth, let rect, let layer, let subject = layer.subject {
                 ScreenAligned(image: subject, screen: layer.frame, rect: rect)

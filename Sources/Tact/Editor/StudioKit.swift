@@ -10,7 +10,7 @@ import AppKit
 
 /// The pages of the Tact window.
 enum StudioPage: String, CaseIterable, Identifiable {
-    case dock, desktop, menuBar, clock, gadgets, look, wallpaper, settings
+    case dock, desktop, menuBar, clock, ambience, gadgets, look, wallpaper, settings
 
     var id: String { rawValue }
 
@@ -20,6 +20,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         case .desktop: return "Desktop"
         case .menuBar: return "Menu Bar"
         case .clock: return "Clock"
+        case .ambience: return "Ambience"
         case .gadgets: return "Gadgets"
         case .look: return "Look"
         case .wallpaper: return "Wallpaper"
@@ -33,6 +34,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         case .desktop: return "square.grid.2x2.fill"
         case .menuBar: return "menubar.rectangle"
         case .clock: return "clock.fill"
+        case .ambience: return "sparkles"
         case .gadgets: return "pawprint.fill"
         case .look: return "paintpalette.fill"
         case .wallpaper: return "photo.fill"
@@ -48,6 +50,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         case .desktop: return (c(0x5AC8FA), c(0x1C8FD8))
         case .menuBar: return (c(0xA2A2A8), c(0x6C6C72))
         case .clock: return (c(0x7D7AFF), c(0x4B48D6))
+        case .ambience: return (c(0x4FC3F7), c(0x2A6FDB))
         case .gadgets: return (c(0xFF6B8A), c(0xE0365A))
         case .look: return (c(0xD07BFF), c(0x9B3FE0))
         case .wallpaper: return (c(0x4FD8C4), c(0x17A08E))
@@ -61,6 +64,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         case .desktop: return "Widgets that sit on your desktop, behind your windows."
         case .menuBar: return "Small live items next to the clock."
         case .clock: return "A clock like the one on your iPhone's Lock Screen, on your desktop."
+        case .ambience: return "Quiet motion over your wallpaper: dust, snow, embers, fireflies, waves or fish."
         case .gadgets: return "Small companions that live on your Mac."
         case .look: return "One look for everything, or a different one per place."
         case .wallpaper: return "Change your desktop picture without leaving Tact."
@@ -75,6 +79,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         case .desktop: return "widgets snap lock arrange"
         case .menuBar: return "status items text length"
         case .clock: return "lock screen time font weight numerals depth glass date"
+        case .ambience: return "animation particles dust snow embers fire flames fireflies waves fish motion"
         case .gadgets: return "cat pet pixel companion"
         case .look: return "theme material glass color colour font corners icons liquid vitrine"
         case .wallpaper: return "background picture image"
@@ -94,7 +99,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
     /// The sidebar's groups.
     static let groups: [(String?, [StudioPage])] = [
         (nil, [.dock, .desktop, .menuBar]),
-        ("On your desktop", [.clock, .gadgets]),
+        ("On your desktop", [.clock, .ambience, .gadgets]),
         ("Appearance", [.look, .wallpaper]),
         (nil, [.settings])
     ]
@@ -162,6 +167,7 @@ struct StudioView: View {
         case .desktop: DesktopPage()
         case .menuBar: MenuBarPage()
         case .clock: ClockPage()
+        case .ambience: AmbiencePage()
         case .gadgets: GadgetsPage()
         case .look: LookPage()
         case .wallpaper: WallpaperPage()

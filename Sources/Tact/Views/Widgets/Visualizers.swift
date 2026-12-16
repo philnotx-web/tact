@@ -390,7 +390,7 @@ final class RingVisualizer: MusicVisualizer {
 /// ./viz --waves: the spectrum over time as ridges going back into the distance, each hiding
 /// what is behind it.
 final class WavesVisualizer: MusicVisualizer {
-    private let count = 84, rows = 34, rate = 22.0
+    private let count = 64, rows = 26, rate = 20.0
     private var bands: [Double] = []
     private var history: [[Double]] = []
     private var head = 0, acc = 0.0
