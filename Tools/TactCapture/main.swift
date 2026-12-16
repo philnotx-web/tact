@@ -33,6 +33,8 @@ let sceneInfo: [(name: String, cursor: Bool, about: String)] = [
     ("clock", false, "the desktop clock: every style, then every texture (--main)"),
     ("ambience", false, "dust, snow, embers, fireflies, waves, fish (--main)"),
     ("desktop", false, "nine quiet seconds of the desktop with all its widgets (--main)"),
+    ("deskhover", true, "the pointer visits every widget on the desktop (--main)"),
+    ("volume", true, "drag the volume tile down, up and back (no sound is played)"),
 ]
 
 struct Options {

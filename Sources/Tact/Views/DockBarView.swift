@@ -1447,6 +1447,22 @@ enum BarScreen {
     /// While a video is recorded (demo mode): the display it is recorded on.
     static var demoDisplayID: CGDirectDisplayID?
 
+    /// Where the desktop things live (widgets, clock, ambience): the main screen, or
+    /// while a video is recorded, the recording display.
+    static var home: NSScreen? {
+        if let id = demoDisplayID, let screen = NSScreen.screens.first(where: { $0.displayID == id }) {
+            return screen
+        }
+        return NSScreen.screens.first
+    }
+
+    /// How far desktop things move to sit on the recording display in the same place
+    /// as on the main screen. Zero outside of recordings.
+    static var homeOffset: CGVector {
+        guard let home, let main = NSScreen.screens.first, home != main else { return .zero }
+        return CGVector(dx: home.frame.minX - main.frame.minX, dy: home.frame.minY - main.frame.minY)
+    }
+
     static var current: NSScreen? {
         let setting = TactModel.shared.config.dock.barScreen
         let screens = NSScreen.screens

@@ -54,6 +54,10 @@ final class LockClockController {
         }
         origin.x = min(max(origin.x, area.minX), area.maxX - size.width)
         origin.y = min(max(origin.y, area.minY), area.maxY - size.height)
+        // While a video is recorded on another display, the clock goes along.
+        let offset = BarScreen.homeOffset
+        origin.x += offset.dx
+        origin.y += offset.dy
         return NSRect(origin: origin, size: size)
     }
 

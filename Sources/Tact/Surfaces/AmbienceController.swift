@@ -51,7 +51,7 @@ final class AmbienceController {
 
     private func sync() {
         let settings = model.config.ambience
-        guard settings.isEnabled, !model.isHidden, !PowerState.shared.reduced, let screen = NSScreen.screens.first else {
+        guard settings.isEnabled, !model.isHidden, !PowerState.shared.reduced, let screen = BarScreen.home else {
             view?.clear()
             panel?.orderOut(nil)
             return

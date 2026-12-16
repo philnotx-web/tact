@@ -67,6 +67,10 @@ final class DesktopController {
         let widgets = visible ? model.widgets(on: .desktop) : []
         let ids = Set(widgets.map(\.id))
         shift = fitShift(for: widgets)
+        // While a video is recorded on another display, the layout goes along.
+        let offset = BarScreen.homeOffset
+        shift.dx += offset.dx
+        shift.dy += offset.dy
 
         for (id, panel) in panels where !ids.contains(id) {
             panel.orderOut(nil)
