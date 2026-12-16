@@ -367,7 +367,7 @@ private struct SystemSettings: View {
 
     var body: some View {
         StudioCard(title: "Start") {
-            VStack(spacing: 14) {
+            DividedStack {
                 StudioToggle(title: "Open at login", caption: loginError, isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
                 StudioToggle(title: "Open this window when Tact starts", isOn: $model.config.general.openEditorAtLaunch)
                 StudioToggle(title: "Show Tact in the ⌘Tab switcher", caption: "Without it, open Tact from its menu bar icon or with ⌃⌥⌘E.", isOn: $model.config.general.showsInDock)

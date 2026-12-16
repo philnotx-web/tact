@@ -121,12 +121,14 @@ final class TactModel: ObservableObject {
             config = TactConfig.makeDefault()
         }
         normalize()
+        let adopted = adoptWallpaperClockWidgets()
 
         $config
             .dropFirst()
             .debounce(for: .milliseconds(400), scheduler: DispatchQueue.main)
             .sink { [weak self] value in self?.save(value) }
             .store(in: &cancellables)
+        if adopted { save(config) }
     }
 
     private func normalize() {

@@ -2,468 +2,6 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-/// The pages of the Tact window.
-enum StudioPage: String, CaseIterable, Identifiable {
-    case dock, desktop, menuBar, look, wallpaper, settings
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .dock: return "Dock"
-        case .desktop: return "Desktop"
-        case .menuBar: return "Menu Bar"
-        case .look: return "Look"
-        case .wallpaper: return "Wallpaper"
-        case .settings: return "Settings"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .dock: return "dock.rectangle"
-        case .desktop: return "square.grid.2x2"
-        case .menuBar: return "menubar.rectangle"
-        case .look: return "paintpalette"
-        case .wallpaper: return "photo.on.rectangle"
-        case .settings: return "gearshape"
-        }
-    }
-
-    var subtitle: String {
-        switch self {
-        case .dock: return "Your apps and widgets at the bottom of the screen."
-        case .desktop: return "Widgets that sit on your desktop, behind your windows."
-        case .menuBar: return "Small live items next to the clock."
-        case .look: return "One look for everything, or a different one per place."
-        case .wallpaper: return "Change your desktop picture without leaving Tact."
-        case .settings: return "Scenes, fonts, haptics, shortcuts and more."
-        }
-    }
-
-    var surface: Surface? {
-        switch self {
-        case .dock: return .dock
-        case .desktop: return .desktop
-        case .menuBar: return .menuBar
-        default: return nil
-        }
-    }
-}
-
-/// Shared state of the Tact window.
-@MainActor
-final class StudioState: ObservableObject {
-    static let shared = StudioState()
-    @Published var page: StudioPage = .dock
-    /// Which level the Look page edits.
-    @Published var lookScope: StyleScope = .global
-    private init() {}
-
-    func editLook(of widget: WidgetInstance) {
-        lookScope = .widget(widget.id)
-        page = .look
-    }
-}
-
-// MARK: - Window content
-
-struct StudioView: View {
-    @EnvironmentObject private var model: TactModel
-    @ObservedObject private var state = StudioState.shared
-    @ObservedObject private var onboarding = OnboardingState.shared
-
-    var body: some View {
-        HStack(spacing: 0) {
-            StudioRail()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(state.page.title)
-                            .font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text(state.page.subtitle)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.bottom, 4)
-                    page
-                }
-                .padding(.horizontal, 34)
-                .padding(.top, 38)
-                .padding(.bottom, 40)
-                .frame(maxWidth: 1000, alignment: .leading)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollIndicators(.never)
-            .id(state.page)
-        }
-        .background(StudioBackdrop())
-        .overlay {
-            if onboarding.isShown { OnboardingView().transition(.opacity) }
-        }
-        .environment(\.colorScheme, .dark)
-        .tint(Color(red: 0.55, green: 0.62, blue: 1))
-        .onChange(of: state.page) { _, page in
-            if let surface = page.surface { model.route = .segment(surface) }
-            model.select(nil)
-        }
-    }
-
-    @ViewBuilder
-    private var page: some View {
-        switch state.page {
-        case .dock: DockPage()
-        case .desktop: DesktopPage()
-        case .menuBar: MenuBarPage()
-        case .look: LookPage()
-        case .wallpaper: WallpaperPage()
-        case .settings: SettingsPage()
-        }
-    }
-}
-
-/// Your wallpaper, blurred and darkened, behind the whole window.
-private struct StudioBackdrop: View {
-    @EnvironmentObject private var wallpaper: WallpaperProvider
-
-    var body: some View {
-        ZStack {
-            Color(red: 0.07, green: 0.07, blue: 0.09)
-            if let image = wallpaper.blurred ?? wallpaper.image {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
-                    .saturation(1.25)
-                    .opacity(0.6)
-            }
-            LinearGradient(
-                colors: [Color.black.opacity(0.25), Color.black.opacity(0.6)],
-                startPoint: .top, endPoint: .bottom
-            )
-        }
-        .ignoresSafeArea()
-    }
-}
-
-// MARK: - Rail
-
-private struct StudioRail: View {
-    @EnvironmentObject private var model: TactModel
-    @ObservedObject private var state = StudioState.shared
-    @State private var showsScenes = false
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Text("tact")
-                .font(.system(size: 17, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.92))
-                .padding(.top, 44)
-                .padding(.bottom, 14)
-            ForEach(StudioPage.allCases) { page in
-                RailButton(page: page, selected: state.page == page) {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { state.page = page }
-                }
-                if page == .menuBar {
-                    Rectangle().fill(.white.opacity(0.1)).frame(width: 28, height: 1).padding(.vertical, 6)
-                }
-            }
-            Spacer()
-            Button { showsScenes.toggle() } label: {
-                VStack(spacing: 3) {
-                    Image(systemName: model.activeScene.symbol)
-                        .font(.system(size: 15, weight: .medium))
-                    Text(model.activeScene.name)
-                        .font(.system(size: 9, weight: .medium))
-                        .lineLimit(1)
-                }
-                .frame(width: 56, height: 46)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.07)))
-            }
-            .buttonStyle(.plain)
-            .help("Scene")
-            .popover(isPresented: $showsScenes, arrowEdge: .trailing) { ScenePopover() }
-            Button {
-                model.isHidden.toggle()
-                Haptics.play(model.config.general.hapticSurface)
-            } label: {
-                Image(systemName: model.isHidden ? "eye.slash" : "eye")
-                    .font(.system(size: 13))
-                    .frame(width: 56, height: 30)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .help(model.isHidden ? "Show Tact (⌃⌥⌘T)" : "Hide Tact for a moment (⌃⌥⌘T)")
-            .padding(.bottom, 14)
-        }
-        .frame(width: 76)
-        .background(Color.black.opacity(0.28))
-        .overlay(alignment: .trailing) {
-            Rectangle().fill(.white.opacity(0.06)).frame(width: 1)
-        }
-    }
-}
-
-private struct RailButton: View {
-    let page: StudioPage
-    let selected: Bool
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 17, weight: selected ? .semibold : .regular))
-                    .frame(width: 44, height: 34)
-                    .background {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(selected ? Color.white.opacity(0.16) : (hovering ? Color.white.opacity(0.07) : .clear))
-                    }
-                    .overlay {
-                        if selected {
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
-                        }
-                    }
-                Text(page.title)
-                    .font(.system(size: 9.5, weight: selected ? .semibold : .medium))
-            }
-            .foregroundStyle(selected ? Color.white : Color.white.opacity(0.6))
-            .frame(width: 64)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-    }
-}
-
-private struct ScenePopover: View {
-    @EnvironmentObject private var model: TactModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Scenes").font(.headline).padding(.bottom, 4)
-            ForEach(model.config.scenes) { scene in
-                Button { model.activateScene(scene.id) } label: {
-                    HStack {
-                        Image(systemName: scene.symbol).frame(width: 20)
-                        Text(scene.name)
-                        Spacer()
-                        if scene.id == model.config.activeSceneID { Image(systemName: "checkmark") }
-                    }
-                    .padding(.vertical, 5)
-                    .padding(.horizontal, 8)
-                    .background(RoundedRectangle(cornerRadius: 7).fill(scene.id == model.config.activeSceneID ? Color.white.opacity(0.1) : .clear))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            Divider().padding(.vertical, 4)
-            Button("New Scene") { model.addScene() }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-            Text("A scene remembers which widgets are where. ⌃⌥⌘S switches.")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-        }
-        .padding(14)
-        .frame(width: 240)
-    }
-}
-
-// MARK: - Building blocks
-
-/// A rounded panel that groups a few related settings.
-struct StudioCard<Content: View>: View {
-    var title: String?
-    var caption: String?
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if title != nil || caption != nil {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let title {
-                        Text(title).font(.system(size: 14, weight: .semibold))
-                    }
-                    if let caption {
-                        Text(caption).font(.system(size: 12)).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            content
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-        }
-    }
-}
-
-/// A row of pill buttons. One is selected.
-struct ChipPicker<Value: Hashable>: View {
-    struct Option: Identifiable {
-        var id: String { title }
-        var value: Value
-        var title: String
-        var symbol: String? = nil
-    }
-
-    let options: [Option]
-    @Binding var selection: Value
-
-    var body: some View {
-        FlowRow(spacing: 8) {
-            ForEach(options) { option in
-                let selected = option.value == selection
-                Button {
-                    withAnimation(.easeOut(duration: 0.15)) { selection = option.value }
-                } label: {
-                    HStack(spacing: 6) {
-                        if let symbol = option.symbol {
-                            Image(systemName: symbol).font(.system(size: 12, weight: .medium))
-                        }
-                        Text(option.title).font(.system(size: 12.5, weight: selected ? .semibold : .medium))
-                    }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 7)
-                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.85))
-                    .background(Capsule().fill(selected ? Color.white : Color.white.opacity(0.08)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(selected ? 0 : 0.1), lineWidth: 0.5))
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-}
-
-/// Lays out children left to right and wraps to the next line.
-struct FlowRow: SwiftUI.Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, width: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth {
-                y += row + spacing
-                x = 0
-                row = 0
-            }
-            x += size.width + spacing
-            row = max(row, size.height)
-            width = max(width, x - spacing)
-        }
-        return CGSize(width: width, height: y + row)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX {
-                y += row + spacing
-                x = bounds.minX
-                row = 0
-            }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            row = max(row, size.height)
-        }
-    }
-}
-
-/// A switch with a title and a one-line explanation.
-struct StudioToggle: View {
-    let title: String
-    var caption: String? = nil
-    @Binding var isOn: Bool
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .medium))
-                if let caption {
-                    Text(caption).font(.system(size: 11.5)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 12)
-            Toggle(title, isOn: $isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-        }
-    }
-}
-
-/// A big selectable tile with an icon, used for either/or choices.
-struct ChoiceTile: View {
-    let title: String
-    let caption: String
-    let symbol: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .medium))
-                    .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(selected ? 0.2 : 0.07)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 13.5, weight: .semibold))
-                    Text(caption).font(.system(size: 11.5)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 17))
-                    .foregroundStyle(selected ? Color.white : Color.white.opacity(0.3))
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.12 : 0.04))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.white.opacity(selected ? 0.35 : 0.08), lineWidth: selected ? 1 : 0.5)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// The live preview of a place, on your wallpaper.
-private struct Stage: View {
-    let surface: Surface
-    var height: CGFloat = 230
-
-    var body: some View {
-        PreviewStage(surface: surface)
-            .frame(height: height)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-            }
-            .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
-    }
-}
-
 // MARK: - Arranging the Tact Dock
 
 /// The Tact Dock on your wallpaper, the way it looks on screen. Apps, widgets and
@@ -718,7 +256,7 @@ private struct WidgetGallery: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(WidgetKind.allCases) { kind in
+                ForEach(WidgetKind.allCases.filter(\.isAddable)) { kind in
                     Button {
                         model.addWidget(kind, to: surface)
                         done()
@@ -751,7 +289,7 @@ private struct WidgetGallery: View {
 
 // MARK: - Dock
 
-private struct DockPage: View {
+struct DockPage: View {
     @EnvironmentObject private var model: TactModel
     @ObservedObject private var guardian = WindowGuard.shared
     @ObservedObject private var hotKeys = HotKeyCenter.shared
@@ -798,7 +336,7 @@ private struct DockPage: View {
                            selection: dock.quitAnimation)
             }
             StudioCard(title: "Behavior") {
-                VStack(spacing: 14) {
+                DividedStack {
                     StudioToggle(title: "Keep windows above the Dock",
                                  caption: "Maximized and snapped windows (⌘0, BetterSnapTool, Divvy) end just above the bar.",
                                  isOn: dock.keepWindowsClear)
@@ -842,7 +380,7 @@ private struct DockPage: View {
                 ChipPicker(options: ShelfPlacement.allCases.map { .init(value: $0, title: $0.title) }, selection: dock.placement)
             }
             StudioCard(title: "Behavior") {
-                VStack(spacing: 14) {
+                DividedStack {
                     StudioToggle(title: "Match the macOS Dock icon size", isOn: Binding(
                         get: { model.config.dock.tileSize == 0 },
                         set: { match in dock.tileSize.wrappedValue = match ? 0 : Double(DockGeometry.matchingTileSide()) }
@@ -877,23 +415,29 @@ private struct PermissionNote: View {
 
 // MARK: - Desktop
 
-private struct DesktopPage: View {
+struct DesktopPage: View {
     @EnvironmentObject private var model: TactModel
 
     var body: some View {
         Stage(surface: .desktop)
         WidgetStrip(surface: .desktop)
         StudioCard(title: "Behavior", caption: "Drag a widget on your desktop to move it. Over a note's text, hold ⌥.") {
-            VStack(spacing: 14) {
+            DividedStack {
                 StudioToggle(title: "Show desktop widgets", isOn: $model.config.desktop.isEnabled)
                 StudioToggle(title: "Snap to edges and other widgets", isOn: $model.config.desktop.snapToNeighbors)
                 StudioToggle(title: "Lock positions", isOn: $model.config.desktop.lockPositions)
-                HStack {
-                    Spacer()
-                    Button("Arrange Automatically") { model.resetDesktopLayout() }
+                StudioRow(title: "Arrange", caption: "Puts every widget back in a tidy column.") {
+                    Button("Arrange Automatically") { model.resetDesktopLayout() }.controlSize(.small)
                 }
             }
         }
+    }
+}
+
+// MARK: - Gadgets
+
+struct GadgetsPage: View {
+    var body: some View {
         CatCard()
     }
 }
@@ -950,7 +494,7 @@ private struct CatCard: View {
 
 // MARK: - Menu bar
 
-private struct MenuBarPage: View {
+struct MenuBarPage: View {
     @EnvironmentObject private var model: TactModel
 
     var body: some View {
@@ -967,7 +511,7 @@ private struct MenuBarPage: View {
             ))
         }
         StudioCard(title: "Behavior") {
-            VStack(spacing: 14) {
+            DividedStack {
                 StudioToggle(title: "Show menu bar items", isOn: $model.config.menuBar.isEnabled)
                 StudioToggle(title: "Show the Tact icon", isOn: $model.config.menuBar.showsTactIcon)
                 StudioToggle(title: "Show symbols", isOn: $model.config.menuBar.showsIcons)
@@ -979,7 +523,7 @@ private struct MenuBarPage: View {
 
 // MARK: - Look
 
-private struct LookPage: View {
+struct LookPage: View {
     @EnvironmentObject private var model: TactModel
     @EnvironmentObject private var wallpaper: WallpaperProvider
     @ObservedObject private var state = StudioState.shared
@@ -1503,7 +1047,7 @@ private struct SwatchRow: View {
 
 // MARK: - Wallpaper
 
-private struct WallpaperPage: View {
+struct WallpaperPage: View {
     @EnvironmentObject private var model: TactModel
     @EnvironmentObject private var wallpaper: WallpaperProvider
     @StateObject private var library = WallpaperLibrary.shared

@@ -37,6 +37,9 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Offered when adding a widget. The wallpaper clock is the clock element now.
+    var isAddable: Bool { self != .wallClock }
+
     /// Drawn without a card behind it on the desktop: the widget is the object itself.
     var isFreestanding: Bool { self == .turntable || self == .bigClock || self == .wallClock }
 

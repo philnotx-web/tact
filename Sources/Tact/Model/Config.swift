@@ -261,6 +261,8 @@ struct TactConfig: Codable, Equatable {
     var savedLooks: [SavedLook] = []
     /// Little extras like the pixel cat.
     var gadgets = GadgetSettings()
+    /// The lock screen clock on the desktop.
+    var lockClock = LockClockSettings()
 
     static func makeDefault() -> TactConfig {
         let scenes = TactScene.defaults()
@@ -290,6 +292,7 @@ extension TactConfig {
         read(.importedFonts, &importedFonts)
         read(.savedLooks, &savedLooks)
         read(.gadgets, &gadgets)
+        read(.lockClock, &lockClock)
     }
 }
 

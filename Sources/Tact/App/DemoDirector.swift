@@ -423,7 +423,7 @@ final class DemoDirector: NSObject {
         }
         DemoPointer.key(124)
         await sleep(0.3)
-        let choices = WidgetKind.allCases.sorted { $0.title < $1.title }.filter { $0 != kind }
+        let choices = WidgetKind.allCases.filter(\.isAddable).sorted { $0.title < $1.title }.filter { $0 != kind }
         for _ in 0..<(choices.firstIndex(of: new) ?? 0) {
             DemoPointer.key(125)
             await sleep(0.05)

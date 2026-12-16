@@ -1029,7 +1029,7 @@ private struct BarWidgetTile: View {
         })
         // Swap this widget for another one in the same place.
         let replace = NSMenu()
-        for kind in WidgetKind.allCases.sorted(by: { $0.title < $1.title }) where kind != widget.kind {
+        for kind in WidgetKind.allCases.filter(\.isAddable).sorted(by: { $0.title < $1.title }) where kind != widget.kind {
             let item = ClosureMenuItem(kind.title) {
                 withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) {
                     model.replaceWidget(widget.id, with: kind)
