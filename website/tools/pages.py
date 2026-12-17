@@ -54,9 +54,9 @@ def page(lang, file, title, description, body, current=None):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<meta name="claude:search" content="Preview of tact.my, the website for tact, a macOS app for the Dock, desktop and windows. Soft colour gradients in six colour worlds (white or dark), glass panels, real recordings of the app, a before and after slider and a download button.">
+<meta name="claude:search" content="Preview of tact.my, the website for tact, a macOS app for the Dock, desktop and windows. Soft colour gradients in six colour worlds (white by default, five dark ones), glass panels, real recordings of the app, a before and after slider and a download button.">
 <meta name="description" content="{description}">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="light dark">
 <link rel="canonical" href="{url}">
 <link rel="alternate" hreflang="{'de' if lang == 'en' else 'en'}" href="{other_url}">
 <link rel="icon" href="{up}media/icon.svg" type="image/svg+xml">
@@ -66,7 +66,7 @@ def page(lang, file, title, description, body, current=None):
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{SITE_URL}media/reel.jpg">
-<script>(function(r){{r.classList.add("js");try{{var t=localStorage.getItem("tact-theme");if(!t&&matchMedia("(prefers-color-scheme: light)").matches)t="weiss";if(t&&t!=="glut")r.dataset.theme=t}}catch(e){{}}}})(document.documentElement)</script>
+<script>(function(r){{r.classList.add("js");try{{var t=localStorage.getItem("tact-theme");if(t&&t!=="weiss")r.dataset.theme=t}}catch(e){{}}}})(document.documentElement)</script>
 <link rel="stylesheet" href="{up}style.css">
 <script src="{up}site.js" defer></script>
 </head>

@@ -1,73 +1,23 @@
 /* tact.my – Website
    Ein weicher Farbverlauf hinter Glas, wie in der App. Bilder und Videos stammen
-   ausschließlich aus echten Aufnahmen von tact. Sechs Farbwelten; Weiß nimmt das
-   App-Symbol auf. Ohne eigene Wahl folgt die Seite dem Erscheinungsbild des Systems. */
+   ausschließlich aus echten Aufnahmen von tact. Sechs Farbwelten; Standard ist Weiß,
+   hell wie das App-Symbol. Die anderen fünf sind dunkel. */
 
+/* Weiß: Perlmutt mit einem Hauch Pfirsich und Flieder. Alle Farben laufen über
+   diese Variablen, so passt sich jedes Teil der Seite an. */
 :root {
-  color-scheme: dark;
-  --ink: #f7f7fb;
-  --soft: rgba(247, 247, 251, .74);
-  --mute: rgba(247, 247, 251, .56);
-  --glass: rgba(255, 255, 255, .07);
-  --glass-top: rgba(255, 255, 255, .11);     /* oben etwas heller, wie Liquid Glass */
-  --glass-strong: rgba(255, 255, 255, .12);
-  --rim: rgba(255, 255, 255, .14);
-  --rim-strong: rgba(255, 255, 255, .3);
-  --hi: rgba(255, 255, 255, .16);            /* Lichtkante oben am Glas */
-  --hair: rgba(255, 255, 255, .11);          /* Haarlinien in Listen */
-  --press: rgba(255, 255, 255, .1);          /* gewähltes Segment */
-  --shade: rgba(0, 0, 0, .55);
-  --btn: #f7f7fb;
-  --btn-ink: #0b0b10;
-  --tag: rgba(15, 14, 22, .6);
-  --code: rgba(0, 0, 0, .35);
-  --code-ink: #e4e4ec;
-  --veil: rgba(8, 7, 12, .72);
-  --veil-opacity: .82;
-  --grain: .05;
-  --wrap: 1180px;
-  --radius: 30px;
-  --ease: cubic-bezier(.2, .8, .1, 1);
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
-
-  /* Glut: Orange unten links, Violett und Blau unten rechts */
-  --base: #16131c;
-  --a: #ff8a3d;
-  --b: #e0397a;
-  --c: #7a1cff;
-  --d: #2b2bff;
-  --accent: #ff7a59;
-  --accent-ink: #1a0f0c;
-}
-
-[data-theme="lagune"] { --base: #090b1f; --a: #19d6f0; --b: #1b3dd6; --c: #e0408a; --d: #ff8f6b; --accent: #4fd8f5; --accent-ink: #04121a; }
-[data-theme="lavendel"] { --base: #12112a; --a: #b9a8ff; --b: #6c55ff; --c: #2c22c9; --d: #e9e4ff; --accent: #b4a6ff; --accent-ink: #120e2e; }
-[data-theme="violett"] { --base: #0b0a14; --a: #6b4bd6; --b: #3d1fa8; --c: #1d1670; --d: #8e6bff; --accent: #9c84ff; --accent-ink: #120a2a; }
-[data-theme="nacht"] { --base: #0a1216; --a: #1fb5a0; --b: #155e8a; --c: #2a2f9e; --d: #3ad6c0; --accent: #4fe0c6; --accent-ink: #04140f; }
-
-/* Weiß: hell wie das App-Symbol, Perlmutt mit einem Hauch Pfirsich und Flieder.
-   Alle Farben laufen über die Variablen oben, so passt sich jedes Teil der Seite an. */
-[data-theme="weiss"] {
   color-scheme: light;
-  --base: #eeeff3;
-  --a: #ffd9c4;
-  --b: #f6dbe8;
-  --c: #d6dcf4;
-  --d: #ffffff;
-  --accent: #ff5f1a;
-  --accent-ink: #ffffff;
   --ink: #1d1d1f;
   --soft: rgba(29, 29, 31, .7);
   --mute: rgba(29, 29, 31, .5);
   --glass: rgba(255, 255, 255, .46);
-  --glass-top: rgba(255, 255, 255, .8);
+  --glass-top: rgba(255, 255, 255, .8);      /* oben etwas heller, wie Liquid Glass */
   --glass-strong: rgba(255, 255, 255, .7);
   --rim: rgba(0, 0, 0, .07);
   --rim-strong: rgba(0, 0, 0, .18);
-  --hi: rgba(255, 255, 255, .95);
-  --hair: rgba(0, 0, 0, .09);
-  --press: rgba(0, 0, 0, .07);
+  --hi: rgba(255, 255, 255, .95);            /* Lichtkante oben am Glas */
+  --hair: rgba(0, 0, 0, .09);                /* Haarlinien in Listen */
+  --press: rgba(0, 0, 0, .07);               /* gewähltes Segment */
   --shade: rgba(64, 68, 96, .24);
   --btn: #1d1d1f;
   --btn-ink: #ffffff;
@@ -77,7 +27,52 @@
   --veil: rgba(238, 239, 243, .8);
   --veil-opacity: .5;
   --grain: .04;
+  --wrap: 1180px;
+  --radius: 30px;
+  --ease: cubic-bezier(.2, .8, .1, 1);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --base: #eeeff3;
+  --a: #ffd9c4;
+  --b: #f6dbe8;
+  --c: #d6dcf4;
+  --d: #ffffff;
+  --accent: #ff5f1a;
+  --accent-ink: #ffffff;
 }
+
+/* Die dunklen Farbwelten teilen sich Schrift, Glas und Linien */
+[data-theme="glut"], [data-theme="lagune"], [data-theme="lavendel"], [data-theme="violett"], [data-theme="nacht"] {
+  color-scheme: dark;
+  --ink: #f7f7fb;
+  --soft: rgba(247, 247, 251, .74);
+  --mute: rgba(247, 247, 251, .56);
+  --glass: rgba(255, 255, 255, .07);
+  --glass-top: rgba(255, 255, 255, .11);
+  --glass-strong: rgba(255, 255, 255, .12);
+  --rim: rgba(255, 255, 255, .14);
+  --rim-strong: rgba(255, 255, 255, .3);
+  --hi: rgba(255, 255, 255, .16);
+  --hair: rgba(255, 255, 255, .11);
+  --press: rgba(255, 255, 255, .1);
+  --shade: rgba(0, 0, 0, .55);
+  --btn: #f7f7fb;
+  --btn-ink: #0b0b10;
+  --tag: rgba(15, 14, 22, .6);
+  --code: rgba(0, 0, 0, .35);
+  --code-ink: #e4e4ec;
+  --veil: rgba(8, 7, 12, .72);
+  --veil-opacity: .82;
+  --grain: .05;
+}
+
+/* Glut: Orange unten links, Violett und Blau unten rechts */
+[data-theme="glut"] { --base: #16131c; --a: #ff8a3d; --b: #e0397a; --c: #7a1cff; --d: #2b2bff; --accent: #ff7a59; --accent-ink: #1a0f0c; }
+[data-theme="lagune"] { --base: #090b1f; --a: #19d6f0; --b: #1b3dd6; --c: #e0408a; --d: #ff8f6b; --accent: #4fd8f5; --accent-ink: #04121a; }
+[data-theme="lavendel"] { --base: #12112a; --a: #b9a8ff; --b: #6c55ff; --c: #2c22c9; --d: #e9e4ff; --accent: #b4a6ff; --accent-ink: #120e2e; }
+[data-theme="violett"] { --base: #0b0a14; --a: #6b4bd6; --b: #3d1fa8; --c: #1d1670; --d: #8e6bff; --accent: #9c84ff; --accent-ink: #120a2a; }
+[data-theme="nacht"] { --base: #0a1216; --a: #1fb5a0; --b: #155e8a; --c: #2a2f9e; --d: #3ad6c0; --accent: #4fe0c6; --accent-ink: #04140f; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--base); color: var(--ink); -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }

@@ -3,7 +3,7 @@
 Statische Seiten ohne Build und ohne fremde Server, auf Englisch (oben) und Deutsch (`de/`): `index.html`, `features.html`, `download.html` und `contact.html`, dazu `style.css` und `site.js`. `funktionen.html` und `impressum.html` leiten nur auf die neuen Namen weiter.
 
 - **Marke:** „tact“ immer klein. Die Wortmarke (`.wm`) trägt den Punkt und den Strich aus dem App-Symbol: Der Punkt steht auf der Grundlinie, der Strich liegt darunter. Das App-Symbol selbst liegt als `media/icon.png` (512 px), `media/icon-180.png` (Touch-Icon) und `media/icon.svg` (Favicon) bei, verkleinert aus `Support/AppIcon.png`.
-- **Farbwelten:** Weiß (hell wie das App-Symbol), Glut, Lagune, Lavendel, Violett und Nacht, als Punkte oben rechts und unten im Fuß. Ohne eigene Wahl folgt die Seite dem System: hell ergibt Weiß, dunkel ergibt Glut. Die Wahl bleibt im Browser gespeichert.
+- **Farbwelten:** Weiß ist der Standard (hell wie das App-Symbol, steht in `:root`). Dazu die dunklen Glut, Lagune, Lavendel, Violett und Nacht (`data-theme` am `<html>`), als Punkte oben rechts und unten im Fuß. Die Wahl bleibt im Browser gespeichert.
 
 ## Ansehen
 

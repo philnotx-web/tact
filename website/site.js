@@ -5,7 +5,7 @@
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   // Farbwelten: zwei Farben für den Punkt, dann der Name auf Deutsch und Englisch.
-  // Weiß kommt zuerst; ohne eigene Wahl richtet sich die Seite nach hell/dunkel des Systems (Skript im Kopf).
+  // Weiß ist der Standard und steht ohne data-theme; die anderen setzen es (Skript im Kopf).
   const themes = {
     weiss: ["#ffffff", "#c6c9d6", "Weiß", "White"],
     glut: ["#ff8a3d", "#7a1cff", "Glut", "Ember"],
@@ -14,11 +14,11 @@
     violett: ["#8e6bff", "#1d1670", "Violett", "Violet"],
     nacht: ["#3ad6c0", "#2a2f9e", "Nacht", "Night"],
   };
-  const current = () => root.dataset.theme || "glut";
+  const current = () => root.dataset.theme || "weiss";
 
   function choose(name) {
     const apply = () => {
-      if (name === "glut") delete root.dataset.theme; else root.dataset.theme = name;
+      if (name === "weiss") delete root.dataset.theme; else root.dataset.theme = name;
       document.querySelectorAll(".swatches button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.theme === name)));
     };
     try { localStorage.setItem("tact-theme", name); } catch {}
