@@ -3,12 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tact – your Mac, the way you want it</title>
-<meta name="claude:search" content="Preview of the website for Tact, a macOS app for the Dock, desktop and windows. Dark colour gradient with glass panels, real recordings of the app, a before and after slider and a download button.">
-<meta name="description" content="Tact is a macOS app that reworks the Dock, desktop and windows: its own Dock, widgets, themes and a Studio to set it all up.">
-<meta name="color-scheme" content="dark">
-<link rel="alternate" hreflang="de" href="de/index.html">
-<script>try{var t=localStorage.getItem("tact-theme");if(t&&t!=="glut")document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>tact.my – your Mac, the way you want it</title>
+<meta name="claude:search" content="Preview of tact.my, the website for tact, a macOS app for the Dock, desktop and windows. Soft colour gradients in six colour worlds (white or dark), glass panels, real recordings of the app, a before and after slider and a download button.">
+<meta name="description" content="tact is a macOS app that reworks the Dock, desktop and windows: its own Dock, widgets, themes and a Studio to set it all up.">
+<meta name="color-scheme" content="dark light">
+<link rel="canonical" href="https://tact.my/">
+<link rel="alternate" hreflang="de" href="https://tact.my/de/">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="media/icon-180.png">
+<meta property="og:site_name" content="tact.my">
+<meta property="og:title" content="tact.my – your Mac, the way you want it">
+<meta property="og:description" content="tact is a macOS app that reworks the Dock, desktop and windows: its own Dock, widgets, themes and a Studio to set it all up.">
+<meta property="og:url" content="https://tact.my/">
+<meta property="og:image" content="https://tact.my/media/reel.jpg">
+<script>(function(r){r.classList.add("js");try{var t=localStorage.getItem("tact-theme");if(!t&&matchMedia("(prefers-color-scheme: light)").matches)t="weiss";if(t&&t!=="glut")r.dataset.theme=t}catch(e){}})(document.documentElement)</script>
 <link rel="stylesheet" href="style.css">
 <script src="site.js" defer></script>
 </head>
@@ -17,8 +25,8 @@
 <div class="aura" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
 <header class="nav">
-  <nav class="nav__bar glass" aria-label="Tact">
-    <a class="nav__brand logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#f4f4f8"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span>tact.</span></a>
+  <nav class="nav__bar glass" aria-label="tact.my">
+    <a class="nav__brand logo" href="index.html" aria-label="tact.my"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.25" y="2.25" width="27.5" height="27.5" rx="8" fill="#f4f4f7" stroke="#000" stroke-opacity=".16" stroke-width=".5"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span class="wm"><span class="wm__w">tact<i></i></span></span></a>
     <a class="nav__link" href="features.html">Features</a>
     <a class="nav__link hide-s" href="download.html#versions">Versions</a>
     <a class="nav__link hide-s" href="contact.html">Contact</a>
@@ -33,32 +41,33 @@
 
 <main id="main">
 
-  <section class="hero" aria-label="Tact" data-reveal>
+  <section class="hero" aria-label="tact" data-reveal>
     <div class="wrap">
-      <h1 class="display in">Tact</h1>
+      <img class="appicon in" src="media/icon.png" width="128" height="128" alt="">
+      <h1 class="display in"><span class="wm"><span class="wm__w">tact<i></i></span></span></h1>
       <p class="lede in">A macOS app that makes your <b>Dock, desktop and windows</b> the way you always wanted them.</p>
       <div class="btns in">
         <a class="btn" href="download.html">Download for Mac <small>0.1.0</small></a>
-        <a class="btn btn--glass" href="#compare" data-next>Take a look</a>
+        <a class="btn btn--glass" href="#compare">Take a look</a>
       </div>
     </div>
-    <div class="hero__screen glass in"><video data-auto data-zoom muted loop playsinline preload="auto" poster="media/reel.jpg" aria-label="A short showcase of Tact: desktop, Dock, cards, Studio and themes."><source src="media/reel.mp4" type="video/mp4"></video></div>
+    <div class="hero__screen glass in"><video data-auto data-zoom muted loop playsinline preload="auto" poster="media/reel.jpg" aria-label="A short showcase of tact: desktop, Dock, cards, Studio and themes."><source src="media/reel.mp4" type="video/mp4"></video></div>
   </section>
 
-  <section class="band--tight" aria-label="Tact" data-reveal>
+  <section class="band--tight" aria-label="At a glance" data-reveal>
     <div class="wrap facts"><div class="fact glass in"><b>Its own Dock</b><span>Apps, music and widgets on glass</span></div><div class="fact glass in"><b>19 looks</b><span>From macOS to Liquid Glass</span></div><div class="fact glass in"><b>Desktop widgets</b><span>Clock, music, Claude, pets</span></div><div class="fact glass in"><b>No account</b><span>No tracking, nothing to sign up for</span></div></div>
   </section>
 
   <section class="band" id="compare" aria-labelledby="compare-h" data-reveal>
     <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="compare-h">Before and after.</h2><p class="lede in">Drag across to compare the macOS Dock with Tact.</p></div>
+      <div class="center head"><h2 class="headline in" id="compare-h">Before and after.</h2><p class="lede in">Drag across to compare the macOS Dock with tact.</p></div>
       <div class="compare glass wide in">
         <div class="compare__box">
           <img src="media/compare-macos.jpg" alt="The desktop with the standard macOS Dock." loading="lazy">
-          <img class="after" src="media/compare-tact.jpg" alt="The same desktop with Tact: its own Dock, widgets and a big clock." loading="lazy">
+          <img class="after" src="media/compare-tact.jpg" alt="The same desktop with tact: its own Dock, widgets and a big clock." loading="lazy">
           <span class="compare__line"><span class="compare__knob"></span></span>
-          <span class="compare__tag compare__tag--l">macOS</span><span class="compare__tag compare__tag--r">Tact</span>
-          <input type="range" min="0" max="100" value="50" aria-label="macOS / Tact">
+          <span class="compare__tag compare__tag--l">macOS</span><span class="compare__tag compare__tag--r">tact</span>
+          <input type="range" min="0" max="100" value="50" aria-label="macOS / tact">
         </div>
       </div>
     </div>
@@ -71,7 +80,7 @@
         <p class="lede in">A bar that magnifies, shows what's playing and keeps your widgets close.</p>
         <ul class="points in"><li><b>Sort</b> apps and widgets by dragging</li><li><b>Badges</b> from Mail, Discord and WhatsApp</li><li><b>Right-click</b> for folders and windows</li><li>The system Dock steps aside</li></ul>
       </div>
-      <div class="media glass in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="media/dock-calm.jpg" aria-label="The Tact Dock slides in, apps magnify under the pointer, widgets show their controls."><source src="media/dock-calm.mp4" type="video/mp4"></video></div>
+      <div class="media glass in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="media/dock-calm.jpg" aria-label="The tact Dock slides in, apps magnify under the pointer, widgets show their controls."><source src="media/dock-calm.mp4" type="video/mp4"></video></div>
     </div>
   </section>
 
@@ -96,7 +105,7 @@
   <section class="band" id="studio" aria-labelledby="studio-h" data-reveal>
     <div class="wrap">
       <div class="center head"><h2 class="headline in" id="studio-h">Set up in the Studio.</h2><p class="lede in">Laid out like System Settings. Every change shows up live on your screen.</p></div>
-      <div class="gallery"><figure class="glass in"><img src="media/s-desktop.jpg" alt="The Desktop page of the Tact Studio." data-zoom loading="lazy"><figcaption>Desktop</figcaption></figure><figure class="glass in"><img src="media/s-look.jpg" alt="The Look page of the Tact Studio." data-zoom loading="lazy"><figcaption>Look</figcaption></figure><figure class="glass in"><img src="media/s-dock.jpg" alt="The Dock page of the Tact Studio." data-zoom loading="lazy"><figcaption>Dock</figcaption></figure><figure class="glass in"><img src="media/s-ambience.jpg" alt="The Ambience page of the Tact Studio." data-zoom loading="lazy"><figcaption>Ambience</figcaption></figure><figure class="glass in"><img src="media/s-gadgets.jpg" alt="The Gadgets page of the Tact Studio." data-zoom loading="lazy"><figcaption>Gadgets</figcaption></figure><figure class="glass in"><img src="media/s-wallpaper.jpg" alt="The Wallpaper page of the Tact Studio." data-zoom loading="lazy"><figcaption>Wallpaper</figcaption></figure></div>
+      <div class="gallery"><figure class="glass in g--big"><img src="media/s-desktop.jpg" alt="The Desktop page of the tact Studio." data-zoom loading="lazy"><figcaption>Desktop</figcaption></figure><figure class="glass in"><img src="media/s-look.jpg" alt="The Look page of the tact Studio." data-zoom loading="lazy"><figcaption>Look</figcaption></figure><figure class="glass in"><img src="media/s-dock.jpg" alt="The Dock page of the tact Studio." data-zoom loading="lazy"><figcaption>Dock</figcaption></figure><figure class="glass in"><img src="media/s-ambience.jpg" alt="The Ambience page of the tact Studio." data-zoom loading="lazy"><figcaption>Ambience</figcaption></figure><figure class="glass in"><img src="media/s-gadgets.jpg" alt="The Gadgets page of the tact Studio." data-zoom loading="lazy"><figcaption>Gadgets</figcaption></figure><figure class="glass in g--third"><img src="media/s-wallpaper.jpg" alt="The Wallpaper page of the tact Studio." data-zoom loading="lazy"><figcaption>Wallpaper</figcaption></figure><figure class="glass in g--third"><img src="media/s-menubar.jpg" alt="The Menu bar page of the tact Studio." data-zoom loading="lazy"><figcaption>Menu bar</figcaption></figure><figure class="glass in g--third"><img src="media/s-settings.jpg" alt="The Settings page of the tact Studio." data-zoom loading="lazy"><figcaption>Settings</figcaption></figure></div>
     </div>
   </section>
 
@@ -122,8 +131,8 @@
     <div class="wrap extras__head">
       <h2 class="headline in" id="extras-h">And more.</h2>
       <div class="extras__nav in">
-        <button class="glass" type="button" data-rail="prev" aria-label="←"></button>
-        <button class="glass" type="button" data-rail="next" aria-label="→"></button>
+        <button class="glass" type="button" data-rail="prev" aria-label="Previous"></button>
+        <button class="glass" type="button" data-rail="next" aria-label="Next"></button>
       </div>
     </div>
     <div class="rail">
@@ -157,7 +166,7 @@
       </article>
       <article class="card glass">
         <img src="media/x-wallpapers.jpg" alt="Wallpapers" data-zoom loading="lazy">
-        <div><p class="title">Wallpapers</p><p>Change them without leaving Tact.</p></div>
+        <div><p class="title">Wallpapers</p><p>Change them without leaving tact.</p></div>
       </article>
     </div>
   </section>
@@ -165,8 +174,9 @@
   <section class="get" aria-labelledby="get-h" data-reveal>
     <div class="wrap">
       <div class="get__box glass">
-        <h2 class="display in" id="get-h">Get Tact.</h2>
-        <p class="lede in">For macOS 14 and later. No account, no tracking.</p>
+        <img class="appicon appicon--s in" src="media/icon.png" width="128" height="128" alt="">
+        <h2 class="display in" id="get-h">Get <span class="wm"><span class="wm__w">tact<i></i></span></span></h2>
+        <p class="lede in">For macOS 14 and later. No account, no tracking. Always at tact.my.</p>
         <div class="btns in"><a class="btn" href="download.html">Download for Mac <small>0.1.0</small></a></div>
         <div class="get__links in">
           <a class="btn btn--glass btn--small" href="download.html#versions">Version history</a>
@@ -180,16 +190,17 @@
 
 <footer class="foot">
   <div class="wrap foot__row">
-    <span>Tact · a stole.cc project</span>
+    <a class="foot__brand logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.25" y="2.25" width="27.5" height="27.5" rx="8" fill="#f4f4f7" stroke="#000" stroke-opacity=".16" stroke-width=".5"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span>tact.my</span></a>
     <a href="features.html">Features</a>
     <a href="download.html">Download</a>
     <a href="download.html#versions">Versions</a>
     <a href="contact.html">Contact</a>
+    <div class="swatches swatches--foot" role="group" aria-label="Colours"></div>
   </div>
 </footer>
 
-<div class="lightbox" role="dialog" aria-modal="true" aria-label="tact.">
-  <div class="lightbox__bar"><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#f4f4f8"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span>tact.</span></span><button class="lightbox__close" type="button">Close</button></div>
+<div class="lightbox" role="dialog" aria-modal="true" aria-label="tact.my" hidden>
+  <div class="lightbox__bar"><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.25" y="2.25" width="27.5" height="27.5" rx="8" fill="#f4f4f7" stroke="#000" stroke-opacity=".16" stroke-width=".5"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span class="wm"><span class="wm__w">tact<i></i></span></span></span><button class="lightbox__close" type="button">Close</button></div>
   <div class="lightbox__stage"></div>
 </div>
 </body>
