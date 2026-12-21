@@ -46,6 +46,8 @@ enum LockClockFinish: String, Codable, CaseIterable, Identifiable {
     case vibrant
     /// Two colours running into each other.
     case gradient
+    /// Real bodies: every figure is modelled, lit and turns to the pointer.
+    case sculpted
 
     var id: String { rawValue }
     var title: String {
@@ -54,6 +56,7 @@ enum LockClockFinish: String, Codable, CaseIterable, Identifiable {
         case .solid: return "Solid"
         case .vibrant: return "Vibrant"
         case .gradient: return "Gradient"
+        case .sculpted: return "3D"
         }
     }
 }
@@ -206,6 +209,13 @@ struct LockClockSettings: Codable, Equatable {
     var softness = 0.2
     /// Light from above and shade below inside the digits, and a soft glow behind them.
     var dimension = true
+    /// 3D: what the figures are made of, how far they bulge, how swollen their strokes are,
+    /// one colour or two, and whether they turn to the pointer.
+    var sculptMaterial: SculptMaterial = .nacre
+    var sculptDepth = 0.5
+    var sculptFullness = 0.0
+    var sculptTwoColors = false
+    var sculptFollows = true
 
     static let sizes: ClosedRange<Double> = 60...640
 
@@ -243,6 +253,11 @@ struct LockClockSettings: Codable, Equatable {
         textureSpeed = read(.textureSpeed, d.textureSpeed)
         softness = read(.softness, d.softness)
         dimension = read(.dimension, d.dimension)
+        sculptMaterial = read(.sculptMaterial, d.sculptMaterial)
+        sculptDepth = read(.sculptDepth, d.sculptDepth)
+        sculptFullness = read(.sculptFullness, d.sculptFullness)
+        sculptTwoColors = read(.sculptTwoColors, d.sculptTwoColors)
+        sculptFollows = read(.sculptFollows, d.sculptFollows)
     }
 }
 
@@ -390,9 +405,39 @@ struct ClockStyle: Identifiable {
         }
     }
 
+    /// Figures with a body.
+    private static func body(_ name: String, _ material: SculptMaterial, font: LockClockFont = .rounded, weight: Double,
+                             width: Double = 0.2, color: UInt32 = 0xFFFFFF, to second: UInt32? = nil,
+                             depth: Double = 0.5, fullness: Double = 0) -> ClockStyle {
+        ClockStyle(name: name) { s in
+            s.font = font
+            s.family = nil
+            s.weight = weight
+            s.width = width
+            s.finish = .sculpted
+            s.opacity = 1
+            s.sculptMaterial = material
+            s.sculptDepth = depth
+            s.sculptFullness = fullness
+            s.color = RGBA(hex: color)
+            s.sculptTwoColors = second != nil
+            if let second {
+                s.gradientStart = RGBA(hex: color)
+                s.gradientEnd = RGBA(hex: second)
+                s.gradientAngle = 90
+            }
+        }
+    }
+
     static func gradient(_ name: String) -> ClockGradient { ClockGradient.presets.first { $0.name == name }! }
 
     static let all: [ClockStyle] = [
+        body("Pearl", .nacre, weight: 0.74, color: 0xF7F4F2),
+        body("Abalone", .nacre, weight: 0.74, color: 0x161B26),
+        body("Chrome", .metal, font: .classic, weight: 0.6, width: 0.45, color: 0xF1F2F4),
+        body("Balloon", .porcelain, weight: 0.9, color: 0xFF7A45, to: 0xFF3D7F, depth: 0.7, fullness: 0.35),
+        body("Jelly", .jelly, weight: 0.8, color: 0x59C2FF, to: 0x9B6BFF, depth: 0.6, fullness: 0.15),
+        body("Crystal", .glass, font: .classic, weight: 0.55, width: 0.3),
         make("Glass", font: .classic, weight: 0.18, width: 0.2, finish: .glass),
         make("Tall", font: .classic, weight: 0.08, width: 0, finish: .solid),
         make("Bold", font: .rounded, weight: 0.85, finish: .solid),

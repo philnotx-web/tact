@@ -9,6 +9,9 @@ struct DockIcon: View {
     let key: String
     let name: String
     let size: CGFloat
+    /// Under the pointer, and while the app starts: icons with a body turn.
+    var active = false
+    var launching = false
 
     @Environment(\.tactStyle) private var style
 
@@ -54,6 +57,8 @@ struct DockIcon: View {
             CraftedDockIcon(image: image, key: key, size: size, kit: .crafted)
         case .papercut:
             CraftedDockIcon(image: image, key: key, size: size, kit: .paper)
+        case .sculpted:
+            SculptDockIcon(image: image, key: key, size: size, active: active, launching: launching)
         }
     }
 
@@ -305,6 +310,15 @@ struct RunningIndicator: View {
                 .frame(width: 4.5, height: 4.5)
                 .shadow(color: style.accentTint, radius: 3)
                 .shadow(color: style.accentTint.opacity(0.8), radius: 6)
+        case .bead:
+            // A small pearl in the highlight color.
+            Circle()
+                .fill(style.accentTint
+                    .shadow(.inner(color: .white.opacity(0.75), radius: 1.2, x: -0.8, y: 1.1))
+                    .shadow(.inner(color: .black.opacity(0.35), radius: 1.2, x: 0.6, y: -1)))
+                .frame(width: 6, height: 6)
+                .shadow(color: .black.opacity(0.35), radius: 1, y: 0.8)
+                .offset(y: -1.5)
         case .none:
             EmptyView()
         }

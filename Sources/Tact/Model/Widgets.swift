@@ -34,6 +34,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case turntable, bigClock
     case habitat
     case wallClock
+    case sculpture
 
     var id: String { rawValue }
 
@@ -41,7 +42,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var isAddable: Bool { self != .wallClock }
 
     /// Drawn without a card behind it on the desktop: the widget is the object itself.
-    var isFreestanding: Bool { self == .turntable || self == .bigClock || self == .wallClock }
+    var isFreestanding: Bool { self == .turntable || self == .bigClock || self == .wallClock || self == .sculpture }
 
     var title: String {
         switch self {
@@ -64,6 +65,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .bigClock: return "Big Clock"
         case .habitat: return "Pets"
         case .wallClock: return "Wallpaper Clock"
+        case .sculpture: return "Sculpture"
         }
     }
 
@@ -88,6 +90,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .bigClock: return "clock.fill"
         case .habitat: return "pawprint.fill"
         case .wallClock: return "lock.display"
+        case .sculpture: return "cube.transparent"
         }
     }
 
@@ -111,6 +114,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .turntable: return "What plays, on a record that turns. The arm follows the song."
         case .bigClock: return "The time in tubes of light, big, right on your wallpaper."
         case .habitat: return "A little pen seen from above where your pets live: cat, dog, bunny, chick and Claude."
+        case .sculpture: return "A 3D object for your desk: a drop that beats with the music, a knot, or an orrery that tells the time."
         case .wallClock: return "The lock screen clock: tall glass figures behind the subject of your wallpaper."
         }
     }
@@ -181,6 +185,10 @@ struct WidgetOptions: Codable, Equatable {
     var wallGlass: Bool?
     /// Wallpaper clock: the wallpaper's subject stands in front of the time.
     var clockDepth: Bool?
+    /// Sculpture: drop, knot or orrery (`SculptForm`), its material (`SculptMaterial`) and colour.
+    var sculptForm: String?
+    var sculptMaterial: String?
+    var sculptColor: RGBA?
 }
 
 struct CodablePoint: Codable, Equatable {
@@ -213,6 +221,8 @@ extension WidgetInstance {
     /// Size of the widget body on the desktop.
     var desktopSize: CGSize {
         switch kind {
+        case .sculpture:
+            return size == .small ? CGSize(width: 164, height: 164) : CGSize(width: 344, height: 344)
         case .turntable:
             // On the widget grid: a small square, or two rows tall like a large widget.
             return size == .small ? CGSize(width: 164, height: 164) : CGSize(width: 344, height: 344)

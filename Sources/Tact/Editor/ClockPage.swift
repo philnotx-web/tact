@@ -319,7 +319,7 @@ private struct ColourSection: View {
         StudioCard(title: "Colour") {
             VStack(alignment: .leading, spacing: 14) {
                 ChipPicker(options: LockClockFinish.allCases.map { finish in
-                    .init(value: finish, title: finish.title, symbol: finish == .glass ? "drop.halffull" : finish == .solid ? "circle.fill" : finish == .gradient ? "rainbow" : "sparkles")
+                    .init(value: finish, title: finish.title, symbol: finish == .glass ? "drop.halffull" : finish == .solid ? "circle.fill" : finish == .gradient ? "rainbow" : finish == .sculpted ? "cube.fill" : "sparkles")
                 }, selection: clock.finish)
                 switch model.config.lockClock.finish {
                 case .glass:
@@ -335,13 +335,19 @@ private struct ColourSection: View {
                     Text("The colour comes from your wallpaper and glows on it.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     opacityRow
+                case .sculpted:
+                    ClockSculptControls()
+                    if model.config.lockClock.sculptTwoColors { ClockGradientControls() } else { swatchRow }
+                    opacityRow
                 }
-                Divider().opacity(0.5)
-                StudioSlider(title: "Soft edges", value: clock.softness, low: "square", high: "circle.dotted",
-                             valueText: model.config.lockClock.softness < 0.02 ? "Crisp" : "\(Int((model.config.lockClock.softness * 100).rounded())) %")
-                StudioToggle(title: "Light and shade",
-                             caption: "Light from above, shade below and a soft glow behind the digits, so they have depth.",
-                             isOn: clock.dimension)
+                if model.config.lockClock.finish != .sculpted {
+                    Divider().opacity(0.5)
+                    StudioSlider(title: "Soft edges", value: clock.softness, low: "square", high: "circle.dotted",
+                                 valueText: model.config.lockClock.softness < 0.02 ? "Crisp" : "\(Int((model.config.lockClock.softness * 100).rounded())) %")
+                    StudioToggle(title: "Light and shade",
+                                 caption: "Light from above, shade below and a soft glow behind the digits, so they have depth.",
+                                 isOn: clock.dimension)
+                }
             }
         }
     }
@@ -385,6 +391,53 @@ private struct ColourSection: View {
                 Image(systemName: "circle.fill").foregroundStyle(.secondary).frame(width: 20)
             }
         }
+    }
+}
+
+// MARK: 3D
+
+/// Material, volume and movement of the modelled figures.
+private struct ClockSculptControls: View {
+    @EnvironmentObject private var model: TactModel
+    private var clock: Binding<LockClockSettings> { $model.config.lockClock }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(SculptMaterial.allCases) { material in
+                    let selected = model.config.lockClock.sculptMaterial == material
+                    Button {
+                        model.config.lockClock.sculptMaterial = material
+                    } label: {
+                        VStack(spacing: 4) {
+                            if let image = SculptSample.image(model.config.lockClock.numerals.convert("12"), settings: sample(material), size: CGSize(width: 84, height: 46)) {
+                                Image(decorative: image, scale: 2)
+                            }
+                            Text(material.title).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(selected ? 0.12 : 0.05)))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? Color.accentColor : Color.white.opacity(0.06), lineWidth: selected ? 2 : 0.6))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            StudioSlider(title: "Depth", value: clock.sculptDepth, low: "circle.bottomhalf.filled", high: "circle.fill",
+                         valueText: "\(Int((model.config.lockClock.sculptDepth * 100).rounded())) %")
+            StudioSlider(title: "Fullness", value: clock.sculptFullness, low: "circle", high: "balloon.fill",
+                         valueText: model.config.lockClock.sculptFullness < 0.02 ? "As the font" : "\(Int((model.config.lockClock.sculptFullness * 100).rounded())) %")
+            StudioToggle(title: "Turn to the pointer", caption: "Each figure looks a little towards the pointer. A new minute spins in.", isOn: clock.sculptFollows)
+            StudioToggle(title: "Two colours", isOn: clock.sculptTwoColors)
+        }
+    }
+
+    private func sample(_ material: SculptMaterial) -> LockClockSettings {
+        var s = model.config.lockClock
+        s.sculptMaterial = material
+        s.weight = max(s.weight, 0.5)
+        return s
     }
 }
 
@@ -443,17 +496,20 @@ private struct ClockTextureSection: View {
 
     var body: some View {
         let settings = model.config.lockClock
+        // Figures with a body have a material instead; choosing a texture makes them flat again.
+        let current = settings.finish == .sculpted ? ClockTexture.none : settings.texture
         StudioCard(title: "Texture", caption: "Moves inside the digits only. It rests while Tact saves power.") {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 8), spacing: 8) {
                 ForEach(ClockTexture.allCases) { texture in
-                    TextureTile(texture: texture, selected: settings.texture == texture) {
+                    TextureTile(texture: texture, selected: current == texture) {
+                        if texture != .none, settings.finish == .sculpted { model.config.lockClock.finish = .solid }
                         model.config.lockClock.texture = texture
                     }
                 }
             }
-            Text(settings.texture.blurb)
+            Text(current.blurb)
                 .font(.system(size: 11)).foregroundStyle(.secondary)
-            if settings.texture != .none {
+            if current != .none {
                 HStack(spacing: 24) {
                     StudioSlider(title: "Strength", value: clock.textureStrength, low: "circle.lefthalf.filled", high: "circle.fill",
                                  valueText: "\(Int((settings.textureStrength * 100).rounded())) %")

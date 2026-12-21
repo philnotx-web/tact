@@ -41,12 +41,17 @@ struct WeatherWidget: View {
                 let look = WeatherService.describe(report.code, day: report.isDay)
                 Text(report.place).font(style.titleFont(13)).lineLimit(1)
                 Text(temp(report.temperature))
-                    .font(style.font(40, .medium))
+                    .font(style.font(36, .medium))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // The weather itself, modelled: clouds drift, rain falls.
+                    .overlay(alignment: .trailing) {
+                        SculptFormView(form: WeatherModel.form(look.symbol), look: WeatherModel.look(WeatherModel.form(look.symbol)), zoom: WeatherModel.zoom(WeatherModel.form(look.symbol)), fps: 20)
+                            .frame(width: 78, height: 78)
+                            .offset(x: 8, y: 12)
+                    }
                 Spacer(minLength: 0)
-                Image(systemName: look.symbol)
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 20))
                 Text(look.text).font(style.font(12, .medium))
                 if let today = report.days.first {
                     Text("H \(temp(today.high))  L \(temp(today.low))")
@@ -67,15 +72,13 @@ struct WeatherWidget: View {
         HStack(alignment: .top, spacing: 16) {
             small.frame(width: 150)
             if let report = weather.report {
-                VStack(spacing: 8) {
+                VStack(spacing: 4) {
                     ForEach(report.days.dropFirst().prefix(4)) { day in
                         HStack(spacing: 8) {
                             Text(Fmt.shortWeekday(day.date))
                                 .font(style.font(12, .medium))
                                 .frame(width: 34, alignment: .leading)
-                            Image(systemName: WeatherService.describe(day.code).symbol)
-                                .symbolRenderingMode(.multicolor)
-                                .frame(width: 22)
+                            WeatherPicture(symbol: WeatherService.describe(day.code).symbol, size: 28)
                             Spacer()
                             Text(temp(day.low)).foregroundStyle(.secondary)
                             Text(temp(day.high))
@@ -94,9 +97,7 @@ struct WeatherWidget: View {
     private func tile(_ side: CGFloat) -> some View {
         VStack(spacing: 2) {
             if let report = weather.report {
-                Image(systemName: WeatherService.describe(report.code, day: report.isDay).symbol)
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: side * 0.3))
+                WeatherPicture(symbol: WeatherService.describe(report.code, day: report.isDay).symbol, size: (side * 0.52).rounded())
                 Text(temp(report.temperature))
                     .font(style.font(side * 0.24, .semibold))
                     .monospacedDigit()
@@ -111,9 +112,7 @@ struct WeatherWidget: View {
         HStack(spacing: side * 0.14) {
             if let report = weather.report {
                 let look = WeatherService.describe(report.code, day: report.isDay)
-                Image(systemName: look.symbol)
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: side * 0.4))
+                WeatherPicture(symbol: look.symbol, size: (side * 0.72).rounded())
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(temp(report.temperature)) \(report.place)")
                         .font(style.titleFont(max(11, side * 0.22)))

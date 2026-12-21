@@ -79,6 +79,7 @@ struct WidgetContent: View {
         case .bigClock: BigClockWidget(widget: widget, form: form)
         case .habitat: HabitatWidget(widget: widget, form: form)
         case .wallClock: WallClockWidget(widget: widget, form: form)
+        case .sculpture: SculptureWidget(widget: widget, form: form)
         }
     }
 }
@@ -351,15 +352,28 @@ struct ProgressBarView: View {
     let progress: Double
     var height: CGFloat = 4
     var tint: Color = .primary
+    @Environment(\.tactStyle) private var style
 
     var body: some View {
         GeometryReader { geo in
             let clamped = CGFloat(min(max(progress, 0), 1))
-            ZStack(alignment: .leading) {
-                Capsule().fill(tint.opacity(0.18))
-                Capsule()
-                    .fill(tint.opacity(0.85))
-                    .frame(width: max(height, geo.size.width * clamped))
+            if style.isSculpted {
+                // A tube lying in a groove.
+                ZStack(alignment: .leading) {
+                    Capsule().fill(tint.opacity(0.14).shadow(.inner(color: .black.opacity(0.35), radius: height * 0.25, y: height * 0.18)))
+                    Capsule()
+                        .fill(tint
+                            .shadow(.inner(color: .white.opacity(0.55), radius: height * 0.18, y: height * 0.20))
+                            .shadow(.inner(color: .black.opacity(0.30), radius: height * 0.22, y: -height * 0.18)))
+                        .frame(width: max(height, geo.size.width * clamped))
+                }
+            } else {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(tint.opacity(0.18))
+                    Capsule()
+                        .fill(tint.opacity(0.85))
+                        .frame(width: max(height, geo.size.width * clamped))
+                }
             }
         }
         .frame(height: height)
@@ -376,10 +390,19 @@ struct RingView: View {
     var body: some View {
         let outline = ProgressOutline(kind: style.ringShape)
         ZStack {
-            outline.stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
+            if style.isSculpted {
+                outline.stroke(Color.primary.opacity(0.10).shadow(.inner(color: .black.opacity(0.40), radius: lineWidth * 0.2, y: lineWidth * 0.14)),
+                               style: StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
+            } else {
+                outline.stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
+            }
             outline
                 .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+                .stroke(style.isSculpted
+                        ? AnyShapeStyle(tint
+                            .shadow(.inner(color: .white.opacity(0.55), radius: lineWidth * 0.16, x: -lineWidth * 0.06, y: lineWidth * 0.16))
+                            .shadow(.inner(color: .black.opacity(0.32), radius: lineWidth * 0.2, x: lineWidth * 0.05, y: -lineWidth * 0.15)))
+                        : AnyShapeStyle(tint), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
         }
         .padding(lineWidth / 2)
     }

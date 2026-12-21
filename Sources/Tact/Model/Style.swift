@@ -67,6 +67,8 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
     case prism
     /// Apple's Liquid Glass: the wallpaper behind, frosted and lit at the rim.
     case liquid
+    /// A slab of mother-of-pearl with a round shoulder, modelled in 3D.
+    case nacre
 
     var id: String { rawValue }
     var title: String {
@@ -84,6 +86,7 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .noir: return "Noir"
         case .prism: return "Prism"
         case .liquid: return "Liquid"
+        case .nacre: return "Pearl"
         }
     }
     var symbol: String {
@@ -101,10 +104,11 @@ enum SurfaceMaterial: String, Codable, CaseIterable, Identifiable {
         case .noir: return "circle.lefthalf.filled"
         case .prism: return "rainbow"
         case .liquid: return "drop.halffull"
+        case .nacre: return "cube.fill"
         }
     }
     /// Materials that use the single color (solidColor).
-    var usesColor: Bool { [.solid, .paper, .metal, .lcd].contains(self) }
+    var usesColor: Bool { [.solid, .paper, .metal, .lcd, .nacre].contains(self) }
     /// Materials that use the two gradient colors.
     var usesGradient: Bool { self == .gradient || self == .live }
 }
@@ -167,6 +171,8 @@ enum IconStyle: String, Codable, CaseIterable, Identifiable {
     case crafted
     /// The same motifs cut from colored card and stacked in layers.
     case papercut
+    /// The app's own icon as a body: modelled from the picture, lit, and it turns.
+    case sculpted
 
     var id: String { rawValue }
     var title: String {
@@ -180,6 +186,7 @@ enum IconStyle: String, Codable, CaseIterable, Identifiable {
         case .backlit: return "Backlit"
         case .crafted: return "Crafted"
         case .papercut: return "Papercut"
+        case .sculpted: return "3D"
         }
     }
 
@@ -206,13 +213,14 @@ enum ItemLayout: String, Codable, CaseIterable, Identifiable {
 
 /// How the Dock shows that an app is running.
 enum IndicatorStyle: String, Codable, CaseIterable, Identifiable {
-    case dot, line, glow, none
+    case dot, line, glow, bead, none
     var id: String { rawValue }
     var title: String {
         switch self {
         case .dot: return "Dot"
         case .line: return "Line"
         case .glow: return "Glow"
+        case .bead: return "Bead"
         case .none: return "None"
         }
     }
@@ -463,7 +471,7 @@ struct ResolvedStyle: Equatable {
         case .auto: break
         }
         switch material {
-        case .solid, .paper, .metal:
+        case .solid, .paper, .metal, .nacre:
             return solidColor.luminance < 0.3 ? .dark : .light
         case .lcd:
             return .light
@@ -482,6 +490,9 @@ struct ResolvedStyle: Equatable {
         case .dark: return .dark
         }
     }
+
+    /// Rings, bars and wells are modelled to match the surface.
+    var isSculpted: Bool { material == .nacre }
 
     /// True when the system Liquid Glass material (macOS 26+) renders this style.
     var usesNativeGlass: Bool {
@@ -504,7 +515,37 @@ struct ThemePreset: Identifiable {
 
     /// Looks that differ in more than color: material, corners, icons, the running
     /// lights and how the items sit. Several after Linux docks.
-    static let all: [ThemePreset] = [macOS, vitrine, ghost, obsidian, prism, showroom, gallery, atelier, kraft, glyph, ember, shelf, nightfall, daylight, graphite, keys, cyber, aero, lcd]
+    static let all: [ThemePreset] = [macOS, pearl, abalone, vitrine, ghost, obsidian, prism, showroom, gallery, atelier, kraft, glyph, ember, shelf, nightfall, daylight, graphite, keys, cyber, aero, lcd]
+
+    /// Everything has a body: surfaces of mother-of-pearl, icons in relief, beads for running apps.
+    static let pearl: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .nacre
+        o.solidColor = RGBA(hex: 0xF7F4F2)
+        o.tone = .dark
+        o.roundness = 1.1
+        o.borderOpacity = 0
+        o.iconStyle = .sculpted
+        o.indicator = .bead
+        o.typeface = .rounded
+        o.spotColor = RGBA(hex: 0xF0603C)
+        return ThemePreset(id: "pearl", name: "Pearl", overrides: o)
+    }()
+
+    /// The dark side of the shell: blue-black that glows green and violet.
+    static let abalone: ThemePreset = {
+        var o = StyleOverrides()
+        o.material = .nacre
+        o.solidColor = RGBA(hex: 0x141924)
+        o.tone = .light
+        o.roundness = 1.1
+        o.borderOpacity = 0
+        o.iconStyle = .sculpted
+        o.indicator = .bead
+        o.typeface = .rounded
+        o.spotColor = RGBA(hex: 0x62E0C8)
+        return ThemePreset(id: "abalone", name: "Abalone", overrides: o)
+    }()
 
     /// Liquid Glass as Apple draws it: the wallpaper refracted, white type, rims that catch the light.
     static let vitrine: ThemePreset = {

@@ -16,6 +16,8 @@ final class DesktopBackdrop: ObservableObject {
         let frame: NSRect
         /// Blurred, brighter and more saturated: the inside of the glass.
         let frost: CGImage
+        /// The wallpaper itself at up to 2560 pixels, for what refracts it sharply.
+        var picture: CGImage?
         /// The subject of the picture on a clear background, if Vision found one.
         var subject: CGImage?
     }
@@ -95,7 +97,7 @@ final class DesktopBackdrop: ObservableObject {
         guard let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               let screen = place(picture, in: pixelSize, request: request) else { return nil }
         guard let frost = frost(screen, scale: request.scale) else { return nil }
-        return Layer(frame: request.frame, frost: frost, subject: subject(of: screen))
+        return Layer(frame: request.frame, frost: frost, picture: reduced(screen), subject: subject(of: screen))
     }
 
     /// Draws the picture the way macOS does on this screen: fill, fit, stretch or centered.
@@ -122,6 +124,17 @@ final class DesktopBackdrop: ObservableObject {
             rect = CGRect(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2, width: drawn.width, height: drawn.height)
         }
         context.draw(picture, in: rect)
+        return context.makeImage()
+    }
+
+    nonisolated private static func reduced(_ image: CGImage) -> CGImage? {
+        let k = min(1, 2560 / CGFloat(max(image.width, image.height)))
+        guard k < 1 else { return image }
+        let w = Int(CGFloat(image.width) * k), h = Int(CGFloat(image.height) * k)
+        guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         return context.makeImage()
     }
 

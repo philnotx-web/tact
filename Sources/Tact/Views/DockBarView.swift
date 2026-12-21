@@ -850,7 +850,7 @@ private struct BarAppIcon: View {
 
     var body: some View {
         let running = apps.isRunning(app)
-        DockIcon(image: apps.icon(for: app), key: app.bundleID ?? app.id, name: app.name, size: size)
+        DockIcon(image: apps.icon(for: app), key: app.bundleID ?? app.id, name: app.name, size: size, active: hovered, launching: launching)
             .itemBackdrop(style, size: size, inset: size * 0.1, appearance: model.appearance)
             .shelfReflection(style, size: size)
             .scaleEffect(pressed ? 0.9 : 1, anchor: .bottom)

@@ -124,6 +124,8 @@ extension View {
             self.background { NoirMaterial(shape: shape, prism: style.material == .prism) }
         case .liquid:
             self.background { LiquidGlass(shape: shape) }
+        case .nacre:
+            self.background { NacreMaterial(color: style.solidColor, radius: shape.cornerSize.height) }
         }
     }
 
@@ -190,7 +192,7 @@ extension View {
             self.grayscale(1).contrast(1.06)
         case .tinted:
             self.grayscale(1).contrast(1.15).colorMultiply(style.accentTint).brightness(0.05)
-        case .symbols, .round, .line, .backlit, .crafted, .papercut:
+        case .symbols, .round, .line, .backlit, .crafted, .papercut, .sculpted:
             // Drawn by `DockIcon` itself.
             self
         }
@@ -260,11 +262,18 @@ extension View {
                 .tactSurface(style, radius: radius, appearance: appearance, elevated: false)
         } else {
             self.background {
-                shape.fill(Color.primary.opacity(0.07))
+                if style.isSculpted {
+                    // Pressed into the surface: shade under the upper edge, light on the lower one.
+                    shape.fill(Color.primary.opacity(0.05)
+                        .shadow(.inner(color: .black.opacity(0.30), radius: 3, y: 1.5))
+                        .shadow(.inner(color: .white.opacity(0.35), radius: 0.8, y: -0.8)))
+                } else {
+                    shape.fill(Color.primary.opacity(0.07))
+                }
             }
             .clipShape(shape)
             .overlay {
-                shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                shape.strokeBorder(Color.primary.opacity(style.isSculpted ? 0 : 0.10), lineWidth: 0.5)
             }
         }
     }

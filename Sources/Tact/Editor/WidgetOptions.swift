@@ -156,6 +156,19 @@ struct WidgetOptionsSection: View {
                     Text("12-hour").tag(12)
                     Text("24-hour").tag(24)
                 }
+            case .sculpture:
+                Picker("Shape", selection: option(\.sculptForm, default: SculptForm.drop.rawValue)) {
+                    ForEach(SculptForm.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Picker("Material", selection: option(\.sculptMaterial, default: SculptMaterial.nacre.rawValue)) {
+                    ForEach(SculptMaterial.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                ColorPicker("Colour", selection: Binding(
+                    get: { (model.widget(id: widget.id)?.options.sculptColor ?? RGBA(hex: 0x161B26)).color },
+                    set: { value in model.updateWidget(widget.id) { $0.options.sculptColor = RGBA(NSColor(value)) } }
+                ), supportsOpacity: false)
+                Text("The drop beats while music plays. On the orrery the inner bead rides the hours, the next the minutes, the outer the seconds.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
             case .nextEvent, .battery, .unread, .system:
                 EmptyView()
             }
@@ -178,6 +191,7 @@ extension WidgetOptionsSection {
         guard widget.surface == .desktop else { return size.title(on: widget.surface) }
         switch widget.kind {
         case .turntable: return size == .small ? "Record" : "Deck (large)"
+        case .sculpture: return size == .small ? "Small" : "Large"
         case .bigClock, .wallClock: return size == .small ? "Large" : "Huge"
         default: return size.title(on: widget.surface)
         }

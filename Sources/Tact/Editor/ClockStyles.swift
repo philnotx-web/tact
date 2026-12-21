@@ -134,6 +134,8 @@ struct ClockStylesSection: View {
         guard c.font == s.font, c.finish == s.finish, abs(c.weight - s.weight) < 0.01, abs(c.width - s.width) < 0.01 else { return false }
         switch s.finish {
         case .solid: return c.color.hexValue == s.color.hexValue
+        case .sculpted: return c.sculptMaterial == s.sculptMaterial && c.sculptTwoColors == s.sculptTwoColors
+            && (s.sculptTwoColors ? c.gradientStart.hexValue == s.gradientStart.hexValue : c.color.hexValue == s.color.hexValue)
         case .gradient: return c.gradientStart.hexValue == s.gradientStart.hexValue && c.gradientEnd.hexValue == s.gradientEnd.hexValue
         default: return true
         }
@@ -152,6 +154,10 @@ struct ClockStylesSection: View {
                 text.foregroundStyle(s.gradient)
             case .vibrant:
                 text.foregroundStyle(LockClockFace.vibrant(from: wallpaper.averageColor)).blendMode(.plusLighter)
+            case .sculpted:
+                if let image = SculptSample.image(s.numerals.convert("9:41"), settings: s, size: CGSize(width: 92, height: 42)) {
+                    Image(decorative: image, scale: 2)
+                }
             }
         }
         .lineLimit(1)

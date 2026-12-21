@@ -161,7 +161,7 @@ enum CompactText {
         case .unread:
             let total = BadgeService.shared.badges.compactMap(\.count).reduce(0, +)
             text = total > 0 ? "\(total)" : ""
-        case .equalizer, .clipboard, .habitat:
+        case .equalizer, .clipboard, .habitat, .sculpture:
             text = ""
         case .weather:
             if let report = WeatherService.shared.report {

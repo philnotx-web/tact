@@ -64,7 +64,14 @@ struct LockClockFace: View {
         case .solid: return AnyShapeStyle(settings.color.color)
         case .gradient: return AnyShapeStyle(settings.gradient)
         case .vibrant: return AnyShapeStyle(vibrant)
+        case .sculpted: return nil
         }
+    }
+
+    /// Where the line of the time begins, below the date.
+    private var timeTop: CGFloat {
+        guard settings.date != .none else { return settings.padding }
+        return settings.padding + ceil(("Wednesday" as NSString).size(withAttributes: [.font: settings.lineFont]).height)
     }
 
     var body: some View {
@@ -72,7 +79,7 @@ struct LockClockFace: View {
         // Soft edges: the digits melt a little into the wallpaper.
         let soft = size * 0.016 * settings.softness
         ZStack {
-            if settings.dimension, let bloom {
+            if settings.dimension, settings.finish != .sculpted, let bloom {
                 layout(time: bloom, lines: nil)
                     .blur(radius: size * 0.05)
                     .opacity(0.4 * (settings.finish == .glass ? 1 : settings.opacity))
@@ -118,8 +125,13 @@ struct LockClockFace: View {
                 }
                 .opacity(settings.opacity)
                 .blendMode(.plusLighter)
+            case .sculpted:
+                SculptClock(settings: settings, text: settings.time(date), top: timeTop, rect: rect, layer: layer)
+                    .frame(width: settings.layoutSize.width, height: settings.layoutSize.height)
+                layout(time: nil, lines: AnyShapeStyle(Color.white.opacity(0.94)))
+                    .shadow(color: Color.black.opacity(0.35), radius: settings.lineSize * 0.3, y: 1)
             }
-            if settings.texture != .none {
+            if settings.texture != .none, settings.finish != .sculpted {
                 let strength = settings.textureStrength * (settings.finish == .glass || settings.texture.isOverlay ? 1 : settings.opacity)
                 // The texture lives in the digits only: they cut it out.
                 ClockTextureLayer(texture: settings.texture, speed: settings.textureSpeed, animated: !power.reduced)
