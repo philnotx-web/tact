@@ -74,10 +74,18 @@ struct TurntableWidget: View {
                 volume: volume.volume,
                 onVolume: { VolumeService.shared.set($0) }
             )
-            .animation(.linear(duration: 1), value: Int(context.date.timeIntervalSince1970))
+            // The arm creeps on by itself, far too little per second to see. Animating that
+            // would redraw the deck with every frame of the screen, so only jumps glide.
+            .animation(.easeInOut(duration: 0.9), value: jumpKey(at: context.date))
             .animation(.easeInOut(duration: 0.9), value: playing)
             .animation(.easeInOut(duration: 1.1), value: trackKey)
         }
+    }
+
+    /// When the song must have begun, roughly: stays the same while it plays on, changes on a jump.
+    private func jumpKey(at date: Date) -> Int {
+        guard playing, let info = player.info else { return 0 }
+        return Int((date.timeIntervalSince1970 - info.elapsed(at: date)) / 4)
     }
 
     private var subtitle: String {

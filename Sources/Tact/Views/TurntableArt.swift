@@ -1041,6 +1041,8 @@ final class SpinningPictureView: NSView {
             turn.toValue = rampEnd - 2 * .pi
             turn.duration = 2 * .pi / Double(speed)
             turn.repeatCount = .infinity
+            // Smooth at this speed, and a 240 Hz screen need not redraw for it every time.
+            turn.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
             turn.beginTime = disc.convertTime(CACurrentMediaTime(), from: nil) + rampTime
             disc.add(turn, forKey: "turn")
             angle = now
