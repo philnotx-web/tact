@@ -40,8 +40,9 @@ final class SculptIcons: ObservableObject {
     }
 
     /// The icon turned; about two milliseconds.
-    func picture(_ body: Body, yaw: Float, pitch: Float) -> CGImage? {
-        Self.draw(body.field, body.art, body.halfExtent, body.top, turn: sculptTurn(yaw: yaw, pitch: pitch))
+    func picture(_ body: Body, _ pose: IconPose) -> CGImage? {
+        Self.draw(body.field, body.art, body.halfExtent, body.top,
+                  turn: sculptTurn(yaw: Float(pose.yaw), pitch: Float(pose.pitch), roll: Float(pose.roll)))
     }
 
     nonisolated private static func draw(_ field: MTLTexture, _ art: MTLTexture, _ half: SIMD2<Float>, _ top: Float, turn: simd_float3x3) -> CGImage? {
@@ -58,8 +59,8 @@ final class SculptIcons: ObservableObject {
     }
 }
 
-/// A Dock icon as a body. Under the pointer it turns once, as if picked up; while its app
-/// starts it spins.
+/// A Dock icon as a body. It moves under the pointer and while its app starts, in the
+/// ways picked in Studio → Dock.
 struct SculptDockIcon: View {
     let image: NSImage
     let key: String
@@ -67,9 +68,20 @@ struct SculptDockIcon: View {
     var active = false
     var launching = false
 
+    /// What is under way. Not observed: only the finished frames redraw the icon.
+    private final class Driver {
+        var task: Task<Void, Never>?
+        /// The pointer on the icon, -1…1 each way, and where the icon looks right now.
+        var aim: SIMD2<Double>?
+        var gaze = SIMD2<Double>.zero
+    }
+
     @ObservedObject private var icons = SculptIcons.shared
     @State private var frame: CGImage?
-    @State private var turning: Task<Void, Never>?
+    @State private var pose = IconPose()
+    @State private var driver = Driver()
+
+    private var settings: DockSettings { TactModel.shared.config.dock }
 
     var body: some View {
         let body = icons.body(for: key, icon: image)
@@ -81,35 +93,89 @@ struct SculptDockIcon: View {
             }
         }
         .frame(width: size, height: size)
+        .scaleEffect(x: 1 + pose.squash * 0.6, y: 1 - pose.squash, anchor: .bottom)
+        .offset(y: -pose.lift * size)
+        .onContinuousHover { phase in
+            guard let body, settings.hoverMotion == .tilt else { return }
+            switch phase {
+            case .active(let point):
+                let at = SIMD2(point.x / size, point.y / size) * 2 - 1
+                driver.aim = at.clamped(lowerBound: SIMD2(repeating: -1), upperBound: SIMD2(repeating: 1))
+            case .ended:
+                driver.aim = nil
+            }
+            follow(body)
+        }
         .onChange(of: active) { _, on in
-            guard on, !launching, let body else { return }
-            // Turns away, comes back past the middle and settles.
-            play(body, seconds: 0.75) { t in
-                let swing = sin(t * .pi * 2) * exp(-t * 2.6)
-                return (Float(swing) * 0.85, Float(sin(t * .pi)) * -0.14)
+            guard let body else { return }
+            let motion = settings.hoverMotion
+            if on {
+                if !launching, motion != .tilt || driver.aim == nil { play(motion, body) }
+            } else if motion == .tilt {
+                driver.aim = nil
+                follow(body)
             }
         }
         .onChange(of: launching) { _, on in
             guard on, let body else { return }
-            play(body, seconds: 1.1) { t in
-                let k = t * t * (3 - 2 * t)
-                return (Float(k) * 2 * .pi, Float(sin(t * .pi)) * 0.12)
+            play(settings.launchMotion, body)
+        }
+        .onDisappear {
+            driver.task?.cancel()
+        }
+    }
+
+    /// Plays a motion once, from rest to rest.
+    private func play(_ motion: IconMotion, _ body: SculptIcons.Body) {
+        guard motion != .off else { return }
+        driver.task?.cancel()
+        driver.gaze = .zero
+        driver.task = Task { @MainActor in
+            let start = CACurrentMediaTime()
+            while !Task.isCancelled {
+                let t = (CACurrentMediaTime() - start) / motion.seconds
+                // The pointer arrived while the icon was looking around by itself.
+                if t >= 1 || (motion == .tilt && driver.aim != nil) { break }
+                show(motion.pose(t), body)
+                try? await Task.sleep(nanoseconds: 16_000_000)
+            }
+            guard !Task.isCancelled else { return }
+            driver.task = nil
+            rest()
+            if driver.aim != nil { follow(body) }
+        }
+    }
+
+    /// Looks after the pointer, gliding, and back to the front when it has left.
+    private func follow(_ body: SculptIcons.Body) {
+        guard driver.task == nil else { return }
+        driver.task = Task { @MainActor in
+            var last = CACurrentMediaTime()
+            while !Task.isCancelled {
+                let now = CACurrentMediaTime(), aim = driver.aim ?? .zero
+                driver.gaze += (aim - driver.gaze) * (1 - exp(-min(now - last, 0.1) * 11))
+                last = now
+                let left = aim - driver.gaze
+                if abs(left.x) + abs(left.y) < 0.01 { break }
+                show(IconPose(yaw: driver.gaze.x * 0.55, pitch: driver.gaze.y * 0.45), body)
+                try? await Task.sleep(nanoseconds: 16_000_000)
+            }
+            guard !Task.isCancelled else { return }
+            driver.task = nil
+            if driver.aim == nil {
+                driver.gaze = .zero
+                rest()
             }
         }
     }
 
-    private func play(_ body: SculptIcons.Body, seconds: Double, _ pose: @escaping (Double) -> (Float, Float)) {
-        turning?.cancel()
-        turning = Task { @MainActor in
-            let start = CACurrentMediaTime()
-            while !Task.isCancelled {
-                let t = (CACurrentMediaTime() - start) / seconds
-                if t >= 1 { break }
-                let (yaw, pitch) = pose(t)
-                frame = icons.picture(body, yaw: yaw, pitch: pitch)
-                try? await Task.sleep(nanoseconds: 16_000_000)
-            }
-            if !Task.isCancelled { frame = nil }
-        }
+    private func show(_ next: IconPose, _ body: SculptIcons.Body) {
+        frame = icons.picture(body, next)
+        pose = next
+    }
+
+    private func rest() {
+        frame = nil
+        pose = IconPose()
     }
 }

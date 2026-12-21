@@ -1025,7 +1025,7 @@ private struct BarTrashIcon: View {
     @State private var dropTargeted = false
 
     var body: some View {
-        DockIcon(image: apps.trashIcon, key: apps.trashIsFull ? "trash.full" : "trash", name: "Trash", size: size)
+        DockIcon(image: apps.trashIcon, key: apps.trashIsFull ? "trash.full" : "trash", name: "Trash", size: size, active: hovered)
             .itemBackdrop(style, size: size, inset: size * 0.1, appearance: model.appearance)
             .shelfReflection(style, size: size)
             .modifier(BarMagnify(active: (hovered && magnify) || dropTargeted, scale: BarMetrics.magnification))
@@ -1381,7 +1381,7 @@ private struct BarStackIcon: View {
     @Environment(\.tactStyle) private var style
 
     var body: some View {
-        DockIcon(image: Self.folderIcon, key: "downloads", name: "Downloads", size: size)
+        DockIcon(image: Self.folderIcon, key: "downloads", name: "Downloads", size: size, active: hovered)
             .itemBackdrop(style, size: size, inset: size * 0.1, appearance: model.appearance)
             .shelfReflection(style, size: size)
             .modifier(BarMagnify(active: (hovered && magnify) || dragging, scale: BarMetrics.magnification))

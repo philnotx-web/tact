@@ -331,6 +331,7 @@ struct DockPage: View {
                     .controlSize(.small)
                 }
             }
+            IconMotionCard()
             StudioCard(title: "Quit", caption: "How an app's icon leaves the Dock when you quit it.") {
                 ChipPicker(options: QuitAnimation.allCases.map { .init(value: $0, title: $0.title, symbol: $0.symbol) },
                            selection: dock.quitAnimation)
@@ -684,6 +685,81 @@ private struct LabeledChips<Content: View>: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 72, alignment: .leading)
             content
+        }
+    }
+}
+
+/// How the 3D icons move, with a few of your own to try it on.
+private struct IconMotionCard: View {
+    @EnvironmentObject private var model: TactModel
+    @EnvironmentObject private var apps: DockAppsService
+
+    private var icons: [DockApp] {
+        Array(apps.slots.compactMap { slot -> DockApp? in
+            if case .app(let app) = slot { return app }
+            return nil
+        }.prefix(5))
+    }
+
+    var body: some View {
+        let dock = $model.config.dock
+        let scope = StyleScope.segment(.dock)
+        if model.style(for: .dock).iconStyle == .sculpted {
+            StudioCard(title: "3D Icons", caption: "How the icons move. Point at one here to try it.") {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 18) {
+                        ForEach(Array(icons.enumerated()), id: \.element.id) { index, app in
+                            MotionSample(app: app, delay: Double(index) * 0.07)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.05)))
+                    LabeledChips(title: "Pointer") {
+                        ChipPicker(options: IconMotion.allCases.map { .init(value: $0, title: $0.title, symbol: $0.symbol) },
+                                   selection: dock.hoverMotion)
+                    }
+                    LabeledChips(title: "App starts") {
+                        ChipPicker(options: IconMotion.forLaunch.map { .init(value: $0, title: $0.title, symbol: $0.symbol) },
+                                   selection: dock.launchMotion)
+                    }
+                }
+            }
+        } else {
+            StudioCard(title: "3D Icons", caption: "Every app's own icon as a body that moves under the pointer and when its app starts.") {
+                Button("Use 3D Icons") {
+                    var look = model.overrides(for: scope)
+                    look.iconStyle = .sculpted
+                    model.setOverrides(look, for: scope)
+                }
+            }
+        }
+    }
+}
+
+/// One icon that plays a motion when it is picked, and answers the pointer like in the Dock.
+private struct MotionSample: View {
+    let app: DockApp
+    let delay: Double
+    @EnvironmentObject private var model: TactModel
+    @EnvironmentObject private var apps: DockAppsService
+    @State private var hovered = false
+    @State private var shown = false
+    @State private var launching = false
+
+    var body: some View {
+        SculptDockIcon(image: apps.icon(for: app), key: app.bundleID ?? app.id, size: 56,
+                       active: hovered || shown, launching: launching)
+            .onHover { hovered = $0 }
+            .onChange(of: model.config.dock.hoverMotion) { _, _ in pulse($shown) }
+            .onChange(of: model.config.dock.launchMotion) { _, _ in pulse($launching) }
+            .help(app.name)
+    }
+
+    private func pulse(_ flag: Binding<Bool>) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            flag.wrappedValue = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { flag.wrappedValue = false }
         }
     }
 }

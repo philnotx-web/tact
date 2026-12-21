@@ -75,7 +75,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
     /// Words the search finds this page by.
     var keywords: String {
         switch self {
-        case .dock: return "apps trash downloads bar shelf size magnify presets running hide"
+        case .dock: return "apps trash downloads bar shelf size magnify presets running hide 3d icons animation motion hover launch spin"
         case .desktop: return "widgets snap lock arrange"
         case .menuBar: return "status items text length"
         case .clock: return "lock screen time font weight numerals depth glass date"

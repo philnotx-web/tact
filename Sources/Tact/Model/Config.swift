@@ -130,6 +130,9 @@ struct DockSettings: Codable, Equatable {
     var barAnimation: BarAnimation = .slide
     /// How an app's icon goes away when the app quits.
     var quitAnimation: QuitAnimation = .dissolve
+    /// How icons in the 3D style move under the pointer and while their app starts.
+    var hoverMotion: IconMotion = .sway
+    var launchMotion: IconMotion = .spin
     /// ⌘0, ⌘1, ⌘2 place the front window above the Tact Dock.
     var snapShortcuts: Bool = true
     /// Dragging a window to a screen edge or corner snaps it there (above the Dock).
@@ -182,6 +185,8 @@ extension DockSettings {
         read(.keepWindowsClear, &keepWindowsClear)
         read(.barAnimation, &barAnimation)
         read(.quitAnimation, &quitAnimation)
+        read(.hoverMotion, &hoverMotion)
+        read(.launchMotion, &launchMotion)
         read(.snapShortcuts, &snapShortcuts)
         read(.edgeSnapping, &edgeSnapping)
         pinnedApps = try? c.decodeIfPresent([String].self, forKey: .pinnedApps)
