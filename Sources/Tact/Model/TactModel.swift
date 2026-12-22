@@ -118,6 +118,12 @@ final class TactModel: ObservableObject {
            let decoded = try? JSONDecoder().decode(TactConfig.self, from: data) {
             config = decoded
         } else {
+            // A file that can't be read is kept: the defaults would write over it.
+            if FileManager.default.fileExists(atPath: storageURL.path) {
+                let kept = directory.appendingPathComponent("config.unreadable.json")
+                try? FileManager.default.removeItem(at: kept)
+                try? FileManager.default.copyItem(at: storageURL, to: kept)
+            }
             config = TactConfig.makeDefault()
         }
         normalize()
