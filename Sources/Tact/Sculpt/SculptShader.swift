@@ -7,7 +7,10 @@
 ///
 /// Both stand in the same studio, so everything on the desktop shares one light.
 enum SculptShader {
-    static let source = """
+    static let source = common + bodies
+
+    /// The studio and the materials, shared with the scenes (`SculptStage`).
+    static let common = """
     #include <metal_stdlib>
     using namespace metal;
 
@@ -207,6 +210,10 @@ enum SculptShader {
         along = along * along * (3 - 2 * along);
         return mix(u.tintA.rgb, u.tintB.rgb, along);
     }
+
+    """
+
+    private static let bodies = """
 
     // MARK: Relief
 

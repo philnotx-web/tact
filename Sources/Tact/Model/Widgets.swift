@@ -113,7 +113,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .volume: return "The sound, as a slider, steps or a knob, and a volume for each app that plays."
         case .turntable: return "What plays, on a record that turns. The arm follows the song."
         case .bigClock: return "The time in tubes of light, big, right on your wallpaper."
-        case .habitat: return "A little pen seen from above where your pets live: cat, dog, bunny, chick and Claude."
+        case .habitat: return "A small meadow with a cottage where your pets live: cat, dog, bunny, chick and Claude."
         case .sculpture: return "A 3D object for your desk: a drop that beats with the music, a knot, or an orrery that tells the time."
         case .wallClock: return "The lock screen clock: tall glass figures behind the subject of your wallpaper."
         }
@@ -179,6 +179,8 @@ struct WidgetOptions: Codable, Equatable {
     var clockDate: Bool?
     /// Who lives in the pen (`PetKind`).
     var pets: [String]?
+    /// Pets: "model" (3D, default) or "pixel".
+    var petLook: String?
     /// Turntable: "widget" sits on the widget's surface (default), "noir" brings its own black plinth.
     var deckPlinth: String?
     /// Wallpaper clock: figures of Liquid Glass (else solid white).
@@ -213,9 +215,14 @@ struct WidgetInstance: Codable, Identifiable, Equatable {
 
 extension WidgetInstance {
     /// Drawn without the widget's surface behind it. The turntable sits on the surface
-    /// like every other widget, unless it has its own black plinth.
+    /// like every other widget, unless it has its own black plinth. The pets' pen is a
+    /// block of meadow of its own, unless it is drawn in pixels.
     var isFreestanding: Bool {
-        kind == .turntable ? options.deckPlinth == "noir" : kind.isFreestanding
+        switch kind {
+        case .turntable: return options.deckPlinth == "noir"
+        case .habitat: return options.petLook != "pixel"
+        default: return kind.isFreestanding
+        }
     }
 
     /// Size of the widget body on the desktop.

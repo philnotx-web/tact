@@ -493,6 +493,15 @@ struct ResolvedStyle: Equatable {
 
     /// Rings, bars and wells are modelled to match the surface.
     var isSculpted: Bool { material == .nacre }
+    /// How far bars and rings stand out of the surface: fully on pearl, a little on surfaces
+    /// that are something you could touch, not at all on flat colour, paper and screens.
+    var relief: Double {
+        switch material {
+        case .nacre: return 1
+        case .solid, .gradient, .paper, .lcd, .ghost: return 0
+        default: return 0.6
+        }
+    }
 
     /// True when the system Liquid Glass material (macOS 26+) renders this style.
     var usesNativeGlass: Bool {

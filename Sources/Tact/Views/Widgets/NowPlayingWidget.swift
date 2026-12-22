@@ -40,8 +40,7 @@ struct NowPlayingWidget: View {
     private var small: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                ArtworkView(image: player.artwork, cornerRadius: 10)
-                    .frame(width: 64, height: 64)
+                CoverSlab(image: player.artwork, side: 64, cornerRadius: 10)
                 Spacer(minLength: 4)
                 PlaybackControls(size: 12, spacing: 0, showsSkip: false)
             }
@@ -63,8 +62,7 @@ struct NowPlayingWidget: View {
 
     private var medium: some View {
         HStack(spacing: 14) {
-            ArtworkView(image: player.artwork, cornerRadius: 12)
-                .frame(width: 132, height: 132)
+            CoverSlab(image: player.artwork, side: 132, cornerRadius: 12)
             VStack(alignment: .leading, spacing: 0) {
                 sourceLabel
                 Spacer(minLength: 4)
@@ -215,8 +213,7 @@ struct NowPlayingWidget: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ArtworkView(image: player.artwork, cornerRadius: 14)
-                .frame(width: Layout.cardWidth - 32, height: Layout.cardWidth - 32)
+            CoverSlab(image: player.artwork, side: Layout.cardWidth - 32, cornerRadius: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(style.titleFont(16))

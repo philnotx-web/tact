@@ -201,15 +201,13 @@ final class SculptEngine {
         /// A free form: middle and points per unit are in the uniforms.
         case form
         case slab
+        /// A scene that draws itself (`SculptStage`).
+        case stage((MTLCommandBuffer, MTLTexture) -> Void)
     }
 
     private func encode(_ subject: Subject, _ base: SculptUniforms, wall: MTLTexture?, to target: MTLTexture, in buffer: MTLCommandBuffer) {
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = target
-        pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].storeAction = .store
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        if case .stage(let draw) = subject { return draw(buffer, target) }
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: .onto(target)) else { return }
         func draw(_ state: MTLRenderPipelineState, _ u: SculptUniforms, field: MTLTexture? = nil, art: MTLTexture? = nil) {
             var u = u
             encoder.setRenderPipelineState(state)
@@ -221,6 +219,7 @@ final class SculptEngine {
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
         switch subject {
+        case .stage: break
         case .form: draw(form, base)
         case .slab: draw(slab, base)
         case .pieces(let pieces):

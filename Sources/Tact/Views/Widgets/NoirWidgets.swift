@@ -29,63 +29,39 @@ struct TurntableWidget: View {
         switch form {
         case .desktop:
             if widget.size == .small {
-                record(side: widget.desktopSize.width)
+                deck(.record, size: widget.desktopSize)
             } else {
-                deck(size: widget.desktopSize, compact: false)
+                deck(widget.options.deckPlinth == "noir" ? .console : .surface, size: widget.desktopSize)
             }
         case .tile(let side):
             tile(side)
         case .card:
-            deck(size: CGSize(width: Layout.cardWidth, height: 240), compact: false)
-                .padding(.vertical, 2)
+            deck(.surface, size: CGSize(width: Layout.cardWidth, height: Layout.cardWidth))
         }
     }
 
-    private func deck(size: CGSize, compact: Bool) -> some View {
-        let layout = DeckLayout(size: size, compact: compact)
-        // Once a second is enough for the arm and the clock in the display.
-        return TimelineView(.periodic(from: .now, by: 1)) { context in
-            let info = player.info
-            let progress = info?.progress(at: context.date) ?? 0
-            let arm = hasTrack ? layout.playAngle(progress: progress) : layout.restAngle
-            let picture = RecordPicture.image(
-                diameter: layout.recordDiameter, artwork: hasTrack ? player.artwork : nil, kind: record,
-                finish: finish, labelRadius: layout.labelRadius
-            )
-            TurntableArt(
-                size: size,
-                compact: compact,
-                plinth: widget.options.deckPlinth == "noir",
-                artwork: hasTrack ? player.artwork : nil,
-                record: record,
-                finish: finish,
-                spot: spot,
-                turning: AnyView(SpinningPicture(image: picture, spinning: playing && !power.reduced)),
-                arm: arm,
-                lift: hasTrack && !playing ? 1 : 0,
-                playing: playing,
-                title: info?.title ?? "",
-                artist: subtitle,
-                time: info.map { Fmt.duration($0.elapsed(at: context.date)) } ?? "",
-                hasTrack: hasTrack,
-                onToggle: { player.togglePlayPause() },
-                onPrevious: { player.previous() },
-                onNext: { player.next() },
-                volume: volume.volume,
-                onVolume: { VolumeService.shared.set($0) }
-            )
-            // The arm creeps on by itself, far too little per second to see. Animating that
-            // would redraw the deck with every frame of the screen, so only jumps glide.
-            .animation(.easeInOut(duration: 0.9), value: jumpKey(at: context.date))
-            .animation(.easeInOut(duration: 0.9), value: playing)
-            .animation(.easeInOut(duration: 1.1), value: trackKey)
-        }
-    }
-
-    /// When the song must have begun, roughly: stays the same while it plays on, changes on a jump.
-    private func jumpKey(at date: Date) -> Int {
-        guard playing, let info = player.info else { return 0 }
-        return Int((date.timeIntervalSince1970 - info.elapsed(at: date)) / 4)
+    private func deck(_ shape: DeckPlan.Shape, size: CGSize) -> some View {
+        let info = player.info
+        return TurntableModel(
+            // A console of its own throws a shadow on the desk, past the widget's edge.
+            plan: DeckPlan(shape: shape, size: size, margin: shape == .console ? Layout.panelMargin : 0),
+            finish: DeckFinish(index: finish == .graphite ? 0 : finish == .prism ? 1 : 2,
+                               spot: SculptLook.linear(RGBA(NSColor(spot)).simd), picture: record == .picture),
+            spot: spot,
+            artwork: hasTrack ? player.artwork : nil,
+            playing: playing,
+            hasTrack: hasTrack,
+            title: info?.title ?? "",
+            artist: subtitle,
+            trackKey: trackKey,
+            progress: { player.info?.progress(at: $0) ?? 0 },
+            elapsed: { date in player.info.map { Fmt.duration($0.elapsed(at: date)) } ?? "" },
+            volume: volume.volume,
+            onToggle: { player.togglePlayPause() },
+            onPrevious: { player.previous() },
+            onNext: { player.next() },
+            onVolume: { VolumeService.shared.set($0) }
+        )
     }
 
     private var subtitle: String {
@@ -95,39 +71,12 @@ struct TurntableWidget: View {
         return player.appName
     }
 
-    /// The small widget: the record alone, turning on the widget. A click plays or pauses.
-    private func record(side: CGFloat) -> some View {
-        let d = side - 26
-        let picture = RecordPicture.image(
-            diameter: d, artwork: hasTrack ? player.artwork : nil, kind: record, finish: finish,
-            labelRadius: d * 0.5 * (record == .black ? 0.4 : 0.36), rim: false
-        )
-        return ZStack {
-            SpinningPicture(image: picture, spinning: playing && !power.reduced)
-                .frame(width: RecordPicture.side(d), height: RecordPicture.side(d))
-            Circle()
-                .fill(Color(white: 0.85))
-                .frame(width: 6, height: 6)
-                .shadow(color: .black.opacity(0.5), radius: 0.5, y: 0.5)
-            if !playing {
-                Image(systemName: hasTrack ? "play.fill" : "music.note")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Color.white)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Color.black.opacity(0.45)))
-            }
-        }
-        .frame(width: side, height: side)
-        .contentShape(Rectangle())
-        .onTapGesture { player.togglePlayPause() }
-    }
-
     /// In the Dock: just the record, turning.
     private func tile(_ side: CGFloat) -> some View {
         let d = side * 0.9
         let picture = RecordPicture.image(
-            diameter: d, artwork: hasTrack ? player.artwork : nil, kind: record, finish: finish,
-            labelRadius: d * 0.5 * (record == .black ? 0.42 : 0.36), rim: false
+            diameter: d, artwork: hasTrack ? player.artwork : nil, kind: record,
+            labelRadius: d * 0.5 * (record == .black ? 0.42 : 0.36)
         )
         return ZStack {
             SpinningPicture(image: picture, spinning: playing && !power.reduced)

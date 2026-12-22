@@ -99,7 +99,9 @@ class SculptLayerView: NSView {
     private var presenter: SculptPresenter?
     private var pixels = CGSize.zero
     /// Frames per second while moving. The screen may run at 240; a slow turn needs 30.
-    var fps: Double = 30
+    var fps: Double = 30 {
+        didSet { if fps != oldValue, timer != nil { rest(); wake() } }
+    }
     /// Turns to the pointer.
     var follows = false { didSet { if follows != oldValue { watch() } } }
     /// Set by SwiftUI when windows cover the widget.

@@ -7,7 +7,10 @@ enum EqualizerStyle: String, Codable, CaseIterable, Identifiable {
     /// A backlit amber LCD, like stole.cc.
     case lcd
     /// The visualizers of stole.cc's terminal, in the cover's colours.
-    case bars, ring, waves, orb, terrain, ascii
+    case bars
+    /// Columns of coloured glass on a polished floor, a 3D model (`MeterView`).
+    case columns
+    case ring, waves, orb, terrain, ascii
 
     var id: String { rawValue }
 
@@ -16,6 +19,7 @@ enum EqualizerStyle: String, Codable, CaseIterable, Identifiable {
         case .glass: return "Glass"
         case .lcd: return "LCD"
         case .bars: return "Bars"
+        case .columns: return "3D"
         case .ring: return "Ring"
         case .waves: return "Waves"
         case .orb: return "Orb"

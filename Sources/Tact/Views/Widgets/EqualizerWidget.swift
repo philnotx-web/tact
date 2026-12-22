@@ -89,8 +89,18 @@ struct EqualizerWidget: View {
 
     @State private var box = VisualizerBox()
 
-    /// One of stole.cc's visualizers, in the colours of the cover.
+    @ViewBuilder
     private var visualizer: some View {
+        if eqStyle == .columns {
+            MeterView(playing: playing, live: useLive, still: preview, covered: !visible,
+                      palette: CoverColors.palette(of: player.info != nil ? player.artwork : nil))
+        } else {
+            drawn
+        }
+    }
+
+    /// One of stole.cc's visualizers, in the colours of the cover.
+    private var drawn: some View {
         let paused = preview || power.reduced || !visible || (!playing && !settling)
         let look = eqStyle
         return TimelineView(.animation(minimumInterval: 1 / 24, paused: paused)) { context in

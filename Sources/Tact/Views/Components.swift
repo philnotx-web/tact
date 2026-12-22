@@ -357,14 +357,15 @@ struct ProgressBarView: View {
     var body: some View {
         GeometryReader { geo in
             let clamped = CGFloat(min(max(progress, 0), 1))
-            if style.isSculpted {
+            let k = style.relief
+            if k > 0 {
                 // A tube lying in a groove.
                 ZStack(alignment: .leading) {
-                    Capsule().fill(tint.opacity(0.14).shadow(.inner(color: .black.opacity(0.35), radius: height * 0.25, y: height * 0.18)))
+                    Capsule().fill(tint.opacity(0.14).shadow(.inner(color: .black.opacity(0.35 * k), radius: height * 0.25, y: height * 0.18)))
                     Capsule()
                         .fill(tint
-                            .shadow(.inner(color: .white.opacity(0.55), radius: height * 0.18, y: height * 0.20))
-                            .shadow(.inner(color: .black.opacity(0.30), radius: height * 0.22, y: -height * 0.18)))
+                            .shadow(.inner(color: .white.opacity(0.55 * k), radius: height * 0.18, y: height * 0.20))
+                            .shadow(.inner(color: .black.opacity(0.30 * k), radius: height * 0.22, y: -height * 0.18)))
                         .frame(width: max(height, geo.size.width * clamped))
                 }
             } else {
@@ -389,19 +390,20 @@ struct RingView: View {
 
     var body: some View {
         let outline = ProgressOutline(kind: style.ringShape)
+        let k = style.relief
         ZStack {
-            if style.isSculpted {
-                outline.stroke(Color.primary.opacity(0.10).shadow(.inner(color: .black.opacity(0.40), radius: lineWidth * 0.2, y: lineWidth * 0.14)),
+            if k > 0 {
+                outline.stroke(Color.primary.opacity(0.10).shadow(.inner(color: .black.opacity(0.40 * k), radius: lineWidth * 0.2, y: lineWidth * 0.14)),
                                style: StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
             } else {
                 outline.stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
             }
             outline
                 .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
-                .stroke(style.isSculpted
+                .stroke(k > 0
                         ? AnyShapeStyle(tint
-                            .shadow(.inner(color: .white.opacity(0.55), radius: lineWidth * 0.16, x: -lineWidth * 0.06, y: lineWidth * 0.16))
-                            .shadow(.inner(color: .black.opacity(0.32), radius: lineWidth * 0.2, x: lineWidth * 0.05, y: -lineWidth * 0.15)))
+                            .shadow(.inner(color: .white.opacity(0.55 * k), radius: lineWidth * 0.16, x: -lineWidth * 0.06, y: lineWidth * 0.16))
+                            .shadow(.inner(color: .black.opacity(0.32 * k), radius: lineWidth * 0.2, x: lineWidth * 0.05, y: -lineWidth * 0.15)))
                         : AnyShapeStyle(tint), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
         }
         .padding(lineWidth / 2)

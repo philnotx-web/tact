@@ -3,13 +3,13 @@ import AppKit
 
 // MARK: - Widget
 
+/// The pets' pen: a small 3D world (`PenView`), or drawn in pixels like an old game.
 struct HabitatWidget: View {
     let widget: WidgetInstance
     let form: WidgetForm
 
     @EnvironmentObject private var model: TactModel
     @StateObject private var sim = HabitatSim()
-    @ObservedObject private var power = PowerState.shared
     @Environment(\.tactStyle) private var style
     @Environment(\.surfaceVisible) private var visible
 
@@ -25,7 +25,29 @@ struct HabitatWidget: View {
         size == .small ? (54, 54) : (114, 54)
     }
 
+    private var isPixel: Bool { widget.options.petLook == "pixel" }
+
     var body: some View {
+        if isPixel { pixels } else { model3D }
+    }
+
+    @ViewBuilder
+    private var model3D: some View {
+        let coat = model.config.gadgets.catCoat
+        switch form {
+        case .desktop:
+            PenView(kinds: kinds, coat: coat, size: widget.desktopSize, margin: Layout.panelMargin)
+                .id(widget.size)
+        case .tile(let side):
+            PetPortrait(kind: kinds[0], coat: coat, side: side)
+        case .card:
+            PenView(kinds: kinds, coat: coat, size: CGSize(width: Layout.cardWidth - 16, height: 150), margin: 8)
+                .padding(8)
+        }
+    }
+
+    @ViewBuilder
+    private var pixels: some View {
         switch form {
         case .desktop:
             let pen = Self.pen(widget.size)
@@ -90,7 +112,7 @@ struct HabitatWidget: View {
         }
     }
 
-    /// In the Dock: the first pet, looking at you, on a patch of meadow.
+    /// In the Dock, in pixels: the first pet, looking at you, on a patch of meadow.
     private func tile(_ side: CGFloat) -> some View {
         ZStack {
             RadialGradient(colors: [Color(red: 0.47, green: 0.7, blue: 0.35), Color(red: 0.36, green: 0.57, blue: 0.26)],

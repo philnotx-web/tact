@@ -107,15 +107,19 @@ struct WidgetOptionsSection: View {
                     Button("All Apps to Full Volume") { AppVolumeService.shared.resetAll() }
                 }
             case .turntable:
-                Picker("Plinth", selection: option(\.deckPlinth, default: "widget")) {
+                Picker("Stands on", selection: option(\.deckPlinth, default: "widget")) {
                     Text("Like my widgets").tag("widget")
-                    Text("Black (Noir)").tag("noir")
+                    Text("Its own case").tag("noir")
                 }
                 finishPicker
                 Picker("Record", selection: option(\.recordKind, default: RecordKind.black.rawValue)) {
                     ForEach(RecordKind.allCases) { Text($0.title).tag($0.rawValue) }
                 }
             case .habitat:
+                Picker("Look", selection: option(\.petLook, default: "model")) {
+                    Text("3D").tag("model")
+                    Text("Pixel").tag("pixel")
+                }
                 ForEach(PetKind.allCases) { pet in
                     Toggle(pet.title, isOn: Binding(
                         get: { (model.widget(id: widget.id)?.options.pets ?? ["cat", "claude"]).contains(pet.rawValue) },
@@ -129,7 +133,7 @@ struct WidgetOptionsSection: View {
                         }
                     ))
                 }
-                Text("Up to four. The cat wears the coat from Studio → Desktop → Pixel Cat.")
+                Text("Up to four. Click a pet to pet it, the ball to kick it, the lawn to call everyone. The cat wears the coat from Studio → Desktop → Pixel Cat.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             case .wallClock:
                 Toggle("Figures of glass", isOn: option(\.wallGlass, default: true))
