@@ -165,7 +165,7 @@ private struct FontsSettings: View {
     }
 
     private func select(_ choice: FontChoice) {
-        model.config.globalStyle.typeface = choice == .system ? nil : choice
+        model.change(.global, \.typeface, to: choice == .system ? nil : choice)
     }
 
     private func importFonts() {
@@ -185,7 +185,7 @@ private struct FontsSettings: View {
                 importError = "Couldn't import \(url.lastPathComponent)."
             }
         }
-        if let lastFamily { model.config.globalStyle.typeface = .family(lastFamily) }
+        if let lastFamily { model.change(.global, \.typeface, to: .family(lastFamily)) }
     }
 
     private func remove(_ font: ImportedFont) {

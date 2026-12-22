@@ -548,22 +548,22 @@ struct LookPage: View {
     private func field<Value>(_ keyPath: WritableKeyPath<StyleOverrides, Value?>) -> Binding<Value?> {
         Binding(
             get: { model.overrides(for: scope)[keyPath: keyPath] },
-            set: { value in
-                var o = model.overrides(for: scope)
-                o[keyPath: keyPath] = value
-                model.setOverrides(o, for: scope)
-            }
+            set: { model.change(scope, keyPath, to: $0) }
         )
     }
 
     var body: some View {
         let resolved = model.resolvedStyle(for: scope)
-        StudioCard(title: "Change the look of") {
+        // A place with a look of its own: worth knowing before it is dressed over.
+        let differs = scope == .global && model.hasOwnStyles
+        StudioCard(title: "Change the look of", caption: scope == .global
+            ? "What you pick here goes everywhere: the Dock, the desktop, the menu bar and every widget."
+            : "What you pick here stays here until you change Everything.") {
             HStack(alignment: .center) {
                 ChipPicker(options: scopeOptions, selection: $state.lookScope)
                 Spacer()
-                if !model.overrides(for: scope).isEmpty {
-                    Button("Reset") { model.setOverrides(StyleOverrides(), for: scope) }
+                if differs || !model.overrides(for: scope).isEmpty {
+                    Button("Reset") { model.dress(scope, in: StyleOverrides()) }
                         .controlSize(.small)
                 }
             }
@@ -572,8 +572,8 @@ struct LookPage: View {
         StudioCard(title: "Themes", caption: "Pick one as a starting point, then change any detail below.") {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                 ForEach(ThemePreset.all) { preset in
-                    ThemeSwatch(preset: preset, selected: model.overrides(for: scope) == preset.overrides) {
-                        model.setOverrides(preset.overrides, for: scope)
+                    ThemeSwatch(preset: preset, selected: !differs && model.scope(scope, wears: preset)) {
+                        withAnimation(.snappy(duration: 0.35)) { model.dress(scope, in: preset) }
                     }
                 }
             }
@@ -606,10 +606,13 @@ struct LookPage: View {
                     SwatchRow(title: "Tint", color: Binding(
                         get: { resolved.tintMode == .off ? nil : resolved.tintColor },
                         set: { value in
-                            var o = model.overrides(for: scope)
-                            o.tintMode = value == nil ? .off : .color
-                            o.tintColor = value
-                            model.setOverrides(o, for: scope)
+                            model.change(scope, {
+                                $0.tintMode = value == nil ? .off : .color
+                                $0.tintColor = value
+                            }, clearing: {
+                                $0.tintMode = nil
+                                $0.tintColor = nil
+                            })
                         }
                     ), wallpaper: wallpaper.averageColor, allowsNone: true)
                 }
@@ -1169,11 +1172,15 @@ struct WallpaperPage: View {
 
     private func matchLook() {
         guard let color = wallpaper.averageColor else { return }
-        var o = model.config.globalStyle
-        o.tintMode = .color
-        o.tintColor = color
-        o.spotColor = color.shifted(0.35)
-        model.config.globalStyle = o
+        model.change(.global, {
+            $0.tintMode = .color
+            $0.tintColor = color
+            $0.spotColor = color.shifted(0.35)
+        }, clearing: {
+            $0.tintMode = nil
+            $0.tintColor = nil
+            $0.spotColor = nil
+        })
     }
 }
 

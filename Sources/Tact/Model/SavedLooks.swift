@@ -55,7 +55,8 @@ extension TactModel {
 
     /// Whether a scope looks exactly like a saved look right now.
     func scope(_ scope: StyleScope, matches look: SavedLook) -> Bool {
-        look.style.applied(to: inheritedStyle(for: scope)) == resolvedStyle(for: scope)
+        if scope == .global, hasOwnStyles { return false }
+        return look.style.applied(to: inheritedStyle(for: scope)) == resolvedStyle(for: scope)
     }
 
     /// Keeps the look of a scope as it is now, under a name.
@@ -90,7 +91,7 @@ extension TactModel {
     func applyLook(_ id: UUID, to scope: StyleScope) {
         guard let look = config.savedLooks.first(where: { $0.id == id }) else { return }
         withAnimation(.snappy(duration: 0.35)) {
-            setOverrides(look.style, for: scope)
+            dress(scope, in: look.style)
         }
     }
 

@@ -408,6 +408,51 @@ final class TactModel: ObservableObject {
         }
     }
 
+    /// Dresses a scope in a whole look. "Everything" means it: the Dock, the desktop, the
+    /// menu bar and single widgets give up looks of their own.
+    func dress(_ scope: StyleScope, in look: StyleOverrides) {
+        guard scope == .global else { return setOverrides(look, for: scope) }
+        var c = config
+        c.globalStyle = look
+        c.eachOwnStyle { $0 = StyleOverrides() }
+        config = c
+    }
+
+    /// Under "Everything" a theme is the base. A single place takes it with every setting,
+    /// so nothing of the common look shows through, and "macOS" can be picked there too.
+    func dress(_ scope: StyleScope, in preset: ThemePreset) {
+        dress(scope, in: scope == .global ? preset.overrides : StyleOverrides(preset.resolved))
+    }
+
+    /// Whether a scope shows a theme just as it is, picked there or taken from above.
+    func scope(_ scope: StyleScope, wears preset: ThemePreset) -> Bool {
+        StyleOverrides(preset.resolved).applied(to: inheritedStyle(for: scope)) == resolvedStyle(for: scope)
+    }
+
+    /// Changes single settings of a scope. Under "Everything" they reach every place, also
+    /// where another value was picked; all other settings of those places stay.
+    func change(_ scope: StyleScope, _ edits: (inout StyleOverrides) -> Void, clearing: (inout StyleOverrides) -> Void) {
+        var o = overrides(for: scope)
+        edits(&o)
+        guard scope == .global else { return setOverrides(o, for: scope) }
+        var c = config
+        c.globalStyle = o
+        c.eachOwnStyle(clearing)
+        config = c
+    }
+
+    func change<Value>(_ scope: StyleScope, _ field: WritableKeyPath<StyleOverrides, Value?>, to value: Value?) {
+        change(scope, { $0[keyPath: field] = value }, clearing: { $0[keyPath: field] = nil })
+    }
+
+    /// Whether some place looks different from "Everything".
+    var hasOwnStyles: Bool {
+        var found = false
+        var c = config
+        c.eachOwnStyle { if !$0.isEmpty { found = true } }
+        return found
+    }
+
     func setOverrides(_ overrides: StyleOverrides, for scope: StyleScope) {
         switch scope {
         case .global:
@@ -452,15 +497,7 @@ final class TactModel: ObservableObject {
     }
 
     func resetAllStyles() {
-        var c = config
-        c.globalStyle = StyleOverrides()
-        c.segmentStyles = SegmentStyles()
-        for s in c.scenes.indices {
-            for w in c.scenes[s].widgets.indices {
-                c.scenes[s].widgets[w].style = StyleOverrides()
-            }
-        }
-        config = c
+        dress(.global, in: StyleOverrides())
     }
 
     func resetEverything() {
@@ -472,7 +509,7 @@ final class TactModel: ObservableObject {
     // MARK: Themes
 
     func apply(_ preset: ThemePreset) {
-        config.globalStyle = preset.overrides
+        dress(.global, in: preset)
     }
 
     func makeThemeFile(name: String) -> ThemeFile {
@@ -538,5 +575,17 @@ final class TactModel: ObservableObject {
             headroom: config.dock.magnify ? (side * 0.12).rounded() : 0,
             widths: widths
         )
+    }
+}
+
+extension TactConfig {
+    /// Visits the looks below "Everything": the three places and every widget in every scene.
+    mutating func eachOwnStyle(_ visit: (inout StyleOverrides) -> Void) {
+        visit(&segmentStyles.dock)
+        visit(&segmentStyles.desktop)
+        visit(&segmentStyles.menuBar)
+        for s in scenes.indices {
+            for w in scenes[s].widgets.indices { visit(&scenes[s].widgets[w].style) }
+        }
     }
 }
