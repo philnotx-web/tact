@@ -110,7 +110,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clipboard: return "The last texts you copied, one click to copy again."
         case .fileShelf: return "Park files here and drag them out later."
         case .system: return "CPU, memory and network at a glance."
-        case .volume: return "The sound, as a slider, steps or a knob, and a volume for each app that plays."
+        case .volume: return "The sound, as a slider, a fader, a hi-fi knob, liquid, marbles and more, and a volume for each app that plays."
         case .turntable: return "What plays, on a record that turns. The arm follows the song."
         case .bigClock: return "The time in tubes of light, big, right on your wallpaper."
         case .habitat: return "A small meadow with a cottage where your pets live: cat, dog, bunny, chick and Claude."
@@ -163,8 +163,10 @@ struct WidgetOptions: Codable, Equatable {
     /// eur, usd, chf …
     var currency: String?
     var eqStyle: String?
-    /// slider, steps or knob (`VolumeStyle`).
+    /// slider, fader, hifi, liquid … (`VolumeStyle`).
     var volumeStyle: String?
+    /// The colours it runs through (`VolumeColour`); nil: the theme's.
+    var volumeColour: String?
     /// What a volume widget changes: nil for the whole Mac, else an app's bundle id.
     var volumeTarget: String?
     /// Follow the real sound (needs "System Audio Recording"). Off: a simulated beat.

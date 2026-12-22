@@ -91,9 +91,7 @@ struct WidgetOptionsSection: View {
             case .clipboard:
                 Button("Clear History") { ClipboardService.shared.clear() }
             case .volume:
-                Picker("Style", selection: option(\.volumeStyle, default: VolumeStyle.slider.rawValue)) {
-                    ForEach(VolumeStyle.allCases) { Text($0.title).tag($0.rawValue) }
-                }
+                VolumeLookOptions(widget: widget)
                 Picker("Controls", selection: Binding(
                     get: { model.widget(id: widget.id)?.options.volumeTarget },
                     set: { value in model.updateWidget(widget.id) { $0.options.volumeTarget = value } }
@@ -230,6 +228,36 @@ private struct CryptoOptions: View {
                     }
                 }
             ))
+        }
+    }
+}
+
+/// The volume widget's style and colours, as pictures.
+private struct VolumeLookOptions: View {
+    let widget: WidgetInstance
+    @EnvironmentObject private var model: TactModel
+    @EnvironmentObject private var player: NowPlayingService
+    @Environment(\.colorScheme) private var scheme
+
+    private var options: WidgetOptions { model.widget(id: widget.id)?.options ?? widget.options }
+    private var look: VolumeStyle { VolumeStyle(rawValue: options.volumeStyle ?? "") ?? .slider }
+    private var colour: VolumeColour { VolumeColour(rawValue: options.volumeColour ?? "") ?? .automatic }
+
+    private func palette(_ look: VolumeStyle, _ colour: VolumeColour) -> VolumePalette {
+        VolumePalette.make(colour, look: look, accent: model.style(for: widget).accentTint,
+                           artwork: player.info == nil ? nil : player.artwork, dark: scheme == .dark)
+    }
+
+    var body: some View {
+        VolumeStylePicker(selected: look, palette: { palette($0, colour) }, paper: colour == .automatic, grid: true) { value in
+            model.updateWidget(widget.id) { $0.options.volumeStyle = value.rawValue }
+        }
+        .environment(\.tactStyle, model.style(for: widget))
+        .padding(.vertical, 4)
+        LabeledContent("Color") {
+            VolumeColourPicker(selected: colour, palette: { palette(look, $0) }) { value in
+                model.updateWidget(widget.id) { $0.options.volumeColour = value == .automatic ? nil : value.rawValue }
+            }
         }
     }
 }

@@ -45,10 +45,10 @@ struct StageCamera: Equatable {
     }
 }
 
-/// The scenes of the 3D engine (turntable, pen, equalizer), each with its own shader. They are compiled
+/// The scenes of the 3D engine (turntable, pen, equalizer, volume), each with its own shader. They are compiled
 /// when the first widget needs them, away from the main thread.
 final class StageEngine: @unchecked Sendable {
-    enum Kind: String, CaseIterable { case deck, pen, meter }
+    enum Kind: String, CaseIterable { case deck, pen, meter, level }
 
     private static let lock = NSLock()
     private static var made: [Kind: StageEngine] = [:]
@@ -94,6 +94,9 @@ final class StageEngine: @unchecked Sendable {
         case .meter:
             source = StageShader.meter
             fragments = [("meterFragment", "stageVertex", SculptEngine.format)]
+        case .level:
+            source = StageShader.level
+            fragments = [("levelFragment", "stageVertex", SculptEngine.format)]
         }
         var states: [String: MTLRenderPipelineState] = [:]
         do {

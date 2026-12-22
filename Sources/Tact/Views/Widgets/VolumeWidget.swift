@@ -3,39 +3,39 @@ import AppKit
 
 // MARK: - Volume
 
-/// How the volume widget looks.
-enum VolumeStyle: String, Codable, CaseIterable, Identifiable {
-    /// A bar that fills up, like Control Center: drag it straight.
-    case slider
-    /// Bars that rise in steps.
-    case steps
-    /// A rotary knob.
-    case knob
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .slider: return "Slider"
-        case .steps: return "Steps"
-        case .knob: return "Knob"
-        }
-    }
-}
-
 struct VolumeWidget: View {
     let widget: WidgetInstance
     let form: WidgetForm
 
     @EnvironmentObject private var volume: VolumeService
     @EnvironmentObject private var model: TactModel
+    @EnvironmentObject private var player: NowPlayingService
     @ObservedObject private var appVolumes = AppVolumeService.shared
     @Environment(\.tactStyle) private var style
+    @Environment(\.colorScheme) private var scheme
     /// On the real Dock the tile is a control: drag it to change the volume.
     @Environment(\.liveTile) private var liveTile
     @State private var knobStart: Double?
 
     private var look: VolumeStyle { VolumeStyle(rawValue: widget.options.volumeStyle ?? "") ?? .slider }
+
+    private var colour: VolumeColour { VolumeColour(rawValue: widget.options.volumeColour ?? "") ?? .automatic }
+
+    private func palette(_ look: VolumeStyle, _ colour: VolumeColour) -> VolumePalette {
+        VolumePalette.make(colour, look: look, accent: style.accentTint, artwork: player.info == nil ? nil : player.artwork, dark: scheme == .dark)
+    }
+
+    private var palette: VolumePalette { palette(look, colour) }
+
+    private func art(upright: Bool = false) -> VolumeArt {
+        VolumeArt(look: look, level: level, palette: palette, paper: colour == .automatic, upright: upright)
+    }
+
+    private func set(_ look: VolumeStyle) {
+        withAnimation(.snappy(duration: 0.25)) {
+            model.updateWidget(widget.id) { $0.options.volumeStyle = look.rawValue }
+        }
+    }
 
     // MARK: What it controls
 
@@ -142,28 +142,25 @@ struct VolumeWidget: View {
 
     /// The volume being controlled, drawn in the widget's style. `axis` is the slider's direction.
     @ViewBuilder
-    private func control(_ axis: Axis, steps: Int = 12, interactive: Bool = true) -> some View {
+    private func control(_ axis: Axis, interactive: Bool = true) -> some View {
         let enabled = interactive && adjustable
-        switch look {
+        switch look.family {
         case .slider:
-            LevelFill(level: level, tint: style.accentTint, axis: axis, corner: axis == .vertical ? 16 : nil) {
+            LevelFill(level: level, palette: palette, axis: axis, corner: axis == .vertical ? 16 : nil) {
                 targetGlyph(15)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: axis == .vertical ? .bottom : .leading)
                     .padding(axis == .vertical ? .bottom : .leading, 12)
             }
             .levelDrag(axis, enabled: enabled) { setLevelLive($0) }
-        case .steps:
-            VolumeSteps(level: level, tint: style.accentTint, count: steps)
-                .levelDrag(.horizontal, enabled: enabled) { setLevelLive($0) }
-        case .knob:
-            VolumeKnob(
-                value: targetValue,
-                muted: targetMuted,
-                tint: style.accentTint,
-                interactive: enabled,
-                onChange: { setLevelLive($0) },
-                onTap: { toggleMute() }
-            )
+        case .bar, .face:
+            art()
+                .levelDrag(.horizontal, enabled: enabled, inset: { look.inset($0.height) }) { setLevelLive($0) }
+        case .round:
+            art()
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if enabled { TurnArea(value: targetValue, onChange: { setLevelLive($0) }, onTap: { toggleMute() }) }
+                }
         }
     }
 
@@ -217,7 +214,7 @@ struct VolumeWidget: View {
 
     @ViewBuilder
     private var small: some View {
-        switch look {
+        switch look.family {
         case .slider:
             HStack(spacing: 14) {
                 control(.vertical)
@@ -234,7 +231,7 @@ struct VolumeWidget: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(14)
-        case .steps:
+        case .bar, .face:
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     caption
@@ -242,12 +239,12 @@ struct VolumeWidget: View {
                     muteButton
                 }
                 Spacer(minLength: 0)
-                bigPercent
+                if look != .vu { bigPercent }
                 control(.horizontal)
-                    .frame(height: 48)
+                    .frame(height: look == .vu ? 100 : 48)
             }
             .padding(14)
-        case .knob:
+        case .round:
             VStack(spacing: 8) {
                 control(.horizontal)
                 HStack(spacing: 5) {
@@ -281,7 +278,7 @@ struct VolumeWidget: View {
 
     @ViewBuilder
     private var masterBlock: some View {
-        switch look {
+        switch look.family {
         case .slider:
             HStack(spacing: 10) {
                 control(.vertical)
@@ -297,18 +294,20 @@ struct VolumeWidget: View {
                         .minimumScaleFactor(0.6)
                 }
             }
-        case .steps:
+        case .bar, .face:
             VStack(alignment: .leading, spacing: 6) {
                 caption
                 Spacer(minLength: 0)
-                Text(percent)
-                    .font(style.font(targetMuted ? 15 : 24, .semibold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                control(.horizontal, steps: 10)
-                    .frame(height: 52)
+                if look != .vu {
+                    Text(percent)
+                        .font(style.font(targetMuted ? 15 : 24, .semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                }
+                control(.horizontal)
+                    .frame(height: look == .vu ? 84 : 48)
             }
-        case .knob:
+        case .round:
             VStack(spacing: 6) {
                 control(.horizontal)
                 HStack(spacing: 5) {
@@ -334,6 +333,7 @@ struct VolumeWidget: View {
                     .font(style.font(11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                muteButton
             }
             VolumeTargetPicker(selected: target, onSelect: choose)
             cardMaster
@@ -347,22 +347,12 @@ struct VolumeWidget: View {
                         .controlSize(.small)
                 }
             }
-            HStack {
-                Picker("Style", selection: Binding(
-                    get: { look },
-                    set: { value in
-                        withAnimation(.snappy(duration: 0.25)) {
-                            model.updateWidget(widget.id) { $0.options.volumeStyle = value.rawValue }
-                        }
-                    }
-                )) {
-                    ForEach(VolumeStyle.allCases) { Text($0.title).tag($0) }
+            VolumeStylePicker(selected: look, palette: { palette($0, colour) }, paper: colour == .automatic) { set($0) }
+                .padding(.horizontal, -16)
+            VolumeColourPicker(selected: colour, palette: { palette(look, $0) }, spread: true) { value in
+                withAnimation(.snappy(duration: 0.25)) {
+                    model.updateWidget(widget.id) { $0.options.volumeColour = value == .automatic ? nil : value.rawValue }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 190)
-                Spacer()
-                muteButton
             }
         }
         .padding(16)
@@ -370,9 +360,9 @@ struct VolumeWidget: View {
 
     @ViewBuilder
     private var cardMaster: some View {
-        switch look {
+        switch look.family {
         case .slider:
-            LevelFill(level: level, tint: style.accentTint, axis: .horizontal) {
+            LevelFill(level: level, palette: palette, axis: .horizontal) {
                 HStack {
                     targetGlyph(14)
                     Spacer()
@@ -385,17 +375,20 @@ struct VolumeWidget: View {
             }
             .levelDrag(.horizontal, enabled: adjustable) { setLevelLive($0) }
             .frame(height: 38)
-        case .steps:
-            HStack(alignment: .bottom, spacing: 14) {
-                control(.horizontal, steps: 14)
-                    .frame(height: 56)
+        case .face:
+            control(.horizontal)
+                .frame(height: 118)
+        case .bar:
+            HStack(alignment: .center, spacing: 14) {
+                control(.horizontal)
+                    .frame(height: 54)
                 Text(percent)
                     .font(style.font(22, .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .frame(width: 70, alignment: .trailing)
             }
-        case .knob:
+        case .round:
             HStack(spacing: 18) {
                 control(.horizontal)
                     .frame(width: 112, height: 112)
@@ -417,27 +410,71 @@ struct VolumeWidget: View {
 
     @ViewBuilder
     private func tile(_ side: CGFloat) -> some View {
-        switch look {
+        switch look.family {
         case .slider:
-            LevelFill(level: level, tint: style.accentTint, axis: .vertical, corner: style.radius(side * 0.225), track: false) {
+            LevelFill(level: level, palette: palette, axis: .vertical, corner: style.radius(side * 0.225), track: false) {
                 targetGlyph(side * 0.3)
             }
             .tileDrag(.vertical, enabled: tileDragEnabled) { setLevelLive($0) }
-        case .steps:
-            VolumeSteps(level: level, tint: style.accentTint, count: 5)
-                .padding(side * 0.2)
-                .overlay(alignment: .topLeading) { tileBadge(side) }
-                .tileDrag(.horizontal, enabled: tileDragEnabled) { setLevelLive($0) }
-        case .knob:
-            control(.horizontal, interactive: false)
-                .padding(side * 0.1)
+        case .round:
+            art()
+                .padding(side * (look == .hifi ? 0.03 : 0.1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .bottomTrailing) { tileBadge(side) }
                 .overlay { knobDrag }
+        case .face:
+            face(side)
+        case .bar where look.stands:
+            // Upright, with what it changes beside it.
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    targetGlyph(side * 0.17)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text(targetMuted ? "–" : "\(Int((targetValue * 100).rounded()))")
+                        .font(style.titleFont(max(10, side * 0.19)))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                Spacer(minLength: 0)
+                art(upright: true)
+                    .frame(width: side * 0.44)
+            }
+            .padding(.vertical, side * 0.09)
+            .padding(.leading, side * 0.12)
+            .padding(.trailing, side * 0.05)
+            .tileDrag(.vertical, enabled: tileDragEnabled, inset: side * 0.09 + look.inset(side * 0.44)) { setLevelLive($0) }
+        case .bar:
+            VStack(spacing: side * 0.07) {
+                HStack(spacing: 0) {
+                    targetGlyph(side * 0.16)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text(targetMuted ? "–" : "\(Int((targetValue * 100).rounded()))")
+                        .font(style.titleFont(max(10, side * 0.18)))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                }
+                art()
+            }
+            .padding(side * 0.13)
+            .tileDrag(.horizontal, enabled: tileDragEnabled, inset: side * 0.13) { setLevelLive($0) }
         }
     }
 
-    /// In a corner of a steps or knob tile: what the tile changes.
+    /// The meter fills the whole tile.
+    private func face(_ side: CGFloat) -> some View {
+        art()
+            .clipShape(RoundedRectangle(cornerRadius: style.radius(side * 0.225), style: .continuous))
+            .overlay(alignment: .bottomTrailing) {
+                if target != nil { targetGlyph(side * 0.15).padding(side * 0.06) }
+            }
+            .tileDrag(.horizontal, enabled: tileDragEnabled, inset: side * 0.2) { setLevelLive($0) }
+    }
+
+    /// In a corner of a knob tile: what the tile changes.
     private func tileBadge(_ side: CGFloat) -> some View {
         targetGlyph(side * 0.16)
             .foregroundStyle(.secondary)
@@ -467,9 +504,9 @@ struct VolumeWidget: View {
 
     @ViewBuilder
     private func wideTile(_ side: CGFloat) -> some View {
-        switch look {
+        switch look.family {
         case .slider:
-            LevelFill(level: level, tint: style.accentTint, axis: .horizontal, corner: style.radius(side * 0.225), track: false) {
+            LevelFill(level: level, palette: palette, axis: .horizontal, corner: style.radius(side * 0.225), track: false) {
                 HStack {
                     targetGlyph(max(11, side * 0.24))
                     Spacer()
@@ -481,29 +518,39 @@ struct VolumeWidget: View {
                 .padding(.horizontal, side * 0.2)
             }
             .tileDrag(.horizontal, enabled: tileDragEnabled) { setLevelLive($0) }
-        case .steps:
-            HStack(spacing: side * 0.14) {
-                targetGlyph(max(10, side * 0.2))
-                    .foregroundStyle(.secondary)
-                VolumeSteps(level: level, tint: style.accentTint, count: 7)
-                    .frame(height: side * 0.5)
-                    .tileDrag(.horizontal, enabled: tileDragEnabled) { setLevelLive($0) }
-                Text(percent)
-                    .font(style.titleFont(max(11, side * 0.24)))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+        case .face:
+            face(side)
+        case .bar:
+            let edge = side * 0.17
+            VStack(spacing: side * 0.05) {
+                HStack(spacing: side * 0.08) {
+                    targetGlyph(max(9, side * 0.16))
+                        .foregroundStyle(.secondary)
+                    Text(targetName)
+                        .font(style.font(max(9, side * 0.16)))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(percent)
+                        .font(style.titleFont(max(10, side * 0.18)))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, edge)
+                art()
+                    .padding(.horizontal, look.model3D ? edge * 0.5 : edge)
+                    .padding(.vertical, look.model3D ? 0 : side * 0.04)
             }
-            .padding(.horizontal, side * 0.16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .knob:
-            HStack(spacing: side * 0.14) {
-                control(.horizontal, interactive: false)
-                    .frame(width: side * 0.78, height: side * 0.78)
+            .padding(.vertical, side * 0.10)
+            .tileDrag(.horizontal, enabled: tileDragEnabled, inset: (look.model3D ? edge * 0.5 : edge) + look.inset(side * 0.54)) { setLevelLive($0) }
+        case .round:
+            HStack(spacing: side * 0.12) {
+                art()
+                    .frame(width: side * (look == .hifi ? 0.94 : 0.78), height: side * (look == .hifi ? 0.94 : 0.78))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(percent)
-                        .font(style.titleFont(max(11, side * 0.24)))
+                        .font(style.titleFont(max(11, side * 0.26)))
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     HStack(spacing: 3) {
@@ -515,7 +562,8 @@ struct VolumeWidget: View {
                     }
                 }
             }
-            .padding(.horizontal, side * 0.12)
+            .padding(.leading, side * (look == .hifi ? 0.05 : 0.12))
+            .padding(.trailing, side * 0.12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .overlay { knobDrag }
         }
@@ -701,7 +749,7 @@ struct VolumeTargetList: View {
 /// drawn twice, so it stays readable on the track and on the fill.
 struct LevelFill<Label: View>: View {
     let level: Double
-    let tint: Color
+    let palette: VolumePalette
     var axis: Axis = .vertical
     /// nil: a capsule.
     var corner: CGFloat? = nil
@@ -713,18 +761,37 @@ struct LevelFill<Label: View>: View {
         GeometryReader { geo in
             let vertical = axis == .vertical
             let length = vertical ? geo.size.height : geo.size.width
+            let across = vertical ? geo.size.width : geo.size.height
             let fill = length * min(max(level, 0), 1)
+            let rim = min(5, max(2, across * 0.05))
             let shape = corner.map { AnyShape(RoundedRectangle(cornerRadius: $0, style: .continuous)) } ?? AnyShape(Capsule())
             ZStack(alignment: vertical ? .bottom : .leading) {
-                if track { shape.fill(Color.primary.opacity(0.1)) }
-                Rectangle()
-                    .fill(tint.gradient)
-                    .frame(width: vertical ? nil : fill, height: vertical ? fill : nil)
+                if track { shape.fill(Color.primary.opacity(0.1).shadow(.inner(color: .black.opacity(0.28), radius: across * 0.06, y: across * 0.03))) }
+                // The colours belong to the whole length: the fill uncovers them.
+                LinearGradient(gradient: palette.gradient, startPoint: vertical ? .bottom : .leading, endPoint: vertical ? .top : .trailing)
+                    .overlay {
+                        // Round like a glass rod: light along one side, shade along the other.
+                        LinearGradient(stops: [.init(color: .white.opacity(0.26), location: 0), .init(color: .white.opacity(0.07), location: 0.35),
+                                               .init(color: .clear, location: 0.6), .init(color: .black.opacity(0.13), location: 1)],
+                                       startPoint: vertical ? .leading : .top, endPoint: vertical ? .trailing : .bottom)
+                    }
+                    .overlay(alignment: vertical ? .bottom : .leading) {
+                        // The bright rim where it ends.
+                        Rectangle()
+                            .fill(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.75)], startPoint: vertical ? .bottom : .leading, endPoint: vertical ? .top : .trailing))
+                            .frame(width: vertical ? nil : min(fill, rim), height: vertical ? min(fill, rim) : nil)
+                            .offset(x: vertical ? 0 : max(0, fill - rim), y: vertical ? -max(0, fill - rim) : 0)
+                            .opacity(level > 0.002 && level < 0.995 ? 1 : 0)
+                    }
+                    .mask(alignment: vertical ? .bottom : .leading) {
+                        Rectangle().frame(width: vertical ? nil : fill, height: vertical ? fill : nil)
+                    }
                 label()
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 label()
                     .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .mask(alignment: vertical ? .bottom : .leading) {
                         Rectangle().frame(width: vertical ? nil : fill, height: vertical ? fill : nil)
@@ -741,61 +808,52 @@ struct LevelFill<Label: View>: View {
 /// Bars that rise from left to right; the ones up to the level light up.
 struct VolumeSteps: View {
     let level: Double
-    let tint: Color
-    var count = 12
+    let palette: VolumePalette
 
     var body: some View {
         GeometryReader { geo in
-            let spacing = max(1.5, geo.size.width * 0.03)
+            let count = max(5, min(16, Int(geo.size.width / 11)))
+            let spacing = max(1.5, geo.size.width * 0.03 * 12 / CGFloat(max(count, 12)))
             let width = max(1, (geo.size.width - spacing * CGFloat(count - 1)) / CGFloat(count))
             let lit = min(max(level, 0), 1) * Double(count)
             HStack(alignment: .bottom, spacing: spacing) {
                 ForEach(0..<count, id: \.self) { index in
                     let height = geo.size.height * (0.24 + 0.76 * CGFloat(index + 1) / CGFloat(count))
                     let amount = min(max(lit - Double(index), 0), 1)
-                    RoundedRectangle(cornerRadius: min(width, height) * 0.32, style: .continuous)
+                    let shape = RoundedRectangle(cornerRadius: min(width, height) * 0.32, style: .continuous)
+                    shape
                         .fill(Color.primary.opacity(0.12))
                         .overlay {
-                            RoundedRectangle(cornerRadius: min(width, height) * 0.32, style: .continuous)
-                                .fill(tint.gradient)
+                            shape
+                                .fill(palette.at(Double(index) / Double(max(count - 1, 1))).color().gradient)
+                                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .center), lineWidth: 0.75))
                                 .opacity(amount)
                         }
                         .frame(width: width, height: height)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            // A drag sets the level directly; anything else eases in.
-            .transaction { if $0.disablesAnimations { $0.animation = nil } }
-            .animation(.smooth(duration: 0.16), value: level)
         }
     }
 }
 
 /// A rotary knob: 270° of travel, the level as an arc around it.
 struct VolumeKnob: View {
-    let value: Double
-    let muted: Bool
-    var tint: Color = .accentColor
-    var interactive = true
-    var onChange: (Double) -> Void = { _ in }
-    var onTap: () -> Void = {}
-
-    @State private var dragStart: Double?
+    let level: Double
+    let palette: VolumePalette
 
     var body: some View {
         GeometryReader { geo in
             let d = min(geo.size.width, geo.size.height)
             let line = max(2, d * 0.075)
             let inset = line * 2.1
-            let level = muted ? 0 : min(max(value, 0), 1)
             ZStack {
                 KnobArc(progress: 1)
                     .stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .padding(line / 2)
                 KnobArc(progress: level)
-                    .stroke(tint, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                    // A drag sets the level directly; anything else eases in.
-                    .transaction { if $0.disablesAnimations { $0.animation = nil } }
-                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: level)
+                    .stroke(AngularGradient(gradient: palette.gradient, center: .center, startAngle: .degrees(135), endAngle: .degrees(405)), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .padding(line / 2)
                 Circle()
                     .fill(LinearGradient(
                         colors: [Color.primary.opacity(0.16), Color.primary.opacity(0.04)],
@@ -805,36 +863,39 @@ struct VolumeKnob: View {
                     .shadow(color: .black.opacity(0.25), radius: d * 0.04, y: d * 0.02)
                     .padding(inset)
                 Capsule()
-                    .fill(muted ? Color.secondary : tint)
+                    .fill(level <= 0 ? Color.secondary : palette.at(level).color())
                     .frame(width: max(1.5, d * 0.045), height: d * 0.15)
                     .offset(y: -(d / 2 - inset - d * 0.12))
                     .rotationEffect(.degrees(-135 + 270 * level))
-                    // A drag sets the level directly; anything else eases in.
-                    .transaction { if $0.disablesAnimations { $0.animation = nil } }
-                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: level)
             }
             .frame(width: d, height: d)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .overlay {
-            if interactive {
-                // Up or right turns it up; a click without moving mutes.
-                PointerArea(
-                    onPress: { _ in dragStart = value },
-                    onDrag: { _, moved in
-                        let start = dragStart ?? value
-                        let delta = Double(moved.width - moved.height) / 180
-                        onChange(min(max(start + delta, 0), 1))
-                    },
-                    onRelease: { _, moved in
-                        dragStart = nil
-                        if !moved { onTap() }
-                    }
-                )
-                .clipShape(Circle())
+    }
+}
+
+/// Turns a knob: up or right turns it up; a click without moving mutes.
+struct TurnArea: View {
+    let value: Double
+    let onChange: (Double) -> Void
+    let onTap: () -> Void
+
+    @State private var dragStart: Double?
+
+    var body: some View {
+        PointerArea(
+            onPress: { _ in dragStart = value },
+            onDrag: { _, moved in
+                let start = dragStart ?? value
+                let delta = Double(moved.width - moved.height) / 180
+                onChange(min(max(start + delta, 0), 1))
+            },
+            onRelease: { _, moved in
+                dragStart = nil
+                if !moved { onTap() }
             }
-        }
+        )
+        .clipShape(Circle())
     }
 }
 
@@ -876,8 +937,8 @@ extension EnvironmentValues {
 
 extension View {
     /// For a Dock tile: a drag sets the level to where the pointer is along the
-    /// axis. A click without moving still reaches the tile (it opens the card).
-    func tileDrag(_ axis: Axis, enabled: Bool, onChange: @escaping (Double) -> Void) -> some View {
+    /// axis, `inset` points kept free at both ends. A click without moving still reaches the tile (it opens the card).
+    func tileDrag(_ axis: Axis, enabled: Bool, inset: CGFloat = 0, onChange: @escaping (Double) -> Void) -> some View {
         overlay {
             if enabled {
                 GeometryReader { geo in
@@ -888,8 +949,8 @@ extension View {
                                 .onChanged { value in
                                     let point = value.location
                                     let raw = axis == .horizontal
-                                        ? point.x / max(geo.size.width, 1)
-                                        : 1 - point.y / max(geo.size.height, 1)
+                                        ? (point.x - inset) / max(geo.size.width - inset * 2, 1)
+                                        : 1 - (point.y - inset) / max(geo.size.height - inset * 2, 1)
                                     onChange(min(max(Double(raw), 0), 1))
                                 }
                         )
@@ -900,15 +961,15 @@ extension View {
 
     /// Sets a level from where the pointer is along the axis: click to jump,
     /// drag to slide. Dragging here never moves the widget.
-    func levelDrag(_ axis: Axis, enabled: Bool = true, onChange: @escaping (Double) -> Void) -> some View {
+    func levelDrag(_ axis: Axis, enabled: Bool = true, inset: @escaping (CGSize) -> CGFloat = { _ in 0 }, onChange: @escaping (Double) -> Void) -> some View {
         overlay {
             if enabled {
                 GeometryReader { geo in
-                    let size = geo.size
+                    let size = geo.size, free = inset(size)
                     let level = { (point: CGPoint) -> Double in
                         let value = axis == .horizontal
-                            ? point.x / max(size.width, 1)
-                            : 1 - point.y / max(size.height, 1)
+                            ? (point.x - free) / max(size.width - free * 2, 1)
+                            : 1 - (point.y - free) / max(size.height - free * 2, 1)
                         return min(max(Double(value), 0), 1)
                     }
                     PointerArea(

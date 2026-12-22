@@ -68,6 +68,28 @@ enum StageShader {
     static Skin skin(float3 base, float metal, float rough, float coat) {
         Skin k; k.base = base; k.metal = metal; k.rough = rough; k.coat = coat; k.glow = 0; return k;
     }
+
+    /// What the parts mirror. The softbox stands so that its edge runs across the case.
+    static float3 room(float3 d, float rough) {
+        float3 c = studio(d, rough, normalize(float3(-0.56, 0.60, -0.57)));
+        return c * 0.62 * smoothstep(-0.25, 0.9, dot(d, normalize(float3(-0.45, 0.70, -0.55))) + 0.25);
+    }
+
+    static float3 paint(Skin k, float3 n, float3 v, float3 mirror, float3 key, float strength, float lit, float ao) {
+        float ndv = saturate(dot(n, v)), f = pow(1 - ndv, 5.0);
+        float ndl = saturate(dot(n, key));
+        float3 f0 = mix(float3(0.040) * (1 - 0.55 * k.rough), k.base, k.metal);
+        float3 h = normalize(key + v);
+        float a = max(k.rough * k.rough, 0.004), ndh = saturate(dot(n, h));
+        float t = ndh * ndh * (a * a - 1) + 1;
+        float shine = min(a * a / (3.14159 * t * t), 60.0);
+        float3 sun = float3(1.0, 0.975, 0.94) * strength;
+        float3 c = k.base * (1 - k.metal) * (ambient(n) * 0.50 * ao + sun * 0.80 * ndl * lit);
+        float3 fr = f0 + (1 - f0) * f * (1 - k.rough * 0.7);
+        c += mirror * fr * mix(0.35, 1.0, ao) * mix(0.62, 1.0, lit);
+        c += sun * shine * fr * ndl * lit * 0.16;
+        return c + k.glow;
+    }
     """
 
     static let deck = common + """
@@ -82,12 +104,6 @@ enum StageShader {
         float dip = -0.030 + 0.085 * s.a.y;
         float ca = cos(dip), sa = sin(dip);
         return float3(ca * q.x + sa * q.y, -sa * q.x + ca * q.y, q.z);
-    }
-
-    /// What the parts mirror. The softbox stands so that its edge runs across the case.
-    static float3 room(float3 d, float rough) {
-        float3 c = studio(d, rough, normalize(float3(-0.56, 0.60, -0.57)));
-        return c * 0.62 * smoothstep(-0.25, 0.9, dot(d, normalize(float3(-0.45, 0.70, -0.55))) + 0.25);
     }
 
     static float2 near2(float2 a, float2 b) { return a.x < b.x ? a : b; }
@@ -345,22 +361,6 @@ enum StageShader {
         if (part == 7) return light ? skin(float3(0.80, 0.81, 0.83), 0.9, 0.30, 0) : skin(float3(0.020, 0.020, 0.023), 0, 0.34, 0);
         if (part == 8) return skin(float3(0.003, 0.003, 0.004), 0, 0.04, 0);
         return skin(float3(0.012), 0, 0.5, 0);
-    }
-
-    static float3 paint(Skin k, float3 n, float3 v, float3 mirror, float3 key, float strength, float lit, float ao) {
-        float ndv = saturate(dot(n, v)), f = pow(1 - ndv, 5.0);
-        float ndl = saturate(dot(n, key));
-        float3 f0 = mix(float3(0.040) * (1 - 0.55 * k.rough), k.base, k.metal);
-        float3 h = normalize(key + v);
-        float a = max(k.rough * k.rough, 0.004), ndh = saturate(dot(n, h));
-        float t = ndh * ndh * (a * a - 1) + 1;
-        float shine = min(a * a / (3.14159 * t * t), 60.0);
-        float3 sun = float3(1.0, 0.975, 0.94) * strength;
-        float3 c = k.base * (1 - k.metal) * (ambient(n) * 0.50 * ao + sun * 0.80 * ndl * lit);
-        float3 fr = f0 + (1 - f0) * f * (1 - k.rough * 0.7);
-        c += mirror * fr * mix(0.35, 1.0, ao) * mix(0.62, 1.0, lit);
-        c += sun * shine * fr * ndl * lit * 0.16;
-        return c + k.glow;
     }
 
     static float2 march(float3 o, float3 d, float t, float far_, int steps, constant S &s, thread float &near) {
