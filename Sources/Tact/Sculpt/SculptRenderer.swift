@@ -239,37 +239,61 @@ final class SculptEngine {
         encoder.endEncoding()
     }
 
-    /// Draws straight onto the screen.
-    func present(_ subject: Subject, _ uniforms: SculptUniforms, wall: MTLTexture? = nil, on layer: CAMetalLayer) {
-        guard let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return }
-        encode(subject, uniforms, wall: wall, to: drawable.texture, in: buffer)
-        if layer.presentsWithTransaction {
-            buffer.commit()
-            buffer.waitUntilScheduled()
-            drawable.present()
-        } else {
-            buffer.present(drawable)
+    /// One frame for the screen. `pixels` is the size of the picture.
+    struct Frame {
+        var subject: Subject
+        var uniforms: SculptUniforms
+        var wall: MTLTexture?
+        var pixels: CGSize = .zero
+    }
+
+    /// Draws straight onto the screen; false when the screen takes no picture. Waits for
+    /// the screen, up to a second behind other windows, so never on the main thread.
+    func present(_ frame: Frame, on layer: CAMetalLayer) -> Bool {
+        dispatchPrecondition(condition: .notOnQueue(.main))
+        if layer.drawableSize != frame.pixels { layer.drawableSize = frame.pixels }
+        guard let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return false }
+        encode(frame.subject, frame.uniforms, wall: frame.wall, to: drawable.texture, in: buffer)
+        buffer.present(drawable)
+        buffer.commit()
+        return true
+    }
+
+    /// Draws a still picture and waits for it: for pictures that are made once and kept.
+    func image(_ subject: Subject, _ uniforms: SculptUniforms, wall: MTLTexture? = nil, width: Int, height: Int) -> CGImage? {
+        guard let (target, buffer) = draft(subject, uniforms, wall: wall, width: width, height: height) else { return nil }
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        return Self.read(target)
+    }
+
+    /// Draws a picture without holding anyone up, for everything that moves.
+    func picture(_ subject: Subject, _ uniforms: SculptUniforms, wall: MTLTexture? = nil, width: Int, height: Int) async -> CGImage? {
+        guard let (target, buffer) = draft(subject, uniforms, wall: wall, width: width, height: height) else { return nil }
+        return await withCheckedContinuation { waiting in
+            buffer.addCompletedHandler { _ in waiting.resume(returning: Self.read(target)) }
             buffer.commit()
         }
     }
 
-    /// Draws a still picture.
-    func image(_ subject: Subject, _ uniforms: SculptUniforms, wall: MTLTexture? = nil, width: Int, height: Int) -> CGImage? {
+    private func draft(_ subject: Subject, _ uniforms: SculptUniforms, wall: MTLTexture?, width: Int, height: Int) -> (MTLTexture, MTLCommandBuffer)? {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.format, width: max(1, width), height: max(1, height), mipmapped: false)
         d.usage = [.renderTarget]
         d.storageMode = .shared
         guard let target = device.makeTexture(descriptor: d), let buffer = queue.makeCommandBuffer() else { return nil }
         encode(subject, uniforms, wall: wall, to: target, in: buffer)
-        buffer.commit()
-        buffer.waitUntilCompleted()
-        let row = d.width * 4
-        var data = Data(count: row * d.height)
+        return (target, buffer)
+    }
+
+    private static func read(_ target: MTLTexture) -> CGImage? {
+        let width = target.width, height = target.height, row = width * 4
+        var data = Data(count: row * height)
         data.withUnsafeMutableBytes {
-            target.getBytes($0.baseAddress!, bytesPerRow: row, from: MTLRegionMake2D(0, 0, d.width, d.height), mipmapLevel: 0)
+            target.getBytes($0.baseAddress!, bytesPerRow: row, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
         }
         guard let provider = CGDataProvider(data: data as CFData) else { return nil }
         let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        return CGImage(width: d.width, height: d.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info, provider: provider,
                        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }

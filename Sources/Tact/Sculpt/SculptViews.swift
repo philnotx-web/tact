@@ -10,12 +10,33 @@ struct NacreMaterial: View {
     let radius: CGFloat
 
     var body: some View {
-        GeometryReader { geo in
-            if let image = NacreSlab.image(size: geo.size, radius: radius, color: color) {
+        GeometryReader { geo in NacreFace(size: geo.size, radius: radius, color: color) }
+    }
+}
+
+/// While a surface changes its size, the last picture stretches along; the right one is cut
+/// once it has settled. (Cutting one for every step made the Dock stutter as it grew.)
+private struct NacreFace: View {
+    let size: CGSize
+    let radius: CGFloat
+    let color: RGBA
+    @State private var last: (color: RGBA, image: CGImage)?
+
+    var body: some View {
+        let key = NacreSlab.key(size: size, radius: radius, color: color)
+        Group {
+            if let image = NacreSlab.kept(key) ?? (last?.color == color ? last?.image : nil) ?? NacreSlab.image(size: size, radius: radius, color: color) {
                 Image(decorative: image, scale: 2).resizable()
             } else {
                 RoundedRectangle(cornerRadius: radius, style: .continuous).fill(color.color)
             }
+        }
+        .task(id: key) {
+            if last != nil, NacreSlab.kept(key) == nil {
+                try? await Task.sleep(nanoseconds: 90_000_000)
+                guard !Task.isCancelled else { return }
+            }
+            if let image = NacreSlab.image(size: size, radius: radius, color: color) { last = (color, image) }
         }
     }
 }
@@ -24,11 +45,17 @@ struct NacreMaterial: View {
 enum NacreSlab {
     private static var cache: [(key: String, image: CGImage)] = []
 
+    static func key(size: CGSize, radius: CGFloat, color: RGBA) -> String {
+        "\(Int(size.width * 2))x\(Int(size.height * 2))|\(Int(radius * 2))|\(color.hexValue)"
+    }
+
+    static func kept(_ key: String) -> CGImage? { cache.first { $0.key == key }?.image }
+
     static func image(size: CGSize, radius: CGFloat, color: RGBA) -> CGImage? {
         guard size.width > 2, size.height > 2, let engine = SculptEngine.shared else { return nil }
         let w = Float(size.width), h = Float(size.height)
-        let key = "\(Int(w * 2))x\(Int(h * 2))|\(Int(radius * 2))|\(color.hexValue)"
-        if let hit = cache.first(where: { $0.key == key }) { return hit.image }
+        let key = key(size: size, radius: radius, color: color)
+        if let hit = kept(key) { return hit }
         var u = SculptUniforms()
         u.view = SIMD4(w, h, 2, 0)
         u.span = SIMD4(0, 0, w, h)
@@ -187,7 +214,7 @@ final class SculptFormNSView: SculptLayerView {
         return true
     }
 
-    override func paint(on layer: CAMetalLayer, size: SIMD2<Float>, scale: Float) {
+    override func picture(size: SIMD2<Float>, scale: Float) -> SculptEngine.Frame? {
         // The clock of a long session would lose precision in the shader.
         var u = uniforms(size: size, scale: scale, look: look, time: Float(time.truncatingRemainder(dividingBy: 3600)))
         u.inst = SIMD4(size.x / 2, size.y / 2, Float(zoom) * min(size.x, size.y), 1)
@@ -204,7 +231,7 @@ final class SculptFormNSView: SculptLayerView {
             wall = SculptWall.texture(backdrop)
             if wall != nil { u.wall = SculptWall.mapping(backdrop, rect: own) }
         }
-        SculptEngine.shared?.present(.form, u, wall: wall, on: layer)
+        return SculptEngine.Frame(subject: .form, uniforms: u, wall: wall)
     }
 }
 

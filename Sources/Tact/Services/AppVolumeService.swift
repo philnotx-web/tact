@@ -40,6 +40,13 @@ final class AppVolumeService: ObservableObject {
     static let scriptable: Set<String> = ["com.apple.Music", "com.spotify.client"]
     private var scriptPending: [String: Int] = [:]
     private var scriptTimer: Timer?
+    /// Players answer when they have time. They are asked away from the main thread, one
+    /// question at a time, so a slow one never holds up the Dock.
+    private let scriptQueue = DispatchQueue(label: "app.tact.player-volume", qos: .userInitiated)
+    private var scriptReading = false
+    private var scriptSending = false
+    /// Counts what you set, so an older answer does not move the slider back.
+    private var scriptChanges = 0
     private var ticks = 0
 
     private var processes: [String: [AudioObjectID]] = [:]
@@ -84,7 +91,7 @@ final class AppVolumeService: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.refresh()
+                self.refreshSoon()
                 // Music and Spotify are asked less often: each question is an Apple Event.
                 self.ticks += 1
                 if self.ticks % 2 == 0 { self.readScriptLevels() }
@@ -116,6 +123,7 @@ final class AppVolumeService: ObservableObject {
         if clamped > 0 { mutedFrom[id] = nil }
         if Self.scriptable.contains(id) {
             scriptLevels[id] = clamped
+            scriptChanges += 1
             sendScriptLevel(Int((clamped * 100).rounded()), to: id)
             return
         }
@@ -172,29 +180,34 @@ final class AppVolumeService: ObservableObject {
     }
 
     private func flushScriptLevels() {
-        let pending = scriptPending
+        guard !scriptSending else { return }
+        let pending = scriptPending.filter { isRunning($0.key) }
         scriptPending = [:]
-        for (id, percent) in pending where isRunning(id) {
-            Self.runScript("tell application id \"\(id)\" to set sound volume to \(percent)")
+        guard !pending.isEmpty else { return }
+        scriptSending = true
+        scriptQueue.async {
+            for (id, percent) in pending { PlayerVolume.set(percent, of: id) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.scriptSending = false } }
         }
     }
 
     /// Asks the running apps that have their own volume what it is.
     private func readScriptLevels() {
-        for id in Self.scriptable where isRunning(id) && scriptPending[id] == nil {
-            if let value = Self.runScript("tell application id \"\(id)\" to get sound volume")?.int32Value {
-                let level = Double(value) / 100
-                if scriptLevels[id] != level { scriptLevels[id] = level }
+        guard !scriptReading else { return }
+        let ids = Self.scriptable.filter { isRunning($0) }
+        guard !ids.isEmpty else { return }
+        scriptReading = true
+        let changes = scriptChanges
+        scriptQueue.async {
+            let answers = ids.compactMap { id in PlayerVolume.of(id).map { (id, Double($0) / 100) } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.scriptReading = false
+                    guard changes == self.scriptChanges else { return }
+                    for (id, level) in answers where self.scriptLevels[id] != level { self.scriptLevels[id] = level }
+                }
             }
         }
-    }
-
-    @discardableResult
-    private static func runScript(_ source: String) -> NSAppleEventDescriptor? {
-        guard let script = NSAppleScript(source: source) else { return nil }
-        var error: NSDictionary?
-        let result = script.executeAndReturnError(&error)
-        return error == nil ? result : nil
     }
 
     // MARK: Permission
@@ -241,9 +254,34 @@ final class AppVolumeService: ObservableObject {
 
     // MARK: Following the apps
 
+    private typealias Found = [String: (name: String, pid: pid_t, playing: Bool, objects: [AudioObjectID])]
+    private let lookQueue = DispatchQueue(label: "app.tact.audio-apps", qos: .utility)
+    private var looking = false
+
     private func refresh() {
         guard #available(macOS 14.2, *) else { return }
-        var found: [String: (name: String, pid: pid_t, playing: Bool, objects: [AudioObjectID])] = [:]
+        take(Self.look())
+    }
+
+    /// The regular look around: some fifteen milliseconds of questions, so not on the
+    /// main thread, where they would drop frames once a second.
+    private func refreshSoon() {
+        guard #available(macOS 14.2, *), !looking else { return }
+        looking = true
+        lookQueue.async {
+            let found = Self.look()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.looking = false
+                    self.take(found)
+                }
+            }
+        }
+    }
+
+    @available(macOS 14.2, *)
+    nonisolated private static func look() -> Found {
+        var found: Found = [:]
         let own = Bundle.main.bundleIdentifier
         for object in Self.processObjects() {
             let pid = Self.pid(of: object)
@@ -257,7 +295,10 @@ final class AppVolumeService: ObservableObject {
             if Self.isPlaying(object) { entry.playing = true }
             found[id] = entry
         }
+        return found
+    }
 
+    private func take(_ found: Found) {
         let now = Date()
         for (id, entry) in found where entry.playing { lastHeard[id] = now }
         let list = found.compactMap { id, entry -> AudioApp? in
@@ -342,12 +383,12 @@ final class AppVolumeService: ObservableObject {
 
     // MARK: Core Audio helpers
 
-    private static func globalAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+    nonisolated private static func globalAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
     }
 
     @available(macOS 14.2, *)
-    private static func processObjects() -> [AudioObjectID] {
+    nonisolated private static func processObjects() -> [AudioObjectID] {
         var address = globalAddress(kAudioHardwarePropertyProcessObjectList)
         let system = AudioObjectID(kAudioObjectSystemObject)
         var size: UInt32 = 0
@@ -358,7 +399,7 @@ final class AppVolumeService: ObservableObject {
     }
 
     @available(macOS 14.2, *)
-    private static func pid(of object: AudioObjectID) -> pid_t {
+    nonisolated private static func pid(of object: AudioObjectID) -> pid_t {
         var address = globalAddress(kAudioProcessPropertyPID)
         var pid: pid_t = -1
         var size = UInt32(MemoryLayout<pid_t>.size)
@@ -367,7 +408,7 @@ final class AppVolumeService: ObservableObject {
     }
 
     @available(macOS 14.2, *)
-    private static func isPlaying(_ object: AudioObjectID) -> Bool {
+    nonisolated private static func isPlaying(_ object: AudioObjectID) -> Bool {
         var address = globalAddress(kAudioProcessPropertyIsRunningOutput)
         var value: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
@@ -376,12 +417,12 @@ final class AppVolumeService: ObservableObject {
     }
 
     /// The app a helper process works for (Chrome's helpers, Safari's WebKit).
-    private static let responsibility: (@convention(c) (pid_t) -> pid_t)? = {
+    nonisolated private static let responsibility: (@convention(c) (pid_t) -> pid_t)? = {
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid") else { return nil }
         return unsafeBitCast(symbol, to: (@convention(c) (pid_t) -> pid_t).self)
     }()
 
-    private static func responsiblePID(for pid: pid_t) -> pid_t {
+    nonisolated private static func responsiblePID(for pid: pid_t) -> pid_t {
         let owner = responsibility?(pid) ?? pid
         return owner > 0 ? owner : pid
     }
@@ -397,6 +438,38 @@ final class AppVolumeService: ObservableObject {
         size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr, let uid else { return nil }
         return uid.takeRetainedValue() as String
+    }
+}
+
+/// The own volume of Music and Spotify, 0…100, asked for and set with plain Apple Events.
+/// (AppleScript only works on the main thread, and waits there for the answer.)
+private enum PlayerVolume {
+    private static func code(_ text: String) -> UInt32 { text.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
+
+    private static func event(_ verb: String, to id: String) -> NSAppleEventDescriptor? {
+        let property = NSAppleEventDescriptor.record()
+        property.setDescriptor(NSAppleEventDescriptor(typeCode: code("prop")), forKeyword: code("want"))
+        property.setDescriptor(NSAppleEventDescriptor(enumCode: code("prop")), forKeyword: code("form"))
+        property.setDescriptor(NSAppleEventDescriptor(typeCode: code("pVol")), forKeyword: code("seld"))
+        property.setDescriptor(NSAppleEventDescriptor.null(), forKeyword: code("from"))
+        guard let volume = property.coerce(toDescriptorType: code("obj ")) else { return nil }
+        let event = NSAppleEventDescriptor(eventClass: code("core"), eventID: code(verb),
+                                           targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: id),
+                                           returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(volume, forKeyword: code("----"))
+        return event
+    }
+
+    static func of(_ id: String) -> Int? {
+        guard let reply = try? event("getd", to: id)?.sendEvent(options: .waitForReply, timeout: 3),
+              let value = reply.paramDescriptor(forKeyword: code("----")), value.descriptorType != code("null") else { return nil }
+        return Int(value.int32Value)
+    }
+
+    static func set(_ percent: Int, of id: String) {
+        guard let event = event("setd", to: id) else { return }
+        event.setParam(NSAppleEventDescriptor(int32: Int32(percent)), forKeyword: code("data"))
+        _ = try? event.sendEvent(options: .waitForReply, timeout: 3)
     }
 }
 

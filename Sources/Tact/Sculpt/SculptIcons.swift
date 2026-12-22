@@ -39,13 +39,20 @@ final class SculptIcons: ObservableObject {
         return nil
     }
 
-    /// The icon turned; about two milliseconds.
-    func picture(_ body: Body, _ pose: IconPose) -> CGImage? {
-        Self.draw(body.field, body.art, body.halfExtent, body.top,
-                  turn: sculptTurn(yaw: Float(pose.yaw), pitch: Float(pose.pitch), roll: Float(pose.roll)))
+    /// The icon turned. Drawn while the main thread goes on: a busy graphics chip may
+    /// drop frames of this icon, but never holds up the Dock.
+    func picture(_ body: Body, _ pose: IconPose) async -> CGImage? {
+        let (piece, u) = Self.scene(body.field, body.art, body.halfExtent, body.top,
+                                    turn: sculptTurn(yaw: Float(pose.yaw), pitch: Float(pose.pitch), roll: Float(pose.roll)))
+        return await SculptEngine.shared?.picture(.pieces([piece]), u, width: Self.pixels, height: Self.pixels)
     }
 
     nonisolated private static func draw(_ field: MTLTexture, _ art: MTLTexture, _ half: SIMD2<Float>, _ top: Float, turn: simd_float3x3) -> CGImage? {
+        let (piece, u) = scene(field, art, half, top, turn: turn)
+        return SculptEngine.shared?.image(.pieces([piece]), u, width: pixels, height: pixels)
+    }
+
+    nonisolated private static func scene(_ field: MTLTexture, _ art: MTLTexture, _ half: SIMD2<Float>, _ top: Float, turn: simd_float3x3) -> (SculptPiece, SculptUniforms) {
         let side: Float = 100
         var u = SculptUniforms()
         u.view = SIMD4(side, side, Float(pixels) / side, 0)
@@ -55,7 +62,7 @@ final class SculptIcons: ObservableObject {
         u.extra.w = 1
         let piece = SculptPiece(field: field, halfExtent: half, top: top, center: SIMD2(side / 2, side / 2), scale: side,
                                 turn: turn, art: art, artAmount: 1)
-        return SculptEngine.shared?.image(.pieces([piece]), u, width: pixels, height: pixels)
+        return (piece, u)
     }
 }
 
@@ -133,11 +140,11 @@ struct SculptDockIcon: View {
         driver.task = Task { @MainActor in
             let start = CACurrentMediaTime()
             while !Task.isCancelled {
-                let t = (CACurrentMediaTime() - start) / motion.seconds
+                let now = CACurrentMediaTime(), t = (now - start) / motion.seconds
                 // The pointer arrived while the icon was looking around by itself.
                 if t >= 1 || (motion == .tilt && driver.aim != nil) { break }
-                show(motion.pose(t), body)
-                try? await Task.sleep(nanoseconds: 16_000_000)
+                await show(motion.pose(t), body)
+                await pause(since: now)
             }
             guard !Task.isCancelled else { return }
             driver.task = nil
@@ -157,8 +164,8 @@ struct SculptDockIcon: View {
                 last = now
                 let left = aim - driver.gaze
                 if abs(left.x) + abs(left.y) < 0.01 { break }
-                show(IconPose(yaw: driver.gaze.x * 0.55, pitch: driver.gaze.y * 0.45), body)
-                try? await Task.sleep(nanoseconds: 16_000_000)
+                await show(IconPose(yaw: driver.gaze.x * 0.55, pitch: driver.gaze.y * 0.45), body)
+                await pause(since: now)
             }
             guard !Task.isCancelled else { return }
             driver.task = nil
@@ -169,9 +176,16 @@ struct SculptDockIcon: View {
         }
     }
 
-    private func show(_ next: IconPose, _ body: SculptIcons.Body) {
-        frame = icons.picture(body, next)
+    private func show(_ next: IconPose, _ body: SculptIcons.Body) async {
+        guard let picture = await icons.picture(body, next), !Task.isCancelled else { return }
+        frame = picture
         pose = next
+    }
+
+    /// Until the next frame is due, at best 120 times a second.
+    private func pause(since start: Double) async {
+        let left = 1 / 120 - (CACurrentMediaTime() - start)
+        if left > 0.001 { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)) } else { await Task.yield() }
     }
 
     private func rest() {

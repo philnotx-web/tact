@@ -29,6 +29,65 @@ final class PointerWatch {
     private func moved() { listeners.values.forEach { $0() } }
 }
 
+/// Puts frames on the screen away from the main thread. The screen hands out a new
+/// picture only when it has shown the last one, and behind other windows that can take a
+/// second: that wait must never hold up the Dock. Only the newest frame counts.
+final class SculptPresenter: @unchecked Sendable {
+    let layer: CAMetalLayer
+    /// The screen takes pictures again after a pause.
+    var onResume: (@MainActor () -> Void)?
+    private let queue = DispatchQueue(label: "app.tact.sculpt.present", qos: .userInteractive)
+    private let lock = NSLock()
+    private var next: SculptEngine.Frame?
+    private var busy = false
+    private var waiting = false
+
+    init(layer: CAMetalLayer) { self.layer = layer }
+
+    /// The screen takes no pictures right now: the view is behind other windows.
+    var stalled: Bool { lock.withLock { waiting } }
+
+    func show(_ frame: SculptEngine.Frame) {
+        lock.withLock {
+            next = frame
+            guard !busy else { return }
+            busy = true
+            queue.async { self.work() }
+        }
+    }
+
+    private func work() {
+        var misses = 0
+        while true {
+            let frame: SculptEngine.Frame? = lock.withLock {
+                defer { next = nil }
+                if next == nil { busy = false }
+                return next
+            }
+            guard let frame else { return }
+            let shown = autoreleasepool { SculptEngine.shared?.present(frame, on: layer) ?? true }
+            if shown {
+                misses = 0
+                let resumed = lock.withLock { () -> Bool in
+                    defer { waiting = false }
+                    return waiting
+                }
+                if resumed { DispatchQueue.main.async { MainActor.assumeIsolated { self.onResume?() } } }
+            } else {
+                // The picture waits for its place on the screen: the clock must be right
+                // once the windows are gone. After a while only a new one tries again.
+                misses += 1
+                lock.withLock {
+                    waiting = true
+                    guard next == nil else { return }
+                    if misses < 60 { next = frame } else { waiting = false }
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+    }
+}
+
 /// A view drawn by the 3D engine. It draws only when something moves: frames stop when
 /// the body has come to rest, when windows cover it, and while Tact saves power.
 @MainActor
@@ -37,6 +96,8 @@ class SculptLayerView: NSView {
     private var last = 0.0
     private var observers: [NSObjectProtocol] = []
     private var powerObserver: AnyObject?
+    private var presenter: SculptPresenter?
+    private var pixels = CGSize.zero
     /// Frames per second while moving. The screen may run at 240; a slow turn needs 30.
     var fps: Double = 30
     /// Turns to the pointer.
@@ -45,8 +106,6 @@ class SculptLayerView: NSView {
     var covered = false { didSet { if covered != oldValue { covered ? rest() : wake() } } }
     /// The pointer as the bodies see it: in screen points, a moment behind.
     private(set) var gaze: CGPoint?
-
-    var metal: CAMetalLayer { layer as! CAMetalLayer }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -63,8 +122,11 @@ class SculptLayerView: NSView {
         layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         layer.isOpaque = false
         layer.framebufferOnly = true
-        layer.maximumDrawableCount = 2
+        layer.maximumDrawableCount = 3
         layer.allowsNextDrawableTimeout = true
+        let presenter = SculptPresenter(layer: layer)
+        presenter.onResume = { [weak self] in self?.wake() }
+        self.presenter = presenter
         return layer
     }
 
@@ -78,12 +140,12 @@ class SculptLayerView: NSView {
     /// Ends whatever is under way at once: nobody is watching any more.
     func settle() {}
     /// What to draw now.
-    func paint(on layer: CAMetalLayer, size: SIMD2<Float>, scale: Float) {}
+    func picture(size: SIMD2<Float>, scale: Float) -> SculptEngine.Frame? { nil }
 
     // MARK: Frames
 
     var canMove: Bool {
-        guard let window, !covered, !PowerState.shared.reduced else { return false }
+        guard let window, !covered, presenter?.stalled != true, !PowerState.shared.reduced else { return false }
         return window.occlusionState.contains(.visible)
     }
 
@@ -135,8 +197,10 @@ class SculptLayerView: NSView {
     }
 
     func render() {
-        guard SculptEngine.shared != nil, bounds.width > 1, bounds.height > 1, metal.drawableSize.width > 1 else { return }
-        paint(on: metal, size: SIMD2(Float(bounds.width), Float(bounds.height)), scale: Float(metal.contentsScale))
+        guard SculptEngine.shared != nil, let presenter, bounds.width > 1, bounds.height > 1, pixels.width > 1,
+              var frame = picture(size: SIMD2(Float(bounds.width), Float(bounds.height)), scale: Float(presenter.layer.contentsScale)) else { return }
+        frame.pixels = pixels
+        presenter.show(frame)
     }
 
     override func layout() {
@@ -144,13 +208,10 @@ class SculptLayerView: NSView {
         let scale = window?.backingScaleFactor ?? 2
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         guard size.width > 1, size.height > 1 else { return }
-        if metal.contentsScale != scale || metal.drawableSize != size {
-            metal.contentsScale = scale
-            metal.drawableSize = size
-            // In step with the layout, so a changing size does not tear.
-            metal.presentsWithTransaction = true
+        if layer?.contentsScale != scale || pixels != size {
+            layer?.contentsScale = scale
+            pixels = size
             render()
-            metal.presentsWithTransaction = false
         }
     }
 
@@ -162,7 +223,10 @@ class SculptLayerView: NSView {
         watch()
         guard let window else { return }
         observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.wake() }
+            MainActor.assumeIsolated {
+                self?.render()
+                self?.wake()
+            }
         })
         powerObserver = PowerState.shared.$reduced.sink { [weak self] reduced in
             if !reduced { DispatchQueue.main.async { self?.wake() } }

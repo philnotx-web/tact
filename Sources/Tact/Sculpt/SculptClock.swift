@@ -155,7 +155,7 @@ final class SculptClockView: SculptLayerView {
         return !spin.isEmpty
     }
 
-    override func paint(on layer: CAMetalLayer, size: SIMD2<Float>, scale: Float) {
+    override func picture(size: SIMD2<Float>, scale: Float) -> SculptEngine.Frame? {
         let em = Float(settings.size), pad = Float(settings.padding)
         let width = line.width * em
         let left: Float
@@ -192,7 +192,7 @@ final class SculptClockView: SculptLayerView {
         // The skin's pattern counts in units of the figure's height, not of the font.
         let glass = settings.sculptMaterial == .glass
         u.wall = glass ? SculptWall.mapping(wall, rect: rect) : .zero
-        SculptEngine.shared?.present(.pieces(pieces), u, wall: glass ? SculptWall.texture(wall) : nil, on: layer)
+        return SculptEngine.Frame(subject: .pieces(pieces), uniforms: u, wall: glass ? SculptWall.texture(wall) : nil)
     }
 }
 
