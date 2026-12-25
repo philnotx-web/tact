@@ -16,6 +16,8 @@ struct VolumeWidget: View {
     /// On the real Dock the tile is a control: drag it to change the volume.
     @Environment(\.liveTile) private var liveTile
     @State private var knobStart: Double?
+    /// The card's second page: how the widget looks.
+    @State private var theming = false
 
     private var look: VolumeStyle { VolumeStyle(rawValue: widget.options.volumeStyle ?? "") ?? .slider }
 
@@ -134,7 +136,7 @@ struct VolumeWidget: View {
             }
             .overlay { ScrollWheelCatcher { nudge($0) } }
         case .card:
-            card
+            if theming { themePage } else { card }
         }
     }
 
@@ -347,8 +349,73 @@ struct VolumeWidget: View {
                         .controlSize(.small)
                 }
             }
-            VolumeStylePicker(selected: look, palette: { palette($0, colour) }, paper: colour == .automatic) { set($0) }
-                .padding(.horizontal, -16)
+            themeButton
+        }
+        .padding(16)
+    }
+
+    // MARK: Card, second page
+
+    /// Leads to the themes, so that the first page is only about the sound.
+    private var themeButton: some View {
+        Button {
+            theming = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "paintpalette.fill")
+                    .font(.system(size: 12))
+                Text("Change Theme")
+                    .font(style.font(12, .semibold))
+                Spacer(minLength: 8)
+                Text(look.title)
+                    .font(style.font(12))
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.tertiary)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.07)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// All themes in sight, the chosen one large above them, and arrows to go through them.
+    private var themePage: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Text("Theme")
+                    .font(style.titleFont(13))
+                HStack {
+                    Button {
+                        theming = false
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold))
+                            Text("Volume").font(style.font(12, .medium))
+                        }
+                        .frame(height: 22)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+            }
+            // One height for all of them: the arrows stay under the pointer.
+            cardMaster
+                .frame(height: 118)
+            HStack {
+                arrow("chevron.left", by: -1, help: "Previous theme")
+                Spacer()
+                Text(look.title)
+                    .font(style.font(13, .semibold))
+                Spacer()
+                arrow("chevron.right", by: 1, help: "Next theme")
+            }
+            VolumeStylePicker(selected: look, palette: { palette($0, colour) }, paper: colour == .automatic, columns: 4) { set($0) }
             VolumeColourPicker(selected: colour, palette: { palette(look, $0) }, spread: true) { value in
                 withAnimation(.snappy(duration: 0.25)) {
                     model.updateWidget(widget.id) { $0.options.volumeColour = value == .automatic ? nil : value.rawValue }
@@ -356,6 +423,23 @@ struct VolumeWidget: View {
             }
         }
         .padding(16)
+    }
+
+    private func arrow(_ symbol: String, by step: Int, help: String) -> some View {
+        Button {
+            let all = VolumeStyle.allCases
+            let index = all.firstIndex(of: look) ?? 0
+            set(all[(index + step + all.count) % all.count])
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .bold))
+                .frame(width: 44, height: 26)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 
     @ViewBuilder

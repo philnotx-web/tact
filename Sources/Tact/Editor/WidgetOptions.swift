@@ -249,7 +249,7 @@ private struct VolumeLookOptions: View {
     }
 
     var body: some View {
-        VolumeStylePicker(selected: look, palette: { palette($0, colour) }, paper: colour == .automatic, grid: true) { value in
+        VolumeStylePicker(selected: look, palette: { palette($0, colour) }, paper: colour == .automatic) { value in
             model.updateWidget(widget.id) { $0.options.volumeStyle = value.rawValue }
         }
         .environment(\.tactStyle, model.style(for: widget))

@@ -30,13 +30,9 @@ final class CardPresenter {
         let root = AnyView(
             content()
                 .fixedSize()
-                .background {
-                    GeometryReader { geo in
-                        Color.clear.preference(key: CardSizeKey.self, value: geo.size)
-                    }
-                }
-                .onPreferenceChange(CardSizeKey.self) { [weak self] size in
-                    MainActor.assumeIsolated { self?.fit(size) }
+                // A preference does not do here: it arrives once, as zero, and never again.
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
+                    self?.fit(size)
                 }
         )
         let host = TactHostingView(rootView: root)
@@ -129,12 +125,5 @@ final class CardPresenter {
     private func removeMonitors() {
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
-    }
-}
-
-private struct CardSizeKey: PreferenceKey {
-    static var defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
-        value = nextValue()
     }
 }

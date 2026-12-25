@@ -520,32 +520,25 @@ final class LevelLayerView: SculptLayerView {
 
 // MARK: - Choosing
 
-/// Small pictures of every style: in a row to scroll through, or as a grid.
+/// Small pictures of every style, all in sight at once.
 struct VolumeStylePicker: View {
     let selected: VolumeStyle
     let palette: (VolumeStyle) -> VolumePalette
     let paper: Bool
-    var grid = false
+    /// nil: as many as fit.
+    var columns: Int?
     let onSelect: (VolumeStyle) -> Void
 
     @Environment(\.tactStyle) private var style
 
+    private var layout: [GridItem] {
+        if let columns { return Array(repeating: GridItem(.flexible(), spacing: 8), count: columns) }
+        return [GridItem(.adaptive(minimum: 72, maximum: 96), spacing: 8)]
+    }
+
     var body: some View {
-        if grid {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72, maximum: 96), spacing: 8)], spacing: 10) {
-                ForEach(VolumeStyle.allCases) { sample($0) }
-            }
-        } else {
-            ScrollViewReader { reader in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(VolumeStyle.allCases) { sample($0).frame(width: 72).id($0) }
-                    }
-                    .padding(.vertical, 2)
-                    .padding(.horizontal, 16)
-                }
-                .onAppear { reader.scrollTo(selected, anchor: .center) }
-            }
+        LazyVGrid(columns: layout, spacing: 10) {
+            ForEach(VolumeStyle.allCases) { sample($0) }
         }
     }
 
