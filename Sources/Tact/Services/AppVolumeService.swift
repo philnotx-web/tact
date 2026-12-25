@@ -38,13 +38,11 @@ final class AppVolumeService: ObservableObject {
     /// Apps with a volume of their own that Tact sets by asking them: no tap and
     /// no audio permission, just the Automation access Now Playing uses anyway.
     static let scriptable: Set<String> = ["com.apple.Music", "com.spotify.client"]
-    private var scriptPending: [String: Int] = [:]
-    private var scriptTimer: Timer?
     /// Players answer when they have time. They are asked away from the main thread, one
     /// question at a time, so a slow one never holds up the Dock.
     private let scriptQueue = DispatchQueue(label: "app.tact.player-volume", qos: .userInitiated)
+    private lazy var scriptSender = PlayerVolumeSender(queue: scriptQueue)
     private var scriptReading = false
-    private var scriptSending = false
     /// Counts what you set, so an older answer does not move the slider back.
     private var scriptChanges = 0
     private var ticks = 0
@@ -124,7 +122,7 @@ final class AppVolumeService: ObservableObject {
         if Self.scriptable.contains(id) {
             scriptLevels[id] = clamped
             scriptChanges += 1
-            sendScriptLevel(Int((clamped * 100).rounded()), to: id)
+            if isRunning(id) { scriptSender.send(Int((clamped * 100).rounded()), to: id) }
             return
         }
         levels[id] = clamped > 0.995 ? nil : clamped
@@ -160,36 +158,6 @@ final class AppVolumeService: ObservableObject {
     }
 
     // MARK: Apps with their own volume
-
-    /// While you drag, the newest value goes out about 12 times a second.
-    private func sendScriptLevel(_ percent: Int, to id: String) {
-        scriptPending[id] = percent
-        guard scriptTimer == nil else { return }
-        flushScriptLevels()
-        scriptTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.scriptPending.isEmpty {
-                    timer.invalidate()
-                    self.scriptTimer = nil
-                } else {
-                    self.flushScriptLevels()
-                }
-            }
-        }
-    }
-
-    private func flushScriptLevels() {
-        guard !scriptSending else { return }
-        let pending = scriptPending.filter { isRunning($0.key) }
-        scriptPending = [:]
-        guard !pending.isEmpty else { return }
-        scriptSending = true
-        scriptQueue.async {
-            for (id, percent) in pending { PlayerVolume.set(percent, of: id) }
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.scriptSending = false } }
-        }
-    }
 
     /// Asks the running apps that have their own volume what it is.
     private func readScriptLevels() {
@@ -470,6 +438,49 @@ private enum PlayerVolume {
         guard let event = event("setd", to: id) else { return }
         event.setParam(NSAppleEventDescriptor(int32: Int32(percent)), forKeyword: code("data"))
         _ = try? event.sendEvent(options: .waitForReply, timeout: 3)
+    }
+}
+
+/// Passes levels on to the players while you drag: always the newest one, up to sixty a
+/// second. Nothing here waits for the main thread. Its timers stand still for as long as
+/// the mouse button is down, so with one of those you would hear nothing until you let go.
+private final class PlayerVolumeSender: @unchecked Sendable {
+    private let queue: DispatchQueue
+    private let lock = NSLock()
+    private var newest: [String: Int] = [:]
+    private var sending = false
+
+    init(queue: DispatchQueue) { self.queue = queue }
+
+    func send(_ percent: Int, to id: String) {
+        let idle = lock.withLock {
+            newest[id] = percent
+            defer { sending = true }
+            return !sending
+        }
+        if idle { queue.async { self.drain() } }
+    }
+
+    private func drain() {
+        var sent: [String: Int] = [:]
+        while let levels = takeNewest() {
+            for (id, percent) in levels where sent[id] != percent {
+                PlayerVolume.set(percent, of: id)
+                sent[id] = percent
+            }
+            usleep(16_000)
+        }
+    }
+
+    private func takeNewest() -> [String: Int]? {
+        lock.withLock {
+            guard !newest.isEmpty else {
+                sending = false
+                return nil
+            }
+            defer { newest = [:] }
+            return newest
+        }
     }
 }
 
