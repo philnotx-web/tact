@@ -220,7 +220,7 @@ struct ClaudeUsageWidget: View {
     }
 
     private func percent(_ window: ClaudeUsageService.Window?) -> String {
-        window.map { (usage.estimated ? "≈" : "") + "\(Int(($0.used * 100).rounded()))%" } ?? "–"
+        window.map { "\(Int(($0.used * 100).rounded()))%" } ?? "–"
     }
 
     private func resetText(_ window: ClaudeUsageService.Window?) -> String {
@@ -238,18 +238,20 @@ struct ClaudeUsageWidget: View {
             VStack(alignment: .leading, spacing: 14) {
                 medium.frame(height: 130)
                 HStack {
-                    if let updated = usage.updatedAt {
-                        Text(usage.estimated
-                             ? "Estimated from your Claude Code sessions"
-                             : "Updated \(Fmt.time(updated))" + (usage.source == .server ? "" : " · from Claude Code"))
+                    if let updated = usage.updatedAt, hasData {
+                        Text(Calendar.current.isDateInToday(updated)
+                             ? "As of \(Fmt.time(updated))"
+                             : "As of \(updated.formatted(.dateTime.day().month(.abbreviated).hour().minute()))")
                             .font(style.font(11))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(usage.isOld ? .secondary : .tertiary)
                     }
                     Spacer()
                     Button("Refresh") { usage.refreshNow() }
                         .controlSize(.small)
                 }
-                if usage.connection != .connected {
+                if usage.needsSignIn, hasData {
+                    ClaudeSignInRow()
+                } else if usage.connection == .notConnected {
                     ClaudeConnectRow(compact: true)
                 }
             }
@@ -261,8 +263,7 @@ struct ClaudeUsageWidget: View {
     @ViewBuilder
     private var stateMessage: some View {
         switch usage.state {
-        case .notSignedIn: Text("Sign in to Claude Code to see your limits.")
-        case .expired: Text("Open Claude Code once to renew its login.")
+        case .notSignedIn, .expired: ClaudeSignInRow()
         case .failed: Text("Couldn't load your usage. Check your connection.")
         case .idle, .loading: Text("Loading your limits…")
         case .rateLimited:
@@ -365,9 +366,10 @@ struct ClaudeUsageWidget: View {
                 Image(systemName: "sparkle")
                     .font(.system(size: side * 0.12, weight: .bold))
                     .foregroundStyle(Self.claudeOrange)
-                Text(hasData ? percent(usage.fiveHour) : "–")
+                Text(percent(usage.fiveHour))
                     .font(style.font(side * 0.16, .semibold))
                     .monospacedDigit()
+                    .opacity(usage.isOld ? 0.55 : 1)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -575,6 +577,35 @@ struct BadgeDot: View {
 }
 
 /// Connect or disconnect Tact's status line in Claude Code, which passes the limits on.
+/// The limits come through Claude Code, which has a sign-in of its own, apart from the Claude app.
+struct ClaudeSignInRow: View {
+    @ObservedObject private var usage = ClaudeUsageService.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(usage.signingIn ? "Finish signing in in your browser." : "Sign in to Claude Code for your real limits.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if usage.signingIn {
+                Button("Cancel") { usage.cancelSignIn() }.controlSize(.small)
+            } else {
+                Button("Sign In…") { usage.signIn() }.controlSize(.small)
+            }
+        }
+    }
+}
+
+/// The widget's settings: the sign-in if there is none, then the status line.
+struct ClaudeLimitsSettings: View {
+    @ObservedObject private var usage = ClaudeUsageService.shared
+
+    var body: some View {
+        if usage.needsSignIn || usage.signingIn { ClaudeSignInRow() }
+        ClaudeConnectRow(compact: false)
+    }
+}
+
 struct ClaudeConnectRow: View {
     var compact = false
     @ObservedObject private var usage = ClaudeUsageService.shared

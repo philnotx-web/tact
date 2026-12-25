@@ -107,12 +107,11 @@ enum ClaudeStatusLine {
         return (window(json["five_hour"]), window(json["seven_day"]), modified)
     }
 
-    /// Claude Code leaves out a window whose time has run out: then nothing is used yet.
+    /// Claude Code leaves out a window that has not started: then nothing is used yet.
     private static func window(_ value: Any?) -> ClaudeUsageService.Window {
         guard let dict = value as? [String: Any] else { return ClaudeUsageService.Window(used: 0, resetsAt: nil) }
         let percent = (dict["used_percentage"] as? NSNumber)?.doubleValue ?? 0
         let reset = (dict["resets_at"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
-        if let reset, reset < Date() { return ClaudeUsageService.Window(used: 0, resetsAt: nil) }
         return ClaudeUsageService.Window(used: min(max(percent / 100, 0), 1), resetsAt: reset)
     }
 
@@ -124,9 +123,31 @@ enum ClaudeStatusLine {
               let cache = json["cachedUsageUtilization"] as? [String: Any],
               let fetched = (cache["fetchedAtMs"] as? NSNumber)?.doubleValue,
               let usage = cache["utilization"] as? [String: Any],
-              // Only fetched when someone runs /usage: older numbers say little.
-              Date().timeIntervalSince1970 - fetched / 1000 < 6 * 3600 else { return nil }
+              fetched > 0 else { return nil }
         return (ClaudeUsageService.window(usage["five_hour"]), ClaudeUsageService.window(usage["seven_day"]),
                 Date(timeIntervalSince1970: fetched / 1000))
+    }
+}
+
+/// The limits the Claude app notes for its own usage card, now and then: percentages and
+/// the time, no reset times. Nothing else is read from the app's folder.
+enum ClaudeAppHistory {
+    static var url: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Claude/plan-usage-history.json")
+    }
+
+    static func read() -> (fiveHour: ClaudeUsageService.Window?, weekly: ClaudeUsageService.Window?, at: Date)? {
+        guard let data = try? Data(contentsOf: url),
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let last = (json["samples"] as? [[String: Any]])?.last,
+              let time = (last["t"] as? NSNumber)?.doubleValue,
+              let used = last["u"] as? [String: Any] else { return nil }
+        func window(_ key: String) -> ClaudeUsageService.Window? {
+            (used[key] as? NSNumber).map { ClaudeUsageService.Window(used: min(max($0.doubleValue / 100, 0), 1), resetsAt: nil) }
+        }
+        let five = window("fh"), week = window("sd")
+        guard five != nil || week != nil else { return nil }
+        return (five, week, Date(timeIntervalSince1970: time / 1000))
     }
 }

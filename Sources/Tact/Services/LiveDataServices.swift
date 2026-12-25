@@ -161,12 +161,12 @@ final class CryptoService: ObservableObject {
 
 // MARK: - Claude usage limits
 
-/// The 5-hour and weekly usage of the Claude plan you are signed in to in Claude Code.
+/// The 5-hour and weekly usage of the Claude plan, only ever as Anthropic reported it.
 ///
-/// Reads Claude Code's own login from the keychain (macOS asks once whether Tact may)
-/// and asks Anthropic for the current usage, the same way Claude Code's /usage does.
-/// The login is never changed or refreshed here: if it has expired, Claude Code renews
-/// it the next time you use it.
+/// Claude Code is asked for them (`ClaudeCodeProgram`); if it does not pass them on, Tact
+/// asks Anthropic with Claude Code's sign-in, the way /usage does. Tact never changes or
+/// renews that sign-in. A number that can no longer be true (its window has started over
+/// since) is not shown at all, rather than guessed.
 @MainActor
 final class ClaudeUsageService: ObservableObject {
     static let shared = ClaudeUsageService()
@@ -191,9 +191,10 @@ final class ClaudeUsageService: ObservableObject {
     }
 
     private static let savedKey = "claudeUsage.last"
-    /// The usage endpoint allows very few requests: it is only the last resort,
-    /// at most this often, when Claude Code has passed on nothing recent.
-    private static let minimumInterval: TimeInterval = 1800
+    /// Asked at most this often, and only when nothing newer came in by itself.
+    private static let minimumInterval: TimeInterval = 300
+    /// Without a sign-in there is nothing to get: only looks now and then whether there is one.
+    private static let signedOutInterval: TimeInterval = 1800
     private static let lastRequestKey = "claudeUsage.lastRequest"
 
     /// Where the numbers come from.
@@ -202,6 +203,8 @@ final class ClaudeUsageService: ObservableObject {
         case statusLine
         /// What Claude Code fetched for its own /usage.
         case claudeCode
+        /// What the Claude app noted for its own usage card.
+        case claudeApp
         /// Tact asked Anthropic itself.
         case server
     }
@@ -214,14 +217,13 @@ final class ClaudeUsageService: ObservableObject {
     /// Whether Tact's status line is set up in Claude Code.
     @Published private(set) var connection: ClaudeStatusLine.Status = .notConnected
     private var seenFiles: [String: Date] = [:]
-    /// True while the numbers are an estimate from Claude Code's session files.
-    @Published private(set) var estimated = false
-    /// The last real reading (status line, /usage or Tact's own request).
+    /// Claude Code has no valid sign-in: no new numbers until you sign in.
+    @Published private(set) var needsSignIn = false
+    /// The browser is open for the sign-in.
+    @Published private(set) var signingIn = false
+    private var signInProcess: Process?
+    /// The last reading.
     private var exact: (fiveHour: Window?, weekly: Window?, at: Date)?
-    private let ledger = ClaudeTranscriptLedger()
-    private var entries: [ClaudeTranscriptLedger.Entry] = []
-    private var calibration = ClaudeCalibration.load()
-    private var lastLedgerRead: Date?
     private var lastRequest: Date? {
         didSet { UserDefaults.standard.set(lastRequest, forKey: Self.lastRequestKey) }
     }
@@ -242,12 +244,11 @@ final class ClaudeUsageService: ObservableObject {
         // Last time's numbers show right away; a launch doesn't need a request.
         if let data = UserDefaults.standard.data(forKey: Self.savedKey),
            let saved = try? JSONDecoder().decode(Saved.self, from: data) {
-            fiveHour = saved.fiveHour
-            weekly = saved.weekly
-            updatedAt = saved.updatedAt
             exact = (saved.fiveHour, saved.weekly, saved.updatedAt)
-            state = .ready
+            present()
         }
+        // From the time when Tact estimated the limits.
+        UserDefaults.standard.removeObject(forKey: "claudeUsage.calibration")
         if let date = UserDefaults.standard.object(forKey: Self.retryKey) as? Date, date > Date() {
             retryAfter = date
             if fiveHour == nil && weekly == nil { state = .rateLimited }
@@ -290,61 +291,46 @@ final class ClaudeUsageService: ObservableObject {
         if changed(claudeJSON), let read = ClaudeStatusLine.readClaudeCodeCache() {
             candidates.append((read.fiveHour, read.weekly, read.at, .claudeCode))
         }
+        if changed(ClaudeAppHistory.url), let read = ClaudeAppHistory.read() {
+            // The app notes no reset times: the ones known before still hold until they pass.
+            func dated(_ window: Window?, _ before: Window?) -> Window? {
+                guard var window else { return nil }
+                if let reset = before?.resetsAt, reset > read.at { window.resetsAt = reset }
+                return window
+            }
+            candidates.append((dated(read.fiveHour, exact?.fiveHour), dated(read.weekly, exact?.weekly), read.at, .claudeApp))
+        }
         if let newest = candidates.max(by: { $0.at < $1.at }), newest.at > (exact?.at ?? .distantPast) {
             exact = (newest.fiveHour, newest.weekly, newest.at)
             source = newest.source
             save()
-            // Learn from it once the session files are read up to now.
-            readLedger(force: true)
-        } else if Date().timeIntervalSince(lastLedgerRead ?? .distantPast) > 55 {
-            readLedger(force: false)
         }
         present()
     }
 
-    /// Reads what Claude Code added to its session files, learns from a new real reading, updates the numbers.
-    private func readLedger(force: Bool) {
-        lastLedgerRead = Date()
-        ledger.update { [weak self] entries in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.entries = entries
-                    if let exact = self.exact, exact.at > (self.calibration.at ?? .distantPast) {
-                        ClaudeEstimate.calibrate(&self.calibration, entries: entries,
-                                                 fiveHour: exact.fiveHour, weekly: exact.weekly, at: exact.at)
-                    }
-                    self.present()
-                }
-            }
+    /// Shows the last reading as far as it can still be true.
+    private func present() {
+        guard let exact else { return }
+        let now = Date()
+        func current(_ window: Window?) -> Window? {
+            guard let window else { return nil }
+            // Started over since: what is used now, nobody has told Tact yet.
+            if let reset = window.resetsAt { return reset > now ? window : nil }
+            return now.timeIntervalSince(exact.at) < 3600 ? window : nil
+        }
+        let five = current(exact.fiveHour), week = current(exact.weekly)
+        if five != fiveHour { fiveHour = five }
+        if week != weekly { weekly = week }
+        if updatedAt != exact.at { updatedAt = exact.at }
+        if five != nil || week != nil {
+            if state != .ready { state = .ready }
+        } else if state == .ready {
+            state = needsSignIn ? .expired : .loading
         }
     }
 
-    /// A fresh real reading as it is; after a few minutes, the estimate from the session files.
-    private func present() {
-        let now = Date()
-        func current(_ window: Window?) -> Window? {
-            // A window whose time ran out starts again at zero.
-            guard let window else { return nil }
-            if let reset = window.resetsAt, reset < now { return Window(used: 0, resetsAt: nil) }
-            return window
-        }
-        let canEstimate = !entries.isEmpty && (calibration.fiveHourCapacity != nil || calibration.weeklyCapacity != nil)
-        if let exact, now.timeIntervalSince(exact.at) < 300 || !canEstimate {
-            fiveHour = current(exact.fiveHour)
-            weekly = current(exact.weekly)
-            updatedAt = exact.at
-            estimated = false
-            state = .ready
-        } else if canEstimate {
-            let estimate = ClaudeEstimate.estimate(calibration, entries: entries, now: now)
-            fiveHour = estimate.fiveHour ?? current(exact?.fiveHour)
-            weekly = estimate.weekly ?? current(exact?.weekly)
-            updatedAt = now
-            estimated = true
-            state = .ready
-        }
-    }
+    /// The numbers are from a while ago, so more may be used by now.
+    var isOld: Bool { updatedAt.map { Date().timeIntervalSince($0) > 900 } ?? false }
 
     private func save() {
         guard let exact,
@@ -363,36 +349,69 @@ final class ClaudeUsageService: ObservableObject {
         readLocal()
     }
 
-    /// The button: read what Claude Code passed on, and ask Anthropic only if that is old.
+    /// The button: asks now, unless that was a moment ago.
     func refreshNow() {
         readLocal()
-        refreshIfStale()
+        refresh(after: 20)
     }
 
-    private func refresh() {
+    /// Opens Claude Code's sign-in in the browser. The limits follow as soon as you are through.
+    func signIn() {
+        guard signInProcess == nil else { return }
+        signInProcess = ClaudeCodeProgram.signIn { success in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let service = ClaudeUsageService.shared
+                    service.signInProcess = nil
+                    service.signingIn = false
+                    usageLog.info("Claude Code sign-in ended, success \(success, privacy: .public)")
+                    if success {
+                        service.needsSignIn = false
+                        service.refresh(after: 0)
+                    }
+                }
+            }
+        }
+        signingIn = signInProcess != nil
+        // Someone who closed the page does not come back to it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 600) { [weak process = signInProcess] in process?.terminate() }
+    }
+
+    func cancelSignIn() { signInProcess?.terminate() }
+
+    /// Asks for the limits, if the last time is at least `pause` seconds ago.
+    private func refresh(after pause: TimeInterval) {
         guard active, !readingLogin else { return }
         if let retryAfter, retryAfter > Date() { return }
-        if let lastRequest, Date().timeIntervalSince(lastRequest) < Self.minimumInterval { return }
+        if let lastRequest, Date().timeIntervalSince(lastRequest) < pause { return }
         // Videos for the website are recorded in demo mode: no personal login there.
         guard ProcessInfo.processInfo.environment["TACT_DEMO"] == nil else { return }
         readingLogin = true
         task?.cancel()
         task = Task { [weak self] in
-            // Off the main thread: while macOS asks whether Tact may read the
-            // keychain, the call waits for the answer, and Tact has to keep running.
-            let login = await Task.detached(priority: .utility) { Self.readLogin() }.value
+            let began = Date()
+            self?.lastRequest = began
+            // Claude Code first: it also renews its sign-in.
+            await Task.detached(priority: .utility) { ClaudeCodeProgram.fetchUsage() }.value
             guard let self else { return }
+            self.readLocal()
+            if let at = self.exact?.at, at >= began.addingTimeInterval(-5) {
+                self.readingLogin = false
+                self.needsSignIn = false
+                return
+            }
+            let login = await Task.detached(priority: .utility) { Self.readLogin() }.value
             self.readingLogin = false
             guard !Task.isCancelled else { return }
             guard let login else {
                 usageLog.info("no Claude Code login found")
-                self.state = .notSignedIn
+                self.needsSignIn = true
+                if self.fiveHour == nil && self.weekly == nil { self.state = .notSignedIn }
                 return
             }
-            // The stored expiry is only a hint (Claude Code renews the login in the
-            // background), so ask anyway: a 401 says for sure that it has expired.
-            if self.fiveHour == nil { self.state = .loading }
-            self.lastRequest = Date()
+            // The stored expiry is only a hint, so ask anyway: a 401 says for sure
+            // that it has expired.
+            if self.fiveHour == nil && self.weekly == nil { self.state = .loading }
             var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
             request.setValue("Bearer \(login.token)", forHTTPHeaderField: "Authorization")
             request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
@@ -414,6 +433,7 @@ final class ClaudeUsageService: ObservableObject {
                     // The answer's text says why (never contains the login).
                     let reason = String(decoding: data.prefix(300), as: UTF8.self)
                     usageLog.info("usage request failed: HTTP \(status, privacy: .public) \(reason, privacy: .public)")
+                    if status == 401 { self.needsSignIn = true }
                     if self.fiveHour == nil && self.weekly == nil { self.state = status == 401 ? .expired : .failed }
                     return
                 }
@@ -429,12 +449,10 @@ final class ClaudeUsageService: ObservableObject {
         }
     }
 
-    /// At launch and when a card opens: ask Anthropic only when nothing recent came from Claude Code.
+    /// Every few minutes while a widget shows the limits, at launch and when a card opens.
     func refreshIfStale() {
         if let at = exact?.at, Date().timeIntervalSince(at) < Self.minimumInterval { return }
-        // While Claude Code passes the limits on, its numbers are the ones that count.
-        if connection == .connected, source == .statusLine { return }
-        refresh()
+        refresh(after: needsSignIn ? Self.signedOutInterval : Self.minimumInterval)
     }
 
     private func apply(_ json: [String: Any]) {
@@ -444,10 +462,10 @@ final class ClaudeUsageService: ObservableObject {
         updatedAt = Date()
         source = .server
         retryAfter = nil
+        needsSignIn = false
         if state == .ready {
             exact = (fiveHour, weekly, Date())
             save()
-            readLedger(force: true)
         }
     }
 
@@ -473,19 +491,10 @@ final class ClaudeUsageService: ObservableObject {
     /// (on some setups in ~/.claude/.credentials.json instead).
     nonisolated private static func readLogin() -> Login? {
         // Claude Code writes the item with macOS's `security` tool, which may read it
-        // back without asking. Tact itself would be asked again after every update.
+        // back without asking. Tact never opens the item itself: macOS would ask you.
         if let data = runSecurityTool(), let login = parse(data) { return login }
         let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/.credentials.json")
-        if let data = try? Data(contentsOf: file), let login = parse(data) { return login }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "Claude Code-credentials",
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-        return parse(data)
+        return (try? Data(contentsOf: file)).flatMap(parse)
     }
 
     nonisolated private static func parse(_ data: Data) -> Login? {
