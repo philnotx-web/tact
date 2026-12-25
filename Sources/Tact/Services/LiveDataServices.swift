@@ -218,7 +218,9 @@ final class ClaudeUsageService: ObservableObject {
     @Published private(set) var connection: ClaudeStatusLine.Status = .notConnected
     private var seenFiles: [String: Date] = [:]
     /// Claude Code has no valid sign-in: no new numbers until you sign in.
-    @Published private(set) var needsSignIn = false
+    @Published private(set) var needsSignIn = UserDefaults.standard.bool(forKey: "claudeUsage.needsSignIn") {
+        didSet { UserDefaults.standard.set(needsSignIn, forKey: "claudeUsage.needsSignIn") }
+    }
     /// The browser is open for the sign-in.
     @Published private(set) var signingIn = false
     private var signInProcess: Process?
@@ -249,6 +251,7 @@ final class ClaudeUsageService: ObservableObject {
         }
         // From the time when Tact estimated the limits.
         UserDefaults.standard.removeObject(forKey: "claudeUsage.calibration")
+        if needsSignIn, fiveHour == nil, weekly == nil { state = .notSignedIn }
         if let date = UserDefaults.standard.object(forKey: Self.retryKey) as? Date, date > Date() {
             retryAfter = date
             if fiveHour == nil && weekly == nil { state = .rateLimited }
@@ -452,7 +455,9 @@ final class ClaudeUsageService: ObservableObject {
     /// Every few minutes while a widget shows the limits, at launch and when a card opens.
     func refreshIfStale() {
         if let at = exact?.at, Date().timeIntervalSince(at) < Self.minimumInterval { return }
-        refresh(after: needsSignIn ? Self.signedOutInterval : Self.minimumInterval)
+        // With nothing to show yet, there is no reason to wait.
+        let nothingYet = state == .idle || state == .loading
+        refresh(after: needsSignIn ? Self.signedOutInterval : nothingYet ? 30 : Self.minimumInterval)
     }
 
     private func apply(_ json: [String: Any]) {
