@@ -114,7 +114,7 @@ final class SculptClockView: SculptLayerView {
     private var shown = ""
 
     func show(_ settings: LockClockSettings, text: String, top: CGFloat, rect: NSRect?, wall: DesktopBackdrop.Layer?) {
-        let key = "\(settings)|\(text)|\(top)|\(rect?.debugDescription ?? "")|\(wall != nil)"
+        let key = "\(settings)|\(text)|\(top)|\(rect?.debugDescription ?? "")|\(wall?.id.uuidString ?? "")"
         guard key != shown else { return }
         let sameFont = self.settings.sculptFontKey == settings.sculptFontKey && self.settings.sculptFullness == settings.sculptFullness
         let old = line.items
@@ -229,7 +229,7 @@ enum SculptSample {
         guard let image = engine.image(.pieces(pieces), u, wall: glass ? SculptWall.texture(layer) : nil, width: Int(size.width * 2), height: Int(size.height * 2)) else { return nil }
         if cache.count > 120 { cache.removeAll() }
         // Without the wallpaper the glass is not final yet.
-        if !glass || layer != nil { cache[key] = image }
+        if !glass || layer?.glass != nil { cache[key] = image }
         return image
     }
 }

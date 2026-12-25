@@ -79,6 +79,8 @@ struct ClockGradientControls: View {
 /// Ready-made looks, like the gallery of Lock Screens: one click sets font, weight, width and colour.
 struct ClockStylesSection: View {
     @EnvironmentObject private var model: TactModel
+    /// The glass samples show the wallpaper once it is there.
+    @ObservedObject private var backdrop = DesktopBackdrop.shared
     @EnvironmentObject private var wallpaper: WallpaperProvider
 
     var body: some View {

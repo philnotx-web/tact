@@ -109,16 +109,30 @@ struct VolumeWidget: View {
 
     /// Whether this widget shows app levels or the app list, which then follow
     /// what plays (looked at once a second).
-    private var followsApps: Bool {
-        target != nil || form == .card || (form == .desktop && widget.size == .medium)
+    private var followsApps: Bool { target != nil || showsList }
+
+    private var showsList: Bool { form == .card || (form == .desktop && widget.size == .medium) }
+
+    /// Whether the volume of Music or Spotify can be seen: as what this widget sets, or in the list.
+    private var showsPlayers: Bool {
+        showsList || target.map(AppVolumeService.scriptable.contains) == true
     }
 
     var body: some View {
         content
-            .onAppear { if followsApps { appVolumes.addViewer() } }
-            .onDisappear { if followsApps { appVolumes.removeViewer() } }
+            .onAppear {
+                if followsApps { appVolumes.addViewer() }
+                if showsPlayers { appVolumes.addPlayerViewer() }
+            }
+            .onDisappear {
+                if followsApps { appVolumes.removeViewer() }
+                if showsPlayers { appVolumes.removePlayerViewer() }
+            }
             .onChange(of: followsApps) { _, follows in
                 if follows { appVolumes.addViewer() } else { appVolumes.removeViewer() }
+            }
+            .onChange(of: showsPlayers) { _, shows in
+                if shows { appVolumes.addPlayerViewer() } else { appVolumes.removePlayerViewer() }
             }
     }
 

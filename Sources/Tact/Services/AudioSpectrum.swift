@@ -12,16 +12,25 @@ final class SpectrumService: ObservableObject {
 
     nonisolated static let bandCount = 24
 
-    /// 0…1 per band, low to high. Not published: the equalizer reads it on each frame,
+    /// What was heard last. Not published: the equalizer reads it on each frame,
     /// so the levels don't cause extra redraws on top of the animation.
-    private(set) var levels: [Double] = Array(repeating: 0, count: bandCount)
+    private struct Heard {
+        var levels = [Double](repeating: 0, count: bandCount)
+        var stereo = (left: 0.0, right: 0.0)
+        var fine = [Double](repeating: 0, count: fineCount)
+        var wave = [Double](repeating: 0, count: 256)
+    }
+    private var heard = Heard()
+
+    /// 0…1 per band, low to high.
+    var levels: [Double] { watched(); return heard.levels }
     /// Loudness of the left and right channel, 0…1 (on a 42 dB scale).
-    private(set) var stereo: (left: Double, right: Double) = (0, 0)
+    var stereo: (left: Double, right: Double) { watched(); return heard.stereo }
     /// A finer spectrum for the visualizers: 96 bands from 40 Hz to 15 kHz, 0…1 on a 70 dB scale.
     nonisolated static let fineCount = 96
-    private(set) var fine: [Double] = Array(repeating: 0, count: fineCount)
+    var fine: [Double] { watched(); return heard.fine }
     /// The sound itself, 256 points from -1 to 1.
-    private(set) var wave: [Double] = Array(repeating: 0, count: 256)
+    var wave: [Double] { watched(); return heard.wave }
     /// True while real audio arrives. False: no permission, nothing playing, or older macOS.
     @Published private(set) var isLive = false
 
@@ -29,8 +38,31 @@ final class SpectrumService: ObservableObject {
     private var timer: Timer?
     private var active = false
     private var lastSound = Date.distantPast
+    /// When somebody last drew with the sound. Behind other windows nobody does.
+    private var lastWatched = Date.distantPast
+    private var resting = false
 
     private init() {}
+
+    private func watched() {
+        lastWatched = Date()
+        guard resting else { return }
+        // Seen again: listens on where it stopped, before the next frame.
+        lastSound = lastWatched
+        rest(false)
+    }
+
+    /// The tap stays where it is (starting one takes a moment), but nothing is worked out.
+    private func rest(_ value: Bool) {
+        guard #available(macOS 14.2, *), let tap = engine as? ProcessTapEngine else { return }
+        resting = value
+        if !value { lastWatched = Date() }
+        tap.rest(value)
+        timer?.invalidate()
+        timer = value ? nil : Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pull() }
+        }
+    }
 
     func setActive(_ value: Bool) {
         guard value != active else { return }
@@ -46,9 +78,7 @@ final class SpectrumService: ObservableObject {
             return
         }
         engine = tap
-        timer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pull() }
-        }
+        rest(false)
     }
 
     private func stop() {
@@ -56,9 +86,10 @@ final class SpectrumService: ObservableObject {
         timer = nil
         if #available(macOS 14.2, *) { (engine as? ProcessTapEngine)?.stop() }
         engine = nil
+        resting = false
         isLive = false
-        levels = Array(repeating: 0, count: Self.bandCount)
-        stereo = (0, 0)
+        heard.levels = Array(repeating: 0, count: Self.bandCount)
+        heard.stereo = (0, 0)
     }
 
     private func pull() {
@@ -69,19 +100,21 @@ final class SpectrumService: ObservableObject {
         let live = Date().timeIntervalSince(lastSound) < 2.5
         if live != isLive { isLive = live }
         if live {
-            levels = bands
-            stereo = tap.currentStereo()
-            (fine, wave) = tap.currentDetail()
+            heard.levels = bands
+            heard.stereo = tap.currentStereo()
+            (heard.fine, heard.wave) = tap.currentDetail()
+            if Date().timeIntervalSince(lastWatched) > 2 { rest(true) }
         } else {
-            stereo = (0, 0)
-            fine = Array(repeating: 0, count: Self.fineCount)
-            wave = Array(repeating: 0, count: 256)
+            heard.stereo = (0, 0)
+            heard.fine = Array(repeating: 0, count: Self.fineCount)
+            heard.wave = Array(repeating: 0, count: 256)
         }
     }
 
     /// Bands resampled to the number of columns a view wants.
     func levels(count: Int) -> [Double] {
         guard count > 0 else { return [] }
+        let levels = levels
         return (0..<count).map { i in
             let start = i * Self.bandCount / count
             let end = max(start + 1, (i + 1) * Self.bandCount / count)
@@ -144,6 +177,14 @@ final class ProcessTapEngine: @unchecked Sendable {
     }
 
     private var stereo: (left: Double, right: Double) = (0, 0)
+    private var resting = false
+
+    /// While it rests, blocks of sound are dropped unheard.
+    func rest(_ value: Bool) {
+        lock.lock()
+        resting = value
+        lock.unlock()
+    }
 
     /// Root mean square as 0…1 on a 42 dB scale, like a hardware meter.
     private static func meter(_ sumOfSquares: Float, _ count: Int) -> Double {
@@ -201,6 +242,13 @@ final class ProcessTapEngine: @unchecked Sendable {
     // MARK: Audio thread
 
     private func consume(_ input: UnsafePointer<AudioBufferList>) {
+        lock.lock()
+        let skip = resting
+        lock.unlock()
+        guard !skip else {
+            if !samples.isEmpty { samples.removeAll(keepingCapacity: true) }
+            return
+        }
         let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
         guard let first = list.first, let data = first.mData else { return }
         let channels = max(Int(first.mNumberChannels), 1)

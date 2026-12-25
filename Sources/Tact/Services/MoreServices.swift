@@ -195,12 +195,19 @@ final class ClipboardService: ObservableObject {
 final class SystemStatsService: ObservableObject {
     static let shared = SystemStatsService()
 
-    @Published private(set) var cpu: Double = 0
-    @Published private(set) var memory: Double = 0
-    @Published private(set) var memoryUsedGB: Double = 0
-    @Published private(set) var download: Double = 0
-    @Published private(set) var upload: Double = 0
-    @Published private(set) var cpuHistory: [Double] = []
+    /// One look at the Mac. Published as a whole: six numbers, one redraw.
+    private struct Reading {
+        var cpu = 0.0, memory = 0.0, memoryUsedGB = 0.0, download = 0.0, upload = 0.0
+        var cpuHistory: [Double] = []
+    }
+    @Published private var now = Reading()
+
+    var cpu: Double { now.cpu }
+    var memory: Double { now.memory }
+    var memoryUsedGB: Double { now.memoryUsedGB }
+    var download: Double { now.download }
+    var upload: Double { now.upload }
+    var cpuHistory: [Double] { now.cpuHistory }
 
     private var timer: Timer?
     private var lastTicks: (user: UInt64, system: UInt64, idle: UInt64, nice: UInt64)?
@@ -224,6 +231,8 @@ final class SystemStatsService: ObservableObject {
     }
 
     private func sample() {
+        var reading = now
+        defer { now = reading }
         // CPU
         var info = host_cpu_load_info()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
@@ -234,15 +243,15 @@ final class SystemStatsService: ObservableObject {
         }
         if result == KERN_SUCCESS {
             let ticks = (UInt64(info.cpu_ticks.0), UInt64(info.cpu_ticks.1), UInt64(info.cpu_ticks.2), UInt64(info.cpu_ticks.3))
-            let now = (user: ticks.0, system: ticks.1, idle: ticks.2, nice: ticks.3)
+            let seen = (user: ticks.0, system: ticks.1, idle: ticks.2, nice: ticks.3)
             if let last = lastTicks {
-                let busy = Double((now.user - last.user) + (now.system - last.system) + (now.nice - last.nice))
-                let total = busy + Double(now.idle - last.idle)
-                if total > 0 { cpu = busy / total }
-                cpuHistory.append(cpu)
-                if cpuHistory.count > 40 { cpuHistory.removeFirst(cpuHistory.count - 40) }
+                let busy = Double((seen.user - last.user) + (seen.system - last.system) + (seen.nice - last.nice))
+                let total = busy + Double(seen.idle - last.idle)
+                if total > 0 { reading.cpu = busy / total }
+                reading.cpuHistory.append(reading.cpu)
+                if reading.cpuHistory.count > 40 { reading.cpuHistory.removeFirst(reading.cpuHistory.count - 40) }
             }
-            lastTicks = now
+            lastTicks = seen
         }
 
         // Memory
@@ -257,8 +266,8 @@ final class SystemStatsService: ObservableObject {
             let page = Double(vm_kernel_page_size)
             let used = (Double(stats.active_count) + Double(stats.wire_count) + Double(stats.compressor_page_count)) * page
             let total = Double(ProcessInfo.processInfo.physicalMemory)
-            memory = total > 0 ? min(used / total, 1) : 0
-            memoryUsedGB = used / 1_073_741_824
+            reading.memory = total > 0 ? min(used / total, 1) : 0
+            reading.memoryUsedGB = used / 1_073_741_824
         }
 
         // Network
@@ -277,13 +286,13 @@ final class SystemStatsService: ObservableObject {
             }
             freeifaddrs(first)
         }
-        let now = Date()
+        let time = Date()
         if let last = lastNet, rx >= last.rx, tx >= last.tx {
-            let seconds = max(now.timeIntervalSince(last.time), 0.5)
-            download = Double(rx - last.rx) / seconds
-            upload = Double(tx - last.tx) / seconds
+            let seconds = max(time.timeIntervalSince(last.time), 0.5)
+            reading.download = Double(rx - last.rx) / seconds
+            reading.upload = Double(tx - last.tx) / seconds
         }
-        lastNet = (rx, tx, now)
+        lastNet = (rx, tx, time)
     }
 
     static func rate(_ bytesPerSecond: Double) -> String {

@@ -7,12 +7,13 @@ struct ClockWidget: View {
     @ObservedObject private var power = PowerState.shared
 
     @Environment(\.tactStyle) private var style
+    @Environment(\.surfaceVisible) private var visible
 
     private var seconds: Bool { widget.options.clockSeconds ?? false }
     private var h24: Bool? { widget.options.clock24h }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
+        TimelineView(EverySecond(paused: power.reduced || !visible)) { context in
             switch form {
             case .desktop:
                 if widget.size == .small { small(context.date) } else { medium(context.date) }

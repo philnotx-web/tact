@@ -8,6 +8,7 @@ struct NowPlayingWidget: View {
 
     @EnvironmentObject private var player: NowPlayingService
     @Environment(\.tactStyle) private var style
+    @Environment(\.surfaceVisible) private var visible
     @State private var hovering = false
 
     var body: some View {
@@ -31,6 +32,9 @@ struct NowPlayingWidget: View {
         if !info.album.isEmpty { return info.album }
         return player.appName
     }
+
+    /// Nothing to count: the music rests, or nobody sees the widget.
+    private var atRest: Bool { power.reduced || !visible || player.info?.isPlaying != true }
 
     private var progressStyle: ProgressStyle { widget.options.progressStyle ?? .bar }
     private var showsAppIcon: Bool { widget.options.showsAppIcon ?? true }
@@ -104,7 +108,7 @@ struct NowPlayingWidget: View {
     }
 
     private func timeline(showsTimes: Bool) -> some View {
-        TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
+        TimelineView(EverySecond(paused: atRest)) { context in
             let elapsed = player.info?.elapsed(at: context.date) ?? 0
             let duration = player.info?.duration ?? 0
             VStack(spacing: 3) {
@@ -154,7 +158,7 @@ struct NowPlayingWidget: View {
     private func progressOverlay(side: CGFloat) -> some View {
         switch progressStyle {
         case .bar:
-            TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
+            TimelineView(EverySecond(paused: atRest)) { context in
                 VStack {
                     Spacer()
                     ProgressBarView(progress: player.info?.progress(at: context.date) ?? 0, height: 3, tint: .white)
@@ -164,7 +168,7 @@ struct NowPlayingWidget: View {
                 }
             }
         case .ring:
-            TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
+            TimelineView(EverySecond(paused: atRest)) { context in
                 RingView(progress: player.info?.progress(at: context.date) ?? 0, lineWidth: 2.5, tint: .white)
                     .padding(side * 0.08)
                     .shadow(color: Color.black.opacity(0.4), radius: 2)
@@ -192,7 +196,7 @@ struct NowPlayingWidget: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     if progressStyle != .hidden {
-                        TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
+                        TimelineView(EverySecond(paused: atRest)) { context in
                             ProgressBarView(progress: player.info?.progress(at: context.date) ?? 0, height: 3)
                         }
                         .padding(.top, 3)

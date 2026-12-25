@@ -1,12 +1,14 @@
 import AppKit
 import SwiftUI
 import CoreImage
+import Metal
 import Vision
 
 /// The wallpaper exactly as it lies on each screen, for things drawn on the desktop:
 /// a frosted copy for Liquid Glass (desktop widgets refract what is really behind
 /// them) and the picture's subject cut out by Vision, so the wallpaper clock can sit
-/// behind it like the clock on an iPhone lock screen.
+/// behind it like the clock on an iPhone lock screen. The cut-out and the sharp copy
+/// are large, so they are only made once something on screen asks for them.
 @MainActor
 final class DesktopBackdrop: ObservableObject {
     static let shared = DesktopBackdrop()
@@ -16,10 +18,21 @@ final class DesktopBackdrop: ObservableObject {
         let frame: NSRect
         /// Blurred, brighter and more saturated: the inside of the glass.
         let frost: CGImage
-        /// The wallpaper itself at up to 2560 pixels, for what refracts it sharply.
-        var picture: CGImage?
+        /// The wallpaper itself at up to 2560 pixels, for bodies of glass that refract it
+        /// sharply. Only there once `need(.glass)` was called.
+        var glass: MTLTexture?
         /// The subject of the picture on a clear background, if Vision found one.
+        /// Only there once `need(.subject)` was called.
         var subject: CGImage?
+        /// A new one each time the wallpaper is read, to tell whether a drawing is out of date.
+        let id = UUID()
+    }
+
+    /// The costly parts of a layer: together some seventy megabytes.
+    struct Extras: OptionSet, Sendable {
+        let rawValue: Int
+        static let glass = Extras(rawValue: 1)
+        static let subject = Extras(rawValue: 2)
     }
 
     @Published private(set) var layers: [Layer] = []
@@ -27,8 +40,23 @@ final class DesktopBackdrop: ObservableObject {
     private var keys: [String] = []
     private var timer: Timer?
     private var working = false
+    private var needed: Extras = []
 
     private init() {}
+
+    /// Called by whatever draws with the sharp wallpaper or its subject. The layers come
+    /// again with it a moment later, for everybody who follows `layers`.
+    func need(_ extra: Extras) {
+        guard !needed.contains(extra) else { return }
+        needed.insert(extra)
+        // Not in the middle of drawing a view. At launch the first look takes care of it.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.timer != nil else { return }
+                self.refresh(force: true)
+            }
+        }
+    }
 
     func start() {
         guard timer == nil else { return }
@@ -75,18 +103,21 @@ final class DesktopBackdrop: ObservableObject {
         guard force || newKeys != keys else { return }
         keys = newKeys
         working = true
+        let extras = needed
         Task.detached(priority: .utility) {
-            let made = requests.compactMap { Self.make($0) }
+            let made = requests.compactMap { request in autoreleasepool { Self.make(request, extras) } }
             await MainActor.run {
                 self.layers = made
                 self.working = false
+                // Asked for while this was being made.
+                if self.needed != extras { self.refresh(force: true) }
             }
         }
     }
 
     // MARK: Making a layer
 
-    nonisolated static func make(_ request: Request) -> Layer? {
+    nonisolated private static func make(_ request: Request, _ extras: Extras) -> Layer? {
         guard let source = CGImageSourceCreateWithURL(request.url as CFURL, nil) else { return nil }
         let pixelSize = CGSize(width: request.frame.width * request.scale, height: request.frame.height * request.scale)
         let options: [CFString: Any] = [
@@ -97,7 +128,8 @@ final class DesktopBackdrop: ObservableObject {
         guard let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               let screen = place(picture, in: pixelSize, request: request) else { return nil }
         guard let frost = frost(screen, scale: request.scale) else { return nil }
-        return Layer(frame: request.frame, frost: frost, picture: reduced(screen), subject: subject(of: screen))
+        let glass = extras.contains(.glass) ? SculptEngine.shared?.texture(screen, longest: 2560, mipmapped: true) : nil
+        return Layer(frame: request.frame, frost: frost, glass: glass, subject: extras.contains(.subject) ? subject(of: screen) : nil)
     }
 
     /// Draws the picture the way macOS does on this screen: fill, fit, stretch or centered.
@@ -127,17 +159,6 @@ final class DesktopBackdrop: ObservableObject {
         return context.makeImage()
     }
 
-    nonisolated private static func reduced(_ image: CGImage) -> CGImage? {
-        let k = min(1, 2560 / CGFloat(max(image.width, image.height)))
-        guard k < 1 else { return image }
-        let w = Int(CGFloat(image.width) * k), h = Int(CGFloat(image.height) * k)
-        guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        return context.makeImage()
-    }
-
     /// The inside of the glass, after vitrine: blurred, saturated, a touch brighter.
     nonisolated private static func frost(_ image: CGImage, scale: CGFloat) -> CGImage? {
         let input = CIImage(cgImage: image)
@@ -149,7 +170,7 @@ final class DesktopBackdrop: ObservableObject {
             kCIInputBrightnessKey: 0.04,
             kCIInputContrastKey: 1.08
         ])
-        return CIContext().createCGImage(colored.cropped(to: small.extent), from: small.extent)
+        return Darkroom.develop(colored, small.extent)
     }
 
     /// The picture's subject, if there is one, on a clear background.
@@ -162,10 +183,31 @@ final class DesktopBackdrop: ObservableObject {
             let masked = try observation.generateMaskedImage(ofInstances: observation.allInstances, from: handler,
                                                              croppedToInstancesExtent: false)
             let ci = CIImage(cvPixelBuffer: masked)
-            return CIContext().createCGImage(ci, from: ci.extent)
+            return Darkroom.develop(ci, ci.extent)
         } catch {
             return nil
         }
+    }
+}
+
+/// Turns Core Image recipes into pictures. One place for all of them: every context of
+/// its own keeps its own cache of intermediate pictures, and these are all made once.
+enum Darkroom {
+    static let context = CIContext(options: [.cacheIntermediates: false])
+
+    static func develop(_ image: CIImage, _ rect: CGRect, in space: CGColorSpace? = nil) -> CGImage? {
+        let result = space.map { context.createCGImage(image, from: rect, format: .RGBA8, colorSpace: $0) } ?? context.createCGImage(image, from: rect)
+        context.clearCaches()
+        return result
+    }
+
+    /// The average colour of a picture, as four bytes of sRGB.
+    static func average(_ image: CIImage) -> [UInt8] {
+        let one = image.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: image.extent)])
+        var pixel = [UInt8](repeating: 0, count: 4)
+        context.render(one, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8,
+                       colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return pixel
     }
 }
 

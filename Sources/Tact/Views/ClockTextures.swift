@@ -311,7 +311,7 @@ enum ClockTextures {
                                    endCenter: CGPoint(x: w * 0.5 + lean * 0.4, y: h * 0.3), endRadius: h * 0.75, options: [])
         let sharp = CIImage(cgImage: context.makeImage()!)
         let soft = sharp.clampedToExtent().applyingGaussianBlur(sigma: 3.2).cropped(to: sharp.extent)
-        return CIContext(options: [.useSoftwareRenderer: false]).createCGImage(soft, from: sharp.extent) ?? context.makeImage()!
+        return Darkroom.develop(soft, sharp.extent) ?? context.makeImage()!
     }
 
     private static let tongues: [CGImage] = (0..<5).map { tongue(seed: 0x70E0 + UInt64($0) * 7919) }

@@ -273,7 +273,6 @@ private final class LineLayer: CALayer {
 /// Measures and draws the words.
 enum LyricsInk {
     private static var known: [String: CGFloat] = [:]
-    private static let lens = CIContext(options: [.cacheIntermediates: false])
 
     static func row(_ font: NSFont) -> CGFloat { ceil(font.ascender - font.descender + font.leading) }
 
@@ -316,7 +315,7 @@ enum LyricsInk {
             guard radius > 0 else { return sharp }
             let picture = CIImage(cgImage: sharp)
             let soft = picture.clampedToExtent().applyingGaussianBlur(sigma: radius * scale).cropped(to: picture.extent)
-            return lens.createCGImage(soft, from: picture.extent, format: .RGBA8, colorSpace: space) ?? sharp
+            return Darkroom.context.createCGImage(soft, from: picture.extent, format: .RGBA8, colorSpace: space) ?? sharp
         }
     }
 }

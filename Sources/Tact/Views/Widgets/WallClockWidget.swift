@@ -125,5 +125,6 @@ struct WallClockWidget: View {
             }
         }
         .frame(width: m.size.width, height: m.size.height)
+        .task(id: depth) { if depth { DesktopBackdrop.shared.need(.subject) } }
     }
 }

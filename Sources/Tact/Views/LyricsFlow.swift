@@ -268,16 +268,14 @@ struct LyricsBackdrop: View {
         let light = average(soft)
         let dim = min(0.8, max(0.2, 1 - 0.115 / max(light, 0.01)))
         let shade = CIImage(color: CIColor(red: 0.05, green: 0.05, blue: 0.06, alpha: dim)).cropped(to: full)
-        guard let result = CIContext().createCGImage(shade.composited(over: soft), from: full, format: .RGBA8, colorSpace: space) else { return nil }
+        guard let result = Darkroom.develop(shade.composited(over: soft), full, in: space) else { return nil }
         let picture = NSImage(cgImage: result, size: NSSize(width: side, height: side))
         last = (artwork, picture)
         return picture
     }
 
     private static func average(_ image: CIImage) -> CGFloat {
-        let one = image.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: image.extent)])
-        var pixel = [UInt8](repeating: 0, count: 4)
-        CIContext().render(one, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        let pixel = Darkroom.average(image)
         return (0.3 * CGFloat(pixel[0]) + 0.59 * CGFloat(pixel[1]) + 0.11 * CGFloat(pixel[2])) / 255
     }
 }

@@ -265,14 +265,11 @@ class SculptLayerView: NSView {
 /// The wallpaper as a texture, for bodies of glass.
 @MainActor
 enum SculptWall {
-    private static var made: (picture: CGImage, texture: MTLTexture)?
-
+    /// Nil until the wallpaper has been read for glass; whoever draws with it follows
+    /// `DesktopBackdrop` and draws again then.
     static func texture(_ layer: DesktopBackdrop.Layer?) -> MTLTexture? {
-        guard let picture = layer?.picture else { return nil }
-        if let made, made.picture === picture { return made.texture }
-        guard let texture = SculptEngine.shared?.texture(picture, longest: 2560, mipmapped: true) else { return nil }
-        made = (picture, texture)
-        return texture
+        DesktopBackdrop.shared.need(.glass)
+        return layer?.glass
     }
 
     /// uv = xy + point · zw for a view that lies at `rect` on screen.

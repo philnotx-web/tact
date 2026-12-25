@@ -88,15 +88,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             guard let widget = model.widget(id: id), let button = item.button else { continue }
             let text = CompactText.text(for: widget, maxLength: settings.maxLength)
             if settings.showsIcons || text.isEmpty {
-                let symbol = CompactText.symbol(for: widget)
-                let image = NSImage(systemSymbolName: symbol, accessibilityDescription: widget.kind.title)?
-                    .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .medium))
-                image?.isTemplate = true
-                button.image = image
-            } else {
+                let image = symbolImage(CompactText.symbol(for: widget), title: widget.kind.title)
+                if button.image !== image { button.image = image }
+            } else if button.image != nil {
                 button.image = nil
             }
-            button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
+            let position: NSControl.ImagePosition = text.isEmpty ? .imageOnly : .imageLeading
+            if button.imagePosition != position { button.imagePosition = position }
             let title = text.isEmpty ? "" : (button.image == nil ? text : " " + text)
             if settings.useStyleFont {
                 let font = style.typeface.nsFont(size: 13 * CGFloat(style.textScale), weight: .regular)
@@ -106,6 +104,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 button.title = title
             }
         }
+    }
+
+    /// The menu bar draws an item anew for every picture it is given, also for the same one:
+    /// each symbol is made once and only set when it changes.
+    private var symbols: [String: NSImage] = [:]
+
+    private func symbolImage(_ symbol: String, title: String) -> NSImage? {
+        let key = "\(symbol)|\(title)"
+        if let known = symbols[key] { return known }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .medium))
+        image?.isTemplate = true
+        symbols[key] = image
+        return image
     }
 
     // MARK: Tact item

@@ -52,6 +52,8 @@ final class AppVolumeService: ObservableObject {
     private var mutedFrom: [String: Double] = [:]
     private var taps: [String: AnyObject] = [:]
     private var viewers = 0
+    /// How many of them show the volume of Music or Spotify.
+    private var playerViewers = 0
     private var timer: Timer?
     private var listening = false
     private var listBlock: AudioObjectPropertyListenerBlock?
@@ -90,9 +92,10 @@ final class AppVolumeService: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.refreshSoon()
-                // Music and Spotify are asked less often: each question is an Apple Event.
+                // Music and Spotify are asked less often, and only while their volume is
+                // on show: each question is an Apple Event.
                 self.ticks += 1
-                if self.ticks % 2 == 0 { self.readScriptLevels() }
+                if self.ticks % 2 == 0, self.playerViewers > 0 { self.readScriptLevels() }
             }
         }
     }
@@ -104,6 +107,14 @@ final class AppVolumeService: ObservableObject {
         timer = nil
         updateListening()
     }
+
+    /// For a widget that shows the volume of Music or Spotify, on top of `addViewer`.
+    func addPlayerViewer() {
+        playerViewers += 1
+        if access != .unsupported { readScriptLevels() }
+    }
+
+    func removePlayerViewer() { playerViewers = max(0, playerViewers - 1) }
 
     var isSupported: Bool { access != .unsupported }
 
@@ -247,18 +258,48 @@ final class AppVolumeService: ObservableObject {
         }
     }
 
+    /// Whose sound an audio process is. Asking macOS takes far longer than asking whether it
+    /// plays, and the answer stays the same for as long as the process lives.
+    private struct Owner {
+        let pid: pid_t
+        /// Nil: not an app with windows. It can still become one, so that is asked again.
+        let app: (id: String, name: String, pid: pid_t)?
+        let asked: Date
+    }
+    nonisolated private static let ownersLock = NSLock()
+    nonisolated(unsafe) private static var owners: [AudioObjectID: Owner] = [:]
+
+    @available(macOS 14.2, *)
+    nonisolated private static func owner(of object: AudioObjectID, pid: pid_t, now: Date) -> Owner {
+        if let known = ownersLock.withLock({ owners[object] }), known.pid == pid,
+           known.app != nil || now.timeIntervalSince(known.asked) < 5 { return known }
+        let responsible = Self.responsiblePID(for: pid)
+        var found: (String, String, pid_t)?
+        if let app = NSRunningApplication(processIdentifier: responsible) ?? NSRunningApplication(processIdentifier: pid),
+           app.activationPolicy == .regular, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier {
+            found = (id, app.localizedName ?? id, app.processIdentifier)
+        }
+        let made = Owner(pid: pid, app: found, asked: now)
+        ownersLock.withLock { owners[object] = made }
+        return made
+    }
+
     @available(macOS 14.2, *)
     nonisolated private static func look() -> Found {
         var found: Found = [:]
-        let own = Bundle.main.bundleIdentifier
-        for object in Self.processObjects() {
+        let now = Date()
+        let objects = Self.processObjects()
+        ownersLock.withLock {
+            guard owners.count > objects.count else { return }
+            let living = Set(objects)
+            owners = owners.filter { living.contains($0.key) }
+        }
+        for object in objects {
             let pid = Self.pid(of: object)
             guard pid > 0, pid != getpid() else { continue }
-            let owner = Self.responsiblePID(for: pid)
-            guard let app = NSRunningApplication(processIdentifier: owner) ?? NSRunningApplication(processIdentifier: pid),
-                  app.activationPolicy == .regular,
-                  let id = app.bundleIdentifier, id != own else { continue }
-            var entry = found[id] ?? (app.localizedName ?? id, app.processIdentifier, false, [])
+            guard let app = Self.owner(of: object, pid: pid, now: now).app else { continue }
+            let id = app.id
+            var entry = found[id] ?? (app.name, app.pid, false, [])
             entry.objects.append(object)
             if Self.isPlaying(object) { entry.playing = true }
             found[id] = entry

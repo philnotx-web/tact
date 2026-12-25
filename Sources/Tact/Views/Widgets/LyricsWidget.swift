@@ -138,7 +138,7 @@ struct LyricsWidget: View {
     }
 
     private var progress: some View {
-        TimelineView(.animation(minimumInterval: 1, paused: power.reduced || !visible || player.info?.isPlaying != true)) { context in
+        TimelineView(EverySecond(paused: power.reduced || !visible || player.info?.isPlaying != true)) { context in
             let elapsed = player.info?.elapsed(at: context.date) ?? 0
             let duration = player.info?.duration ?? 0
             VStack(spacing: 3) {

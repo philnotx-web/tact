@@ -158,6 +158,7 @@ struct LockClockFace: View {
             }
         }
         .frame(width: settings.layoutSize.width, height: settings.layoutSize.height)
+        .task(id: settings.depth) { if settings.depth { DesktopBackdrop.shared.need(.subject) } }
     }
 }
 

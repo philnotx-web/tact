@@ -33,6 +33,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             WindowGuard.shared.requestPermission()
         }
 
+        // Glass on the desktop and colours taken from the wallpaper need it, with or
+        // without this app's window.
+        let clock = model.config.lockClock
+        if clock.isEnabled {
+            if clock.finish == .sculpted, clock.sculptMaterial == .glass { DesktopBackdrop.shared.need(.glass) }
+            if clock.depth { DesktopBackdrop.shared.need(.subject) }
+        }
+        WallpaperProvider.shared.refresh()
+        DesktopBackdrop.shared.start()
+
         desktop = DesktopController(model: model)
         shelf = ShelfController(model: model)
         let bar = BarController(model: model)
@@ -168,14 +178,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Actions
 
     @objc func showEditor(_ sender: Any?) {
+        openings += 1
         if editor == nil {
-            editor = EditorWindowController(model: model)
+            let made = EditorWindowController(model: model)
+            editor = made
+            closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: made.window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.letGoOfEditor() }
+            }
         }
         WallpaperProvider.shared.refresh()
         DesktopBackdrop.shared.start()
         editor?.showWindow(nil)
         editor?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    private var closing: NSObjectProtocol?
+    /// Counts openings, so a window that came back in time stays.
+    private var openings = 0
+
+    /// A closed window still holds all of its pages and previews. It is kept for a moment, in
+    /// case it was closed by mistake; after that the next opening builds a new one.
+    private func letGoOfEditor() {
+        let opening = openings
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self, opening == self.openings, let window = self.editor?.window else { return }
+            if let closing = self.closing { NotificationCenter.default.removeObserver(closing) }
+            self.closing = nil
+            window.contentViewController = nil
+            self.editor = nil
+        }
     }
 
     /// ⌘H: fades Tact's window out, then hides the app. Dock, widgets and cards stay.

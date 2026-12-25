@@ -406,6 +406,8 @@ private struct ColourSection: View {
 /// Material, volume and movement of the modelled figures.
 private struct ClockSculptControls: View {
     @EnvironmentObject private var model: TactModel
+    /// The glass sample shows the wallpaper once it is there.
+    @ObservedObject private var backdrop = DesktopBackdrop.shared
     private var clock: Binding<LockClockSettings> { $model.config.lockClock }
 
     var body: some View {

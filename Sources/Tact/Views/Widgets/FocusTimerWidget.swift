@@ -8,12 +8,13 @@ struct FocusTimerWidget: View {
 
     @EnvironmentObject private var timer: FocusTimerService
     @Environment(\.tactStyle) private var style
+    @Environment(\.surfaceVisible) private var visible
     @State private var hovering = false
 
     private let presets = [5, 15, 25, 50]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1, paused: power.reduced)) { context in
+        TimelineView(EverySecond(paused: power.reduced || !visible)) { context in
             switch form {
             case .desktop:
                 if widget.size == .small { small(context.date) } else { medium(context.date) }

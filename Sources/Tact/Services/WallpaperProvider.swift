@@ -25,22 +25,24 @@ final class WallpaperProvider: ObservableObject {
         // it blocks until the user answers the macOS permission prompt.
         Task.detached(priority: .userInitiated) {
             let cgImage = Self.thumbnail(of: url)
-            await self.apply(cgImage, from: url)
+            let average = cgImage.flatMap(Self.averageColor)
+            let blurred = cgImage.flatMap(Self.blur)
+            await self.apply(cgImage, average: average, blurred: blurred, from: url)
         }
     }
 
-    private func apply(_ cgImage: CGImage?, from url: URL) {
+    private func apply(_ cgImage: CGImage?, average: RGBA?, blurred: NSImage?, from url: URL) {
         guard url == lastURL else { return }
         guard let cgImage else {
             image = nil
             return
         }
         image = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
-        averageColor = Self.averageColor(of: cgImage)
-        blurred = Self.blur(cgImage)
+        averageColor = average
+        self.blurred = blurred
     }
 
-    private static func blur(_ image: CGImage) -> NSImage? {
+    private nonisolated static func blur(_ image: CGImage) -> NSImage? {
         let input = CIImage(cgImage: image)
         let scale = 320 / CGFloat(max(image.width, image.height))
         let small = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
@@ -48,7 +50,7 @@ final class WallpaperProvider: ObservableObject {
         filter.setValue(small.clampedToExtent(), forKey: kCIInputImageKey)
         filter.setValue(14, forKey: kCIInputRadiusKey)
         guard let output = filter.outputImage?.cropped(to: small.extent),
-              let cg = CIContext().createCGImage(output, from: small.extent) else { return nil }
+              let cg = Darkroom.develop(output, small.extent) else { return nil }
         return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
     }
 
@@ -62,7 +64,7 @@ final class WallpaperProvider: ObservableObject {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
-    private static func averageColor(of image: CGImage) -> RGBA? {
+    private nonisolated static func averageColor(of image: CGImage) -> RGBA? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
                 data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,

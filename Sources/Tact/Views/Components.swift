@@ -123,6 +123,21 @@ struct WindowFrameReader: NSViewRepresentable {
     }
 }
 
+/// Once a second, on the second: everything that shows time moves at the same moment, so
+/// all of it is worked out and drawn in one go instead of each view waking the Mac by itself.
+struct EverySecond: TimelineSchedule {
+    var paused = false
+
+    func entries(from start: Date, mode: Mode) -> AnyIterator<Date> {
+        var next: Date? = start
+        return AnyIterator {
+            guard let now = next else { return nil }
+            next = paused ? nil : Date(timeIntervalSinceReferenceDate: now.timeIntervalSinceReferenceDate.rounded(.down) + 1)
+            return now
+        }
+    }
+}
+
 private struct SurfaceVisibleKey: EnvironmentKey {
     static let defaultValue = true
 }
