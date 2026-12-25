@@ -29,7 +29,7 @@ enum BarEntry: Identifiable, Equatable {
         case .app, .trash, .stack: return icon
         case .spacer: return (icon / 2).rounded()
         case .separator: return 1
-        case .widget(let widget): return widget.size == .medium ? ShelfMetrics.wideWidth(icon) : icon
+        case .widget(let widget): return widget.tileWidth(icon)
         }
     }
 }

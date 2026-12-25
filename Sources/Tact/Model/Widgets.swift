@@ -27,7 +27,7 @@ enum Surface: String, Codable, CaseIterable, Identifiable {
 }
 
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case nowPlaying, clock, nextEvent, battery, focusTimer, note
+    case nowPlaying, lyrics, clock, nextEvent, battery, focusTimer, note
     case crypto, claudeUsage, unread, equalizer
     case weather, clipboard, fileShelf, system
     case volume
@@ -66,6 +66,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .habitat: return "Pets"
         case .wallClock: return "Wallpaper Clock"
         case .sculpture: return "Sculpture"
+        case .lyrics: return "Lyrics"
         }
     }
 
@@ -91,6 +92,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .habitat: return "pawprint.fill"
         case .wallClock: return "lock.display"
         case .sculpture: return "cube.transparent"
+        case .lyrics: return "quote.bubble"
         }
     }
 
@@ -112,6 +114,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .system: return "CPU, memory and network at a glance."
         case .volume: return "The sound, as a slider, a fader, a hi-fi knob, liquid, marbles and more, and a volume for each app that plays."
         case .turntable: return "What plays, on a record that turns. The arm follows the song."
+        case .lyrics: return "The words of the song that plays, line by line as they are sung."
         case .bigClock: return "The time in tubes of light, big, right on your wallpaper."
         case .habitat: return "A small meadow with a cottage where your pets live: cat, dog, bunny, chick and Claude."
         case .sculpture: return "A 3D object for your desk: a drop that beats with the music, a knot, or an orrery that tells the time."
@@ -227,6 +230,12 @@ extension WidgetInstance {
         }
     }
 
+    /// How wide its tile in the Dock is. A line of a song needs more room than most.
+    func tileWidth(_ side: CGFloat) -> CGFloat {
+        guard size == .medium else { return side }
+        return kind == .lyrics ? (side * 3.2).rounded() : ShelfMetrics.wideWidth(side)
+    }
+
     /// Size of the widget body on the desktop.
     var desktopSize: CGSize {
         switch kind {
@@ -235,6 +244,9 @@ extension WidgetInstance {
         case .turntable:
             // On the widget grid: a small square, or two rows tall like a large widget.
             return size == .small ? CGSize(width: 164, height: 164) : CGSize(width: 344, height: 344)
+        case .lyrics:
+            // A large square, or like the full-screen player: cover and words side by side.
+            return size == .small ? CGSize(width: 344, height: 344) : CGSize(width: 704, height: 344)
         case .bigClock:
             return BigClockMetrics(digitHeight: size == .small ? 104 : 190, date: options.clockDate ?? true).size
         case .wallClock:

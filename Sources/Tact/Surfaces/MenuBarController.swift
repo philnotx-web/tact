@@ -26,6 +26,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             .store(in: &cancellables)
         let refreshers: [ObservableObjectPublisher] = [
             NowPlayingService.shared.objectWillChange,
+            LyricsService.shared.objectWillChange,
             CalendarService.shared.objectWillChange,
             BatteryService.shared.objectWillChange,
             FocusTimerService.shared.objectWillChange

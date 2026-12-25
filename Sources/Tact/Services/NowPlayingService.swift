@@ -455,6 +455,22 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
+    /// Jumps to a moment of the song, in seconds.
+    func seek(to seconds: Double) {
+        guard var current = info else { return }
+        switch source {
+        case .mediaRemote:
+            // The adapter counts in microseconds.
+            runAdapter(["seek", String(Int(seconds * 1_000_000))])
+        case .appleScript, .disconnected:
+            guard let player = scriptPlayers.first(where: { $0.bundleID == current.bundleID && isRunning($0.bundleID) }) else { return }
+            runScript("tell application \"\(player.name)\" to set player position to \(String(format: "%.2f", seconds))")
+        }
+        current.elapsed = seconds
+        current.timestamp = Date()
+        info = current
+    }
+
     func next() { send(.next) }
     func previous() { send(.previous) }
 

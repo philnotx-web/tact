@@ -146,6 +146,11 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
 - **Crypto** in US-Dollar mit Coin-Logos (in Themes mit Highlight-Farbe eingefärbt), zwölf Coins und eine 24-Stunden-Kurve ab dem ersten Laden.
 - **Claude Limits:** liest die Anmeldung von Claude Code über das `security`-Werkzeug (keine Nachfrage nach jedem Neubau), zeigt klare Hinweise statt einer leeren Karte und friert Tact nicht mehr ein, während macOS nach dem Schlüsselbund fragt.
 - **Karten von Dock-Widgets** öffnen wieder sichtbar (vorher 0 × 0 Punkte groß).
+- **Songtexte („Lyrics“):** ein Widget wie die Textansicht von Apple Music. Die gesungene Zeile steht groß und weiß da, die anderen warten grau und unscharf und rücken nacheinander nach. Der Hintergrund kommt aus den Farben des Covers.
+  - **Im Dock:** nur die aktuelle Zeile, immer ganz und so groß wie möglich, darunter die nächste, wenn noch Platz ist. In Pausen leuchten drei Punkte nacheinander auf. Ein Klick öffnet die Karte mit dem ganzen Text.
+  - **Auf dem Schreibtisch:** „Cover and words“ (704×344) mit Cover, Fortschritt und Tasten links, oder „Words“ (344×344). Scrollen blättert durch den Text, ein Klick auf eine Zeile springt im Lied dorthin.
+  - **Woher:** Text und Zeiten kommen von LRCLIB, einer freien, offenen Sammlung. Tact schickt dafür Titel und Künstler, nur solange ein Lyrics-Widget an ist, und nie für Videos im Browser. Gefundene Texte bleiben im Cache.
+  - **Leistung:** Jede Zeile wird einmal gezeichnet, danach bewegt sie Core Animation. Tact selbst hat dabei nichts zu tun (gemessen rund 0,1 % eines Kerns).
 - `swift Tools/wallpapers.swift build/wallpapers` zeichnet das Hintergrundbild „tact.“ (4K, 1440p, 5K) und drei Farbflächen.
 
 ## Videos für die Website aufnehmen

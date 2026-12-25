@@ -125,6 +125,8 @@ enum CompactText {
             } else {
                 text = ""
             }
+        case .lyrics:
+            text = LyricsService.shared.current ?? NowPlayingService.shared.info?.title ?? ""
         case .clock, .bigClock, .wallClock:
             text = "\(Fmt.shortWeekday(now)) \(Fmt.clock(now, seconds: widget.options.clockSeconds ?? false, h24: widget.options.clock24h))"
         case .nextEvent:

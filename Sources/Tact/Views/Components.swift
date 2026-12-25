@@ -37,7 +37,7 @@ struct WidgetView: View {
                     .tactSurface(style, radius: style.radius(22), appearance: model.appearance)
             }
         case .tile(let side):
-            let width = widget.size == .medium ? ShelfMetrics.wideWidth(side) : side
+            let width = widget.tileWidth(side)
             WidgetContent(widget: widget, form: form)
                 .frame(width: width, height: side)
                 .environment(\.tactStyle, style)
@@ -80,6 +80,7 @@ struct WidgetContent: View {
         case .habitat: HabitatWidget(widget: widget, form: form)
         case .wallClock: WallClockWidget(widget: widget, form: form)
         case .sculpture: SculptureWidget(widget: widget, form: form)
+        case .lyrics: LyricsWidget(widget: widget, form: form)
         }
     }
 }

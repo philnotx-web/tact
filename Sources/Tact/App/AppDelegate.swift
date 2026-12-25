@@ -92,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ClipboardService.shared.setActive(widgets.contains { $0.kind == .clipboard })
                 SystemStatsService.shared.setActive(widgets.contains { $0.kind == .system })
                 VolumeService.shared.setActive(widgets.contains { $0.kind == .volume || $0.kind == .turntable })
+                LyricsService.shared.setActive(widgets.contains { $0.kind == .lyrics })
                 self?.updateSpectrum()
             }
             .store(in: &cancellables)

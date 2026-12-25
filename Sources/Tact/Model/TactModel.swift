@@ -243,7 +243,7 @@ final class TactModel: ObservableObject {
 
     @discardableResult
     func addWidget(_ kind: WidgetKind, to surface: Surface) -> UUID {
-        let wide = (surface != .menuBar && kind == .nowPlaying) || (surface == .desktop && kind.isFreestanding)
+        let wide = (surface != .menuBar && (kind == .nowPlaying || kind == .lyrics)) || (surface == .desktop && kind.isFreestanding)
         let size: WidgetSize = wide ? .medium : .small
         let widget = WidgetInstance(kind: kind, surface: surface, size: size)
         let s = activeSceneIndex
@@ -572,7 +572,7 @@ final class TactModel: ObservableObject {
     }
 
     private func shelfMetrics(for widgets: [WidgetInstance], side: CGFloat) -> ShelfMetrics {
-        let widths = widgets.map { $0.size == .medium ? ShelfMetrics.wideWidth(side) : side }
+        let widths = widgets.map { $0.tileWidth(side) }
         return ShelfMetrics(
             side: side,
             spacing: CGFloat(config.dock.spacing),

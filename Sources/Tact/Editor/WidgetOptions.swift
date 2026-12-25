@@ -77,6 +77,10 @@ struct WidgetOptionsSection: View {
                     ForEach(EqualizerStyle.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 Toggle("Follow the real sound", isOn: option(\.eqLive, default: true))
+            case .lyrics:
+                Text("Words and times come from LRCLIB, a free and open collection. Tact sends it the song's title and artist while this widget is on, never what you watch in a browser. Click a line to play from there.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             case .claudeUsage:
                 ClaudeLimitsSettings()
                 Button("Refresh Now") { ClaudeUsageService.shared.refreshNow() }
@@ -192,6 +196,7 @@ extension WidgetOptionsSection {
     func sizeTitle(_ size: WidgetSize) -> String {
         guard widget.surface == .desktop else { return size.title(on: widget.surface) }
         switch widget.kind {
+        case .lyrics: return size == .small ? "Words" : "Cover and words"
         case .turntable: return size == .small ? "Record" : "Deck (large)"
         case .sculpture: return size == .small ? "Small" : "Large"
         case .bigClock, .wallClock: return size == .small ? "Large" : "Huge"
