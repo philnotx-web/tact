@@ -230,9 +230,7 @@ private struct StudioBackdrop: View {
             Color(red: 0.075, green: 0.075, blue: 0.085)
             if let image = wallpaper.blurred ?? wallpaper.image {
                 Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
+                    .fillsFrame()
                     .saturation(1.1)
                     .opacity(0.42)
             }

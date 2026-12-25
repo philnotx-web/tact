@@ -110,9 +110,7 @@ struct RecordDisc: View {
     private var cover: some View {
         if let artwork {
             Image(nsImage: artwork)
-                .resizable()
-                .interpolation(.high)
-                .aspectRatio(contentMode: .fill)
+                .fillsFrame()
         } else {
             BlankLabel()
         }

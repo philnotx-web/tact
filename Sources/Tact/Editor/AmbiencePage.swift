@@ -83,7 +83,7 @@ private struct AmbiencePreview: View {
             Color.black
                 .overlay {
                     if let image = wallpaper.image {
-                        Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                        Image(nsImage: image).fillsFrame()
                     }
                 }
             AmbienceRepresentable(settings: settings, tint: AmbienceController.tint(for: settings))

@@ -30,8 +30,7 @@ struct WallpaperBackdrop: View {
         GeometryReader { geo in
             if let image = wallpaper.image {
                 Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
+                    .fillsFrame()
                     .frame(width: geo.size.width, height: geo.size.height, alignment: alignment)
                     .clipped()
             } else {

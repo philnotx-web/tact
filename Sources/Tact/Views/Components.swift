@@ -277,8 +277,7 @@ struct ArtworkView: View {
                 ZStack {
                     if let image {
                         Image(nsImage: image)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
+                            .fillsFrame()
                             .id(ObjectIdentifier(image))
                             .transition(.asymmetric(
                                 insertion: .modifier(active: CoverFade(amount: 1), identity: CoverFade(amount: 0)),
@@ -462,6 +461,20 @@ struct WidgetCaption: View {
     }
 }
 
+// MARK: - Filling pictures
+
+extension Image {
+    /// Fills its frame, as decoration. The part that sticks out of the frame is hidden by
+    /// `clipped()` or `clipShape()`, yet it would still take the clicks meant for whatever
+    /// lies there: a square wallpaper once covered the switch above the clock's preview.
+    func fillsFrame() -> some View {
+        resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fill)
+            .allowsHitTesting(false)
+    }
+}
+
 // MARK: - Real Dock icon
 
 /// The cover art drawn into Tact's own Dock icon while something plays.
@@ -473,8 +486,7 @@ struct DockTileArtwork: View {
     var body: some View {
         ZStack {
             Image(nsImage: artwork)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
+                .fillsFrame()
                 .frame(width: 104, height: 104)
                 .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
                 .overlay {

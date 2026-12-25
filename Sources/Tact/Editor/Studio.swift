@@ -1016,8 +1016,7 @@ private struct ThemeSwatch: View {
     private var backdrop: some View {
         if let image = wallpaper.image {
             Image(nsImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
+                .fillsFrame()
                 .overlay(Color.black.opacity(0.18))
         } else {
             LinearGradient(colors: [Color(white: 0.24), Color(white: 0.14)], startPoint: .top, endPoint: .bottom)
@@ -1136,7 +1135,7 @@ struct WallpaperPage: View {
             HStack(spacing: 18) {
                 Group {
                     if let image = wallpaper.image {
-                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                        Image(nsImage: image).fillsFrame()
                     } else {
                         Color.gray.opacity(0.3)
                     }
@@ -1195,7 +1194,7 @@ private struct WallpaperThumb: View {
             ZStack {
                 Color.white.opacity(0.06)
                 if let image {
-                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                    Image(nsImage: image).fillsFrame()
                 } else {
                     ProgressView().controlSize(.small)
                 }

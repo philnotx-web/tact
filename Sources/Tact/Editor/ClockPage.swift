@@ -61,9 +61,7 @@ private struct ClockPreview: View {
             ZStack(alignment: .topLeading) {
                 if let image = wallpaper.image {
                     Image(nsImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fill)
+                        .fillsFrame()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
                 } else {
@@ -85,12 +83,12 @@ private struct ClockPreview: View {
                         .strokeBorder(Color.white.opacity(hovering || dragStart != nil ? 0.7 : 0), style: StrokeStyle(lineWidth: 1.5 / max(scale, 0.01), dash: [6 / max(scale, 0.01), 4 / max(scale, 0.01)]))
                 }
                 .scaleEffect(scale, anchor: .topLeading)
-                .offset(x: (rect.minX - screen.minX) * scale, y: (screen.maxY - rect.maxY) * scale)
                 .frame(width: rect.width * scale, height: rect.height * scale, alignment: .topLeading)
-                .offset(x: 0, y: 0)
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }
                 .gesture(drag(scale: scale, rect: rect))
+                // Moved last, so that the clock can be grabbed where you see it.
+                .offset(x: (rect.minX - screen.minX) * scale, y: (screen.maxY - rect.maxY) * scale)
                 // Guides for the middle of the screen while dragging.
                 if dragStart != nil {
                     Rectangle().fill(Color.yellow.opacity(0.7)).frame(width: 1, height: geo.size.height)
@@ -118,6 +116,14 @@ private struct ClockPreview: View {
                     .padding(12)
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if !model.config.lockClock.isEnabled {
+                previewButton("Show on Desktop", symbol: "eye", strong: true) {
+                    withAnimation(.snappy) { model.config.lockClock.isEnabled = true }
+                }
+                .padding(12)
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 8) {
                 previewButton("Top", symbol: "rectangle.topthird.inset.filled") { place(top: true) }
@@ -128,13 +134,13 @@ private struct ClockPreview: View {
         .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
     }
 
-    private func previewButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+    private func previewButton(_ title: String, symbol: String, strong: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 11, weight: .semibold))
                 .padding(.horizontal, 10)
                 .frame(height: 24)
-                .background(Capsule().fill(.ultraThinMaterial))
+                .background(Capsule().fill(strong ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.ultraThinMaterial)))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.2), lineWidth: 0.6))
         }
         .buttonStyle(.plain)
@@ -150,7 +156,8 @@ private struct ClockPreview: View {
     }
 
     private func drag(scale: CGFloat, rect: NSRect) -> some Gesture {
-        DragGesture(minimumDistance: 2)
+        // Measured in the window: the clock itself moves along under the pointer.
+        DragGesture(minimumDistance: 2, coordinateSpace: .global)
             .onChanged { value in
                 guard !model.config.lockClock.locked else { return }
                 let start = dragStart ?? CodablePoint(x: Double(rect.minX), y: Double(rect.minY))

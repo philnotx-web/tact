@@ -103,7 +103,7 @@ struct ClockStylesSection: View {
                                     Color.black
                                         .overlay {
                                             if let image = wallpaper.blurred ?? wallpaper.image {
-                                                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                                                Image(nsImage: image).fillsFrame()
                                             }
                                         }
                                         .overlay(Color.black.opacity(0.35))
