@@ -21,15 +21,23 @@ Die Seiten entstehen aus `tools/pages.py` (gemeinsamer Kopf, Leiste und Fuß, al
 python3 tools/pages.py
 ```
 
-## Videos
+## Videos und Bilder
 
-Alle Videos in `media/` sind aus den 5K-Aufnahmen vom 16.12.2026 geschnitten (`build/captures/v2`, aufgenommen mit `tact-capture record … ` auf dem unsichtbaren Bildschirm). Die Schnittliste steht in `tools/edits.py`: pro Clip eine Folge kurzer Einstellungen mit Keyframes für Zooms.
+Alles in `media/` stammt aus den 5K-Aufnahmen vom 27.12.2026 (`build/captures/v3` auf dem Branch `claude/website-aufnahmen`). Dort nimmt `Tools/aufnehmen.sh <szene,…>` sie auf dem unsichtbaren Bildschirm auf: eigene Hintergründe, erfundene Songs, feste Werte, nichts Privates. Die Maus bewegt sich dabei, das eigene Tact wird beendet und danach wieder gestartet.
 
 ```bash
-python3 tools/edits.py
-swiftc -O tools/cut.swift -o /tmp/tact-cut && /tmp/tact-cut tools/edits.json        # alle Clips
-/tmp/tact-cut tools/edits.json reel looks                                            # nur einzelne
+A=<ordner mit den aufnahmen>
+python3 tools/regie.py $A /tmp/clips              # Kamera für jedes Bild ausrechnen
+swiftc -O tools/film.swift -o /tmp/film
+MBPS=6 POSTER=1 /tmp/film /tmp/clips/hero.json $A media/hero
+/tmp/film /tmp/clips/hero.json $A /tmp/probe --probe 1,4.5      # nur Standbilder ansehen
+swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder $A media     # Looks, Studio, Kacheln
 ```
+
+- `regie.py`: welche Aufnahme, welcher Moment, welche Kamera, welcher Übergang. Schreibt auch `kapitel.json`; daraus macht `pages.py` die Knöpfe unter den Videos.
+- `kamera.py`: Die Kamera folgt dem Zeiger wie an einer Feder, nie linear.
+- `film.swift`: belichtet jedes Bild mit offenem Verschluss (Bewegungsunschärfe) und schreibt HEVC in 1440p, H.264 in 1080p und das Standbild. Kacheln (`k-…`) gibt es nur in einer Größe. Neben den Dateien können Reste mit `.sb-` im Namen liegen bleiben; die gehören weg.
+- Kommt `media/ambience.mp4` dazu (Clip `ambience` in `regie.py`), baut `pages.py` den Abschnitt dafür von selbst ein.
 
 ## Gegen Flimmern
 
@@ -40,5 +48,6 @@ swiftc -O tools/cut.swift -o /tmp/tact-cut && /tmp/tact-cut tools/edits.json    
 
 ## Noch offen
 
+- Die Ambience-Effekte fehlen noch als Video; die Szene muss neu aufgenommen werden.
 - Ein Impressum mit Name und Anschrift fehlt (`impressum.html` leitet derzeit nur auf Kontakt weiter).
 - Download-Knopf zeigt auf GitHub Releases; solange das Repo privat ist, führt er ins Leere.

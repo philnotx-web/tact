@@ -82,26 +82,86 @@
     for (const v of inView) document.hidden ? v.pause() : play(v);
   });
 
-  // Extras: Knöpfe zum Weiterblättern, am Ende abgeschaltet
-  const rail = document.querySelector(".rail");
-  if (rail) {
-    const prev = document.querySelector('[data-rail="prev"]');
-    const next = document.querySelector('[data-rail="next"]');
-    const ends = () => {
-      if (prev) prev.disabled = rail.scrollLeft < 8;
-      if (next) next.disabled = rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 8;
+  // Kapitel: Knöpfe unter einem Video. Der laufende füllt sich, ein Tipp springt hin.
+  const center = (row, el) => {
+    if (row.scrollWidth <= row.clientWidth) return;
+    row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: calm.matches ? "auto" : "smooth" });
+  };
+  document.querySelectorAll("[data-chapters]").forEach(row => {
+    const v = row.closest("section").querySelector("video");
+    const buttons = [...row.querySelectorAll("button")];
+    const starts = buttons.map(b => +b.dataset.t);
+    const total = +row.dataset.chapters;
+    let now = -1;
+    const paint = () => {
+      const t = v.currentTime;
+      let i = starts.length - 1;
+      while (i > 0 && starts[i] > t + .02) i--;
+      if (i !== now) {
+        buttons[now]?.removeAttribute("aria-current");
+        buttons[i].setAttribute("aria-current", "true");
+        if (now >= 0) center(row, buttons[i]);
+        now = i;
+      }
+      const end = starts[i + 1] ?? total;
+      buttons[i].style.setProperty("--p", Math.min(1, Math.max(0, (t - starts[i]) / (end - starts[i]))).toFixed(3));
     };
-    [prev, next].forEach(b => b && b.addEventListener("click", () => {
-      const card = rail.querySelector(".card");
-      const step = card ? card.getBoundingClientRect().width + 20 : 400;
-      rail.scrollBy({ left: b === next ? step : -step, behavior: calm.matches ? "auto" : "smooth" });
+    let frame = 0;
+    const run = () => { paint(); frame = v.paused ? 0 : requestAnimationFrame(run); };
+    v.addEventListener("playing", () => { if (!frame) run(); });
+    v.addEventListener("seeked", paint);
+    buttons.forEach((b, i) => b.addEventListener("click", () => {
+      // Ein Hauch nach dem Übergang, damit nicht noch das alte Bild aufblitzt
+      const jump = () => { v.currentTime = starts[i] + (i ? .12 : 0); };
+      if (v.readyState) jump(); else { v.preload = "auto"; v.addEventListener("loadedmetadata", jump, { once: true }); v.load(); }
+      if (!calm.matches) { inView.add(v); play(v); }
     }));
-    rail.addEventListener("scroll", ends, { passive: true });
-    addEventListener("resize", ends);
-    ends();
-  }
+  });
 
-  // Vergleich: macOS-Dock gegen tact, mit einem Schieber
+  // Looks: Die Bühne wechselt von selbst, bis jemand einen Look antippt.
+  document.querySelectorAll(".looks").forEach(box => {
+    const stage = box.querySelector(".looks__stage");
+    const row = box.querySelector(".looks__row");
+    const buttons = [...row.querySelectorAll("button")];
+    const alt = stage.querySelector("img").dataset.alt;
+    const load = b => { const i = new Image(); i.src = b.dataset.look; return i; };
+    let at = 0, turn = 0, timer = 0, visible = false, own = false;
+    async function show(i) {
+      if (i === at) return;
+      at = i;
+      const mine = ++turn;
+      buttons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
+      center(row, buttons[i]);
+      const img = load(buttons[i]);
+      img.alt = alt.replace("{}", buttons[i].textContent);
+      try { await img.decode(); } catch { return; }
+      if (mine !== turn) return;               // inzwischen ist schon ein anderer dran
+      img.className = "next";
+      const old = [...stage.children];
+      stage.append(img);
+      // Das alte Bild bleibt darunter liegen, bis das neue ganz da ist
+      const done = () => old.forEach(o => o.remove());
+      if (calm.matches) done(); else img.addEventListener("animationend", done, { once: true });
+    }
+    const tick = () => {
+      clearTimeout(timer);
+      if (own || !visible || calm.matches || document.hidden) return;
+      load(buttons[(at + 1) % buttons.length]);      // das nächste Bild schon holen
+      timer = setTimeout(() => { show((at + 1) % buttons.length); tick(); }, 2200);
+    };
+    buttons.forEach((b, i) => b.addEventListener("click", () => { own = true; clearTimeout(timer); show(i); }));
+    row.addEventListener("keydown", e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const next = buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length];
+      next.focus(); next.click();
+    });
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; tick(); }, { threshold: .4 }).observe(stage);
+    document.addEventListener("visibilitychange", tick);
+  });
+
+  // Vergleich: hell gegen dunkel, mit einem Schieber
   document.querySelectorAll(".compare").forEach(c => {
     const input = c.querySelector("input");
     const set = () => c.style.setProperty("--x", input.value + "%");
@@ -128,7 +188,7 @@
       let node;
       if (el.tagName === "VIDEO") {
         node = document.createElement("video");
-        node.src = el.currentSrc || el.querySelector("source")?.src;
+        node.src = el.currentSrc || el.querySelector("source:last-of-type")?.src;
         node.poster = el.poster;
         Object.assign(node, { muted: true, loop: true, playsInline: true, autoplay: !calm.matches, controls: true });
       } else {
