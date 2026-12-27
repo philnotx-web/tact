@@ -48,6 +48,5 @@ swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder $A media     # Looks,
 
 ## Noch offen
 
-- Die Ambience-Effekte fehlen noch als Video; die Szene muss neu aufgenommen werden.
 - Ein Impressum mit Name und Anschrift fehlt (`impressum.html` leitet derzeit nur auf Kontakt weiter).
 - Download-Knopf zeigt auf GitHub Releases; solange das Repo privat ist, führt er ins Leere.

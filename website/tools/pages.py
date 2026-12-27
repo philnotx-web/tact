@@ -254,6 +254,8 @@ T = {
          ("Equalizer.", "Glass columns that follow the sound."), ("Music.", "Apple Music, Spotify or the browser.")],
   amb_t="Something in the air.", amb_l="Dust, snow, embers, fireflies, waves or fish, quietly over your wallpaper.",
   amb_v="Six ambience effects over the wallpaper.", amb_c=dict(dust="Dust", snow="Snow", embers="Embers", fireflies="Fireflies", waves="Waves", fish="Fish"),
+  setup_t="Everything together.", setup_l="Clear glass, a big clock, the turntable and the words to the song right in the Dock. A setup from everyday use.",
+  setup_v="A finished setup: glass Dock with live lyrics, large clock, turntable, music and Claude limits.",
   motion_t="An entrance.", motion_l="Pick how the Dock appears.",
   motion_v="The Dock appears with five different animations.", motion_c=dict(slide="Slide", bounce="Bounce", pop="Pop", float="Materialize", fade="Fade"),
   get_t="Get " + WM, get_l="For macOS 14 and later. No account, no tracking. Always at tact.my.", log="Version history", src="Source code", all="All features",
@@ -293,6 +295,8 @@ T = {
          ("Equalizer.", "Glassäulen, die dem Klang folgen."), ("Musik.", "Apple Music, Spotify oder der Browser.")],
   amb_t="Es liegt was in der Luft.", amb_l="Staub, Schnee, Glut, Glühwürmchen, Wellen oder Fische, ganz ruhig über deinem Hintergrund.",
   amb_v="Sechs Ambience-Effekte über dem Hintergrund.", amb_c=dict(dust="Staub", snow="Schnee", embers="Glut", fireflies="Glühwürmchen", waves="Wellen", fish="Fische"),
+  setup_t="Alles zusammen.", setup_l="Klares Glas, eine große Uhr, der Plattenspieler und der Songtext direkt im Dock. Ein Aufbau aus dem Alltag.",
+  setup_v="Ein fertiger Aufbau: gläsernes Dock mit laufendem Songtext, große Uhr, Plattenspieler, Musik und Claude Limits.",
   motion_t="Ein Auftritt.", motion_l="Du wählst, wie das Dock erscheint.",
   motion_v="Das Dock erscheint mit fünf verschiedenen Animationen.", motion_c=dict(slide="Gleiten", bounce="Federn", pop="Aufploppen", float="Schweben", fade="Einblenden"),
   get_t="Hol dir " + WM, get_l="Für macOS 14 und neuer. Ohne Konto, ohne Tracking. Immer auf tact.my.", log="Versionsverlauf", src="Quellcode", all="Alle Funktionen",
@@ -354,6 +358,7 @@ def landing(lang):
     <div class="wrap" role="group" aria-label="{t['bento_l']}" data-reveal>{bento(t)}</div>
   </section>
 {centered("ambience", t['amb_t'], t['amb_l'], video("ambience", t['amb_v']), chapters("ambience", t['amb_t'], t['amb_c'])) if has("ambience") else ""}
+{centered("setup", t['setup_t'], t['setup_l'], video("aufbau", t['setup_v']))}
 {split("motion", t['motion_t'], t['motion_l'], None, video("erscheinen", t['motion_v']), chips=chapters("erscheinen", t['motion_t'], t['motion_c']))}
 
   <section class="band" id="studio" aria-labelledby="studio-h" data-reveal>

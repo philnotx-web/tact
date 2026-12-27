@@ -186,12 +186,29 @@ def schreibtisch():
 def ambience():
     a = R["ambience"]
     namen = ["dust", "snow", "embers", "fireflies", "waves", "fish"]
-    orte = {"embers": (1280, 1000, 1900), "waves": (1280, 1130, 1500), "fish": (1280, 720, 2300)}
+    # Die Effekte sind zart: nah heran, dorthin, wo der Hintergrund dunkel ist.
+    orte = {"dust": (900, 900, 700), "snow": (760, 890, 1060), "embers": (420, 1215, 800), "fireflies": (900, 890, 1040),
+            "waves": (900, 1130, 1300), "fish": (1970, 850, 1180)}
     teile = []
     for n in namen:
-        x, y, w = orte.get(n, (1280, 760, 1900))
-        teile += [E(a, a.t("ambience:" + n) + .6, 3.3, [(0, x, y, w * .92)], feder=.9, start=(x, y, w)), S(BLENDE, .3)]
+        x, y, w = orte[n]
+        teile += [E(a, a.t("ambience:" + n) + .6, 3.3, [(0, x, y, w * .9)], feder=.9, start=(x, y, w)), S(BLENDE, .3)]
     return teile[:-1], {"loop": S(BLENDE, .3), "kapitel": namen}
+
+
+# ---------- Ein eingerichteter Schreibtisch, wie er im Alltag läuft ----------
+@film
+def aufbau():
+    a = R["layoutsea"]
+    return [
+        E(a, 1.0, 2.6, [(0, 1280, 720, 2560), (.8, 1000, 560, 1800)], feder=1.9),
+        S(schwenk(0, 1), .30),
+        E(a, a.t("sweep") + .1, 3.6, [(0, mx(a, 90), 1330, 900)], feder=3.6),
+        S(schwenk(1, 0, dreh=2), .28),
+        E(a, a.t("lyrics") - .1, 5.0, [(0, 2060, 1330, 760), (.35, 2020, 1140, 860)], feder=3.0),
+        S(schwenk(-1, 0, dreh=-2), .32),
+        E(a, a.t("deck") + .5, 3.6, [(0, 280, 560, 820), (.4, 270, 420, 940)], feder=2.2),
+    ], {"loop": S(hinaus(.6), .34)}
 
 
 # ---------- Studio ----------
