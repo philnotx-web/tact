@@ -35,6 +35,16 @@ let sceneInfo: [(name: String, cursor: Bool, about: String)] = [
     ("desktop", false, "nine quiet seconds of the desktop with all its widgets (--main)"),
     ("deskhover", true, "the pointer visits every widget on the desktop (--main)"),
     ("volume", true, "drag the volume tile down, up and back (no sound is played)"),
+    ("hero", true, "pearl: the Dock bounces in, the pointer runs along the apps, the song changes"),
+    ("run", true, "there and back along the whole Dock at an even pace"),
+    ("looks", false, "every look, each on a wallpaper that suits it"),
+    ("motion", true, "the 3D icons: every way they answer the pointer"),
+    ("sorting", true, "an app is moved, another one is dragged out of the Dock"),
+    ("volumes", true, "the volume tile in eight styles, each dragged once"),
+    ("desk", true, "the 3D models on the desktop, one after the other"),
+    ("layout", true, "your own Dock and desktop, with songs and numbers of the stage"),
+    ("layoutsea", true, "the same on a wallpaper of ours"),
+    ("clocks", false, "the clock: bodies, gradients, textures; it turns with the pointer"),
 ]
 
 struct Options {
@@ -176,6 +186,8 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private var lastSample: CMSampleBuffer?
     private var firstFrame: CheckedContinuation<Void, Never>?
     private(set) var frames = 0
+    /// Host clock of the first picture, to line the video up with Tact's own notes.
+    private(set) var firstTime = 0.0
     private(set) var streamError: Error?
 
     init(url: URL, width: Int, height: Int, options: Options) throws {
@@ -208,8 +220,11 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         super.init()
     }
 
-    func start(display: SCDisplay, apps: [SCRunningApplication], pixelWidth: Int, pixelHeight: Int, cursor: Bool, fps: Int) async throws {
-        let filter = SCContentFilter(display: display, including: apps, exceptingWindows: [])
+    func start(display: SCDisplay, without others: [SCRunningApplication], pixelWidth: Int, pixelHeight: Int, cursor: Bool, fps: Int) async throws {
+        // Everything but the others: a stream of only the wanted apps loses windows that lie
+        // see-through over the whole screen (the ambience).
+        let filter = SCContentFilter(display: display, excludingApplications: others, exceptingWindows: [])
+        if #available(macOS 14.2, *) { filter.includeMenuBar = false }
         let config = SCStreamConfiguration()
         config.width = pixelWidth
         config.height = pixelHeight
@@ -251,6 +266,7 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         if !started {
             writer.startSession(atSourceTime: sampleBuffer.presentationTimeStamp)
             started = true
+            firstTime = sampleBuffer.presentationTimeStamp.seconds
             firstFrame?.resume()
             firstFrame = nil
         }
@@ -409,6 +425,7 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
         if let id = window.owningApplication?.bundleIdentifier { bundleIDs.insert(id) }
     }
     let apps = content.applications.filter { bundleIDs.contains($0.bundleIdentifier) }
+    let others = content.applications.filter { !bundleIDs.contains($0.bundleIdentifier) }
 
     let mode = CGDisplayCopyDisplayMode(displayID)
     let scale = mode.map { Double($0.pixelWidth) / Double($0.width) } ?? 1
@@ -418,7 +435,7 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
 
     let url = options.out.appendingPathComponent("\(scene).mov")
     let recorder = try SceneRecorder(url: url, width: pixelWidth, height: pixelHeight, options: options)
-    try await recorder.start(display: display, apps: apps, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, fps: options.fps)
+    try await recorder.start(display: display, without: others, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, fps: options.fps)
     guard await recorder.waitForFirstFrame(timeout: 5) else {
         await recorder.stop()
         throw CaptureError.message("no picture arrived for \(scene)")
@@ -428,6 +445,9 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
     _ = try await link.request("play:\(scene)", expect: "done:\(scene)", timeout: 180)
     await sleep(0.5)
     await recorder.stop()
+
+    let start = String(format: "{\"first\": %.6f}\n", recorder.firstTime)
+    try? start.write(to: options.out.appendingPathComponent("\(scene).start.json"), atomically: true, encoding: .utf8)
 
     if let error = recorder.streamError { throw CaptureError.message("recording \(scene) stopped: \(error)") }
     let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0

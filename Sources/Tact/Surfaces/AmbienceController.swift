@@ -73,6 +73,9 @@ final class AmbienceController {
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.isReleasedWhenClosed = false
+        // Part of the desktop like the widgets: ⌘H hides Tact's window, never this.
+        panel.canHide = false
+        panel.hidesOnDeactivate = false
         // On the desktop, under the widgets and the clock.
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)))
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]

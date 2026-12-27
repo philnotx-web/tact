@@ -73,7 +73,7 @@ final class VolumeService: ObservableObject {
 
     private func read() {
         guard device != kAudioObjectUnknown else { return }
-        deviceName = Self.name(of: device)
+        deviceName = DemoStage.isOn ? "MacBook" : Self.name(of: device)
         if var address = Self.mainVolumeAddress(device) {
             volume = Double(Self.float(device, &address) ?? 0)
             adjustable = true

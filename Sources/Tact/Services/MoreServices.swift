@@ -150,6 +150,11 @@ final class ClipboardService: ObservableObject {
     private init() {}
 
     func setActive(_ active: Bool) {
+        // What you copy never shows on a recording.
+        if DemoStage.isOn {
+            items = active ? DemoStage.clipboard : []
+            return
+        }
         if active, timer == nil {
             lastCount = NSPasteboard.general.changeCount
             timer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in

@@ -279,6 +279,16 @@ final class ClaudeUsageService: ObservableObject {
 
     /// Picks up what Claude Code passed on: the status line file, or its own /usage cache.
     func readLocal() {
+        if DemoStage.isOn {
+            connection = .connected
+            if fiveHour?.used != 0.62 {
+                fiveHour = Window(used: 0.62, resetsAt: Date().addingTimeInterval(2 * 3600 + 840))
+                weekly = Window(used: 0.38, resetsAt: Date().addingTimeInterval(3 * 86400 + 7200))
+                updatedAt = Date()
+                state = .ready
+            }
+            return
+        }
         connection = ClaudeStatusLine.status()
         func changed(_ url: URL) -> Bool {
             let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
@@ -568,6 +578,10 @@ final class BadgeService: ObservableObject {
     }
 
     func refresh() {
+        if DemoStage.isOn {
+            if badges != DemoStage.badges { badges = DemoStage.badges }
+            return
+        }
         guard AXIsProcessTrusted(),
               let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else {
             if !badges.isEmpty { badges = [] }

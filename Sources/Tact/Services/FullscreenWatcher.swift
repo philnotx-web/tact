@@ -113,7 +113,7 @@ final class PowerState: ObservableObject {
     }
 
     private func update() {
-        let value = FullscreenWatcher.shared.isFullscreen || TactModel.shared.isHidden || screensAsleep || sessionInactive
+        let value = !DemoStage.isOn && (FullscreenWatcher.shared.isFullscreen || TactModel.shared.isHidden || screensAsleep || sessionInactive)
         guard value != reduced else { return }
         reduced = value
         windowLog.notice("power: \(value ? "reduced" : "normal", privacy: .public)")

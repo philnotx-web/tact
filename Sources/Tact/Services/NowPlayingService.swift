@@ -103,7 +103,15 @@ final class NowPlayingService: ObservableObject {
     }
 
     func start() {
+        // For videos Tact plays songs of its own (`DemoStage`).
+        if DemoStage.isOn { return DemoStage.play(0) }
         restart()
+    }
+
+    func demo(_ info: NowPlayingInfo, artwork: NSImage?) {
+        self.info = info
+        self.artwork = artwork
+        updateApp(bundleID: info.bundleID)
     }
 
     func restart() {
@@ -285,7 +293,7 @@ final class NowPlayingService: ObservableObject {
     }
 
     private func runAdapter(_ arguments: [String]) {
-        guard let urls = adapterURLs else { return }
+        guard !DemoStage.isOn, let urls = adapterURLs else { return }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
         process.arguments = [urls.script.path, urls.framework.path] + arguments
@@ -391,6 +399,7 @@ final class NowPlayingService: ObservableObject {
 
     @discardableResult
     private func runScript(_ source: String) -> String? {
+        if DemoStage.isOn { return nil }
         guard let script = NSAppleScript(source: source) else { return nil }
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)
