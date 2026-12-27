@@ -28,6 +28,9 @@ final class DemoDirector: NSObject {
         case tour, cards, clock, ambience, desktop, deskhover, volume
         // On the tidy stage (`DemoStage`), each with a wallpaper of its own.
         case hero, run, looks, motion, sorting, volumes, desk, clocks
+        // Your own Dock and desktop as you set them up, but with the stage's songs and
+        // numbers: on your wallpaper, and on one of ours.
+        case layout, layoutsea
     }
 
     weak var bar: BarController?
@@ -151,6 +154,7 @@ final class DemoDirector: NSObject {
 
     private func unplace(reply shouldReply: Bool) {
         resetScene()
+        let stage = demoScreen
         BarScreen.demoDisplayID = nil
         if let userConfig { TactModel.shared.config = userConfig }
         userConfig = nil
@@ -161,7 +165,7 @@ final class DemoDirector: NSObject {
             VolumeService.shared.set(volumeBefore)
             self.volumeBefore = nil
         }
-        if let main = NSScreen.screens.first {
+        if let main = NSScreen.screens.first, stage?.frame.contains(NSEvent.mouseLocation) != false {
             DemoPointer.warp(to: NSPoint(x: main.frame.midX, y: main.frame.midY))
         }
         frontAppBefore?.activate()
@@ -217,8 +221,8 @@ final class DemoDirector: NSObject {
     private func prepare(_ scene: Scene) async {
         resetScene()
         guard let screen = demoScreen ?? NSScreen.screens.first else { return reply("error:no screen") }
-        // The pointer waits above the Dock, out of the way.
-        DemoPointer.warp(to: restPoint(on: screen))
+        // The pointer waits above the Dock, out of the way. The ambience needs no pointer.
+        if scene != .ambience { DemoPointer.warp(to: restPoint(on: screen)) }
         let model = TactModel.shared
         switch scene {
         case .intro:
@@ -300,6 +304,12 @@ final class DemoDirector: NSObject {
             clock("Pearl", size: 520)
             model.config.desktop.isEnabled = false
             hideStudio()
+        case .layout, .layoutsea:
+            if let userConfig { model.config = DemoStage.own(userConfig) }
+            DockAppsService.shared.demoReset()
+            if scene == .layout { copyMainWallpaper(to: screen) } else { setWallpaper("tide", on: screen) }
+            DemoStage.play(2)
+            hideStudio()
         }
         // The scenes from before, on the stage too.
         switch scene {
@@ -366,6 +376,7 @@ final class DemoDirector: NSObject {
         case .volumes: await playVolumes()
         case .desk: await playDesk()
         case .clocks: await playClocks()
+        case .layout, .layoutsea: await playLayout()
         }
     }
 
@@ -440,6 +451,34 @@ final class DemoDirector: NSObject {
         await sleep(0.2)
         if let screen = demoScreen { await DemoPointer.glide(to: restPoint(on: screen), duration: 0.8) }
         await sleep(0.6)
+    }
+
+    /// Your own layout: along the Dock, the whole lyrics in their card, then the turntable.
+    private func playLayout() async {
+        guard let screen = demoScreen ?? NSScreen.screens.first else { return }
+        await sleep(2.4)
+        let all = (items(prefix: "app:") + items(prefix: "widget:")).sorted { $0.rect.minX < $1.rect.minX }
+        guard let first = all.first, let last = all.last else { return }
+        await DemoPointer.glide(to: center(first), duration: 0.9)
+        DemoLog.shared.mark("sweep", first.rect.union(last.rect))
+        await sweep(to: last.rect.midX, y: last.rect.midY, duration: 3.6)
+        if let lyrics = widget(.lyrics) {
+            await DemoPointer.glide(to: center(lyrics.item), duration: 0.6)
+            await sleep(0.4)
+            DemoLog.shared.mark("lyrics", lyrics.item.rect)
+            await DemoPointer.click()
+            await sleep(6.0)
+            CardPresenter.shared.close(animated: true)
+            DemoLog.shared.mark("close:lyrics")
+            await sleep(0.5)
+        }
+        if let deck = TactModel.shared.widgets(on: .desktop).first(where: { $0.kind == .turntable }), let origin = deck.origin {
+            DemoLog.shared.mark("deck")
+            await DemoPointer.glide(to: NSPoint(x: screen.frame.minX + origin.x + 172, y: screen.frame.minY + origin.y + 172), duration: 1.0)
+            await sleep(1.6)
+        }
+        await DemoPointer.glide(to: restPoint(on: screen), duration: 1.0)
+        await sleep(2.4)
     }
 
     /// Every look, grouped by wallpaper so that each sits on one that suits it.

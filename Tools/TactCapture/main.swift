@@ -42,6 +42,8 @@ let sceneInfo: [(name: String, cursor: Bool, about: String)] = [
     ("sorting", true, "an app is moved, another one is dragged out of the Dock"),
     ("volumes", true, "the volume tile in eight styles, each dragged once"),
     ("desk", true, "the 3D models on the desktop, one after the other"),
+    ("layout", true, "your own Dock and desktop, with songs and numbers of the stage"),
+    ("layoutsea", true, "the same on a wallpaper of ours"),
     ("clocks", false, "the clock: bodies, gradients, textures; it turns with the pointer"),
 ]
 
@@ -218,8 +220,11 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         super.init()
     }
 
-    func start(display: SCDisplay, apps: [SCRunningApplication], pixelWidth: Int, pixelHeight: Int, cursor: Bool, fps: Int) async throws {
-        let filter = SCContentFilter(display: display, including: apps, exceptingWindows: [])
+    func start(display: SCDisplay, without others: [SCRunningApplication], pixelWidth: Int, pixelHeight: Int, cursor: Bool, fps: Int) async throws {
+        // Everything but the others: a stream of only the wanted apps loses windows that lie
+        // see-through over the whole screen (the ambience).
+        let filter = SCContentFilter(display: display, excludingApplications: others, exceptingWindows: [])
+        if #available(macOS 14.2, *) { filter.includeMenuBar = false }
         let config = SCStreamConfiguration()
         config.width = pixelWidth
         config.height = pixelHeight
@@ -420,6 +425,7 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
         if let id = window.owningApplication?.bundleIdentifier { bundleIDs.insert(id) }
     }
     let apps = content.applications.filter { bundleIDs.contains($0.bundleIdentifier) }
+    let others = content.applications.filter { !bundleIDs.contains($0.bundleIdentifier) }
 
     let mode = CGDisplayCopyDisplayMode(displayID)
     let scale = mode.map { Double($0.pixelWidth) / Double($0.width) } ?? 1
@@ -429,7 +435,7 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
 
     let url = options.out.appendingPathComponent("\(scene).mov")
     let recorder = try SceneRecorder(url: url, width: pixelWidth, height: pixelHeight, options: options)
-    try await recorder.start(display: display, apps: apps, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, fps: options.fps)
+    try await recorder.start(display: display, without: others, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, fps: options.fps)
     guard await recorder.waitForFirstFrame(timeout: 5) else {
         await recorder.stop()
         throw CaptureError.message("no picture arrived for \(scene)")

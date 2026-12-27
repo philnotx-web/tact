@@ -102,6 +102,31 @@ enum DemoStage {
         return c
     }
 
+    /// Your own settings, minus what must not be on a video.
+    static func own(_ user: TactConfig) -> TactConfig {
+        var c = user
+        c.general.openEditorAtLaunch = false
+        c.general.hapticsEnabled = false
+        c.menuBar.isEnabled = false
+        for s in c.scenes.indices {
+            for w in c.scenes[s].widgets.indices where c.scenes[s].widgets[w].kind == .equalizer {
+                c.scenes[s].widgets[w].options.eqLive = false       // nothing real is playing
+            }
+        }
+        return c
+    }
+
+    /// Words of our own for the made-up songs, a line every few seconds.
+    static let lyrics: [LyricLine] = [
+        "Low tide, the harbor lights are thin", "I hear the water pull you in", "Every wave writes down your name",
+        "And washes it away again", "Oh, let the currents carry me", "Out past the edge of what I see",
+        "Blue on blue, a slower sea", "Let the currents carry me", "Salt on the window, sun on the floor",
+        "Nobody waiting at the door", "I left my watch on the wooden pier", "Time doesn't matter much out here",
+        "Oh, let the currents carry me", "Out past the edge of what I see", "Blue on blue, a slower sea", "Let the currents carry me"
+    ].enumerated().map { LyricLine(id: $0.offset, time: 104 + Double($0.offset) * 3.4, text: $0.element) }
+
+    static let clipboard = ["https://tact.my", "Dinner on Friday, 7 pm?", "#5B4BD6"]
+
     static func play(_ index: Int) {
         let song = songs[index % songs.count]
         NowPlayingService.shared.demo(

@@ -154,6 +154,10 @@ final class LyricsService: ObservableObject {
         guard next != song else { tick(); return }
         song = next
         search?.cancel()
+        if DemoStage.isOn {
+            show(DemoStage.lyrics, .synced)
+            return tick()
+        }
         guard Self.mayAsk(info) else { show([], .none); return }
         show([], .loading)
         search = Task { [weak self] in
