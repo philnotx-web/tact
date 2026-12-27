@@ -60,6 +60,7 @@ def page(lang, file, title, description, body, current=None):
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="{url}">
 <link rel="alternate" hreflang="{'de' if lang == 'en' else 'en'}" href="{other_url}">
+<link rel="alternate" hreflang="x-default" href="{full('en')}">
 <link rel="icon" href="{up}media/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}media/icon-180.png">
 <meta property="og:site_name" content="tact.my">
