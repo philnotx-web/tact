@@ -323,6 +323,13 @@ final class DockAppsService: ObservableObject {
         return Array(items.sorted { date($0) > date($1) }.prefix(limit))
     }
 
+    /// Back to the stage's own list, after a scene moved or removed apps.
+    func demoReset() {
+        guard DemoStage.isOn else { return }
+        reloadPinned()
+        refreshRunning()
+    }
+
     private func refreshRunning() {
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
         let ids = Set(apps.compactMap(Self.key(for:)))
@@ -340,7 +347,7 @@ final class DockAppsService: ObservableObject {
         })
         if TactModel.shared.config.dock.barShowsRunningApps {
             for running in apps {
-                guard let key = Self.key(for: running), !known.contains(key),
+                guard let key = Self.key(for: running), !known.contains(key), !DemoStage.isOn || key == DemoStage.guest,
                       let url = running.bundleURL,
                       !pinnedPaths.contains(url.standardizedFileURL.path) else { continue }
                 known.insert(key)
@@ -356,6 +363,8 @@ final class DockAppsService: ObservableObject {
                 running.insert(app.id)
             }
         }
+
+        if DemoStage.isOn { running = running.intersection([DemoStage.guest]).union(DemoStage.running) }
 
         // Icons that come and go (an app starting or quitting) move the way the
         // Quit setting says, the rest of the Dock closes up around them. A new

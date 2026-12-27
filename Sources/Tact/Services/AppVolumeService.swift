@@ -308,6 +308,8 @@ final class AppVolumeService: ObservableObject {
     }
 
     private func take(_ found: Found) {
+        // The recordings never show what really plays on this Mac.
+        let found = DemoStage.isOn ? found.filter { $0.key == "com.apple.Music" } : found
         let now = Date()
         for (id, entry) in found where entry.playing { lastHeard[id] = now }
         let list = found.compactMap { id, entry -> AudioApp? in

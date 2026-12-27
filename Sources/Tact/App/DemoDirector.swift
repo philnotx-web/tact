@@ -26,12 +26,16 @@ final class DemoDirector: NSObject {
         // For the website, best recorded on the main screen (--main): the desktop
         // widgets, the clock and the ambience live there.
         case tour, cards, clock, ambience, desktop, deskhover, volume
+        // On the tidy stage (`DemoStage`), each with a wallpaper of its own.
+        case hero, run, looks, motion, sorting, volumes, desk, clocks
     }
 
     weak var bar: BarController?
     private(set) var isActive = false
 
+    /// What every scene starts from.
     private var sessionConfig: TactConfig?
+    private var userConfig: TactConfig?
     private var frontAppBefore: NSRunningApplication?
     private var studioFrameBefore: NSRect?
     private var studioWasVisible = false
@@ -97,7 +101,11 @@ final class DemoDirector: NSObject {
             guard !busy else { return reply("error:busy") }
             busy = true
             Task {
+                if let screen = demoScreen ?? NSScreen.screens.first { DemoLog.shared.begin(on: screen) }
+                DemoLog.shared.mark("start")
                 await play(scene)
+                DemoLog.shared.mark("end")
+                DemoLog.shared.end(scene.rawValue)
                 busy = false
                 reply("done:\(scene.rawValue)")
             }
@@ -126,12 +134,13 @@ final class DemoDirector: NSObject {
         guard let screen else { return reply("error:display \(id) not found") }
 
         if sessionConfig == nil {
-            sessionConfig = TactModel.shared.config
+            sessionConfig = DemoStage.config()
+            userConfig = TactModel.shared.config
+            TactModel.shared.config = DemoStage.config()
             frontAppBefore = NSWorkspace.shared.frontmostApplication
             backUpConfigFile()
         }
-        // The same wallpaper as the main screen.
-        copyMainWallpaper(to: screen)
+        setWallpaper("pearl", on: screen)
         BarScreen.demoDisplayID = id
         bar?.demoRefresh()
         // Desktop widgets, clock and ambience follow the Dock to the recording display.
@@ -143,7 +152,8 @@ final class DemoDirector: NSObject {
     private func unplace(reply shouldReply: Bool) {
         resetScene()
         BarScreen.demoDisplayID = nil
-        if let sessionConfig { TactModel.shared.config = sessionConfig }
+        if let userConfig { TactModel.shared.config = userConfig }
+        userConfig = nil
         sessionConfig = nil
         bar?.demoRefresh()
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
@@ -174,6 +184,7 @@ final class DemoDirector: NSObject {
         if let sessionConfig, TactModel.shared.config != sessionConfig {
             TactModel.shared.config = sessionConfig
         }
+        DockAppsService.shared.demoReset()
         bar?.demoSetHidden(false, animated: false)
         CardPresenter.shared.close(animated: false)
         if let window = studioWindow, let frame = studioFrameBefore {
@@ -185,10 +196,6 @@ final class DemoDirector: NSObject {
         if let lookScopeBefore {
             StudioState.shared.lookScope = lookScopeBefore
             self.lookScopeBefore = nil
-        }
-        if wallpaperChanged, let screen = demoScreen {
-            copyMainWallpaper(to: screen)
-            wallpaperChanged = false
         }
     }
 
@@ -254,8 +261,81 @@ final class DemoDirector: NSObject {
         case .volume:
             if volumeBefore == nil { volumeBefore = VolumeService.shared.volume }
             hideStudio()
+        case .hero:
+            dress(.pearl, wall: "pearl", on: screen)
+            clock("Pearl", size: 340)
+            DemoStage.play(3)
+            hideStudio()
+            bar?.demoSetHidden(true, animated: false)
+        case .run, .sorting:
+            dress(.macOS, wall: "ember", on: screen)
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = false
+            DemoStage.play(1)
+            hideStudio()
+        case .looks:
+            dress(.macOS, wall: "ember", on: screen)
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = false
+            hideStudio()
+        case .motion:
+            dress(.pearl, wall: "pearl", on: screen)
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = false
+            DemoStage.play(3)
+            hideStudio()
+        case .volumes:
+            if volumeBefore == nil { volumeBefore = VolumeService.shared.volume }
+            dress(.abalone, wall: "night", on: screen)
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = false
+            hideStudio()
+        case .desk:
+            dress(.abalone, wall: "night", on: screen)
+            clock("Chrome", size: 330)
+            DemoStage.play(0)
+            hideStudio()
+        case .clocks:
+            dress(.vitrine, wall: "tide", on: screen)
+            clock("Pearl", size: 520)
+            model.config.desktop.isEnabled = false
+            hideStudio()
         }
-        await sleep(0.8)
+        // The scenes from before, on the stage too.
+        switch scene {
+        case .appear:
+            dress(.vitrine, wall: "tide", on: screen)
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = false
+            DemoStage.play(2)
+            hideStudio()
+        case .cards:
+            dress(.vitrine, wall: "tide", on: screen)
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = false
+            DemoStage.play(2)
+        case .quit:
+            dress(.macOS, wall: "ember", on: screen)
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = false
+            model.config.dock.barShowsRunningApps = true
+            hideStudio()
+        case .studio, .snap:
+            dress(.abalone, wall: "night", on: screen)
+            model.config.general.appearance = .dark
+            model.config.lockClock.isEnabled = false
+            model.config.desktop.isEnabled = scene == .studio
+        case .ambience:
+            dress(.abalone, wall: "night", on: screen)
+            clock("Chrome", size: 420)
+            model.config.desktop.isEnabled = false
+            model.config.ambience.isEnabled = true
+            model.config.ambience.amount = 0.9
+            model.config.ambience.visibility = 1
+            model.config.ambience.tint = .white
+        default: break
+        }
+        await sleep(2.2) // wallpaper, icons and models settle
         reply("prepared:\(scene.rawValue)")
     }
 
@@ -278,6 +358,245 @@ final class DemoDirector: NSObject {
         case .desktop: await sleep(9)
         case .deskhover: await playDeskHover()
         case .volume: await playVolume()
+        case .hero: await playHero()
+        case .run: await playRun()
+        case .looks: await playLooks()
+        case .motion: await playMotion()
+        case .sorting: await playSorting()
+        case .volumes: await playVolumes()
+        case .desk: await playDesk()
+        case .clocks: await playClocks()
+        }
+    }
+
+    // MARK: Scenes on the stage
+
+    private func setWallpaper(_ name: String, on screen: NSScreen) {
+        try? NSWorkspace.shared.setDesktopImageURL(DemoStage.wallpaper(name), for: screen, options: [:])
+        // The new picture is known to macOS a moment later.
+        Task {
+            await sleep(0.7)
+            WallpaperProvider.shared.refresh()
+        }
+    }
+
+    /// Dock and desktop widgets in one theme, on one wallpaper.
+    private func dress(_ theme: ThemePreset, wall: String, on screen: NSScreen) {
+        setWallpaper(wall, on: screen)
+        TactModel.shared.setOverrides(theme.overrides, for: .segment(.dock))
+        TactModel.shared.setOverrides(theme.overrides, for: .segment(.desktop))
+    }
+
+    private func clock(_ style: String, size: Double) {
+        guard let style = ClockStyle.all.first(where: { $0.name == style }) else { return }
+        style.apply(&TactModel.shared.config.lockClock)
+        TactModel.shared.config.lockClock.size = size
+    }
+
+    private func widget(_ kind: WidgetKind) -> (instance: WidgetInstance, item: Item)? {
+        guard let w = TactModel.shared.widgets(on: .dock).first(where: { $0.kind == kind }),
+              let item = items(prefix: "widget:").first(where: { $0.id == "widget:" + w.id.uuidString }) else { return nil }
+        return (w, item)
+    }
+
+    /// At one even pace, for long runs along the Dock: only the ends ease.
+    private func sweep(to x: CGFloat, y: CGFloat, duration: Double) async {
+        await DemoPointer.glide(to: NSPoint(x: x, y: y), duration: duration, even: true)
+    }
+
+    /// The opening: the Dock bounces in, the pointer runs along the apps, the song changes.
+    private func playHero() async {
+        await sleep(0.9)
+        DemoLog.shared.mark("dock")
+        bar?.demoSetHidden(false, animated: true)
+        await sleep(1.7)
+        let apps = items(prefix: "app:")
+        guard let first = apps.first, let last = apps.last else { return }
+        await DemoPointer.glide(to: center(first), duration: 0.9)
+        DemoLog.shared.mark("sweep", first.rect.union(last.rect))
+        await sweep(to: last.rect.midX, y: last.rect.midY, duration: 3.0)
+        if let playing = widget(.nowPlaying) {
+            await DemoPointer.glide(to: center(playing.item), duration: 0.7)
+            await sleep(0.5)
+            DemoLog.shared.mark("song", playing.item.rect)
+            DemoStage.play(1)
+            await sleep(1.4)
+        }
+        if let screen = demoScreen { await DemoPointer.glide(to: NSPoint(x: screen.frame.midX, y: screen.frame.midY), duration: 1.1) }
+        await sleep(1.4)
+    }
+
+    /// There and back along the whole Dock at an even pace.
+    private func playRun() async {
+        await sleep(0.5)
+        let all = items(prefix: "app:") + items(prefix: "widget:")
+        guard let first = all.first, let last = all.last else { return }
+        await DemoPointer.glide(to: center(first), duration: 0.9)
+        DemoLog.shared.mark("sweep")
+        await sweep(to: last.rect.midX, y: last.rect.midY, duration: 4.4)
+        await sleep(0.3)
+        DemoLog.shared.mark("back")
+        await sweep(to: first.rect.midX, y: first.rect.midY, duration: 2.6)
+        await sleep(0.2)
+        if let screen = demoScreen { await DemoPointer.glide(to: restPoint(on: screen), duration: 0.8) }
+        await sleep(0.6)
+    }
+
+    /// Every look, grouped by wallpaper so that each sits on one that suits it.
+    private func playLooks() async {
+        guard let screen = demoScreen ?? NSScreen.screens.first else { return }
+        let walls: [(String, [ThemePreset])] = [
+            ("ember", [.macOS, .keys, .ember, .kraft]),
+            ("pearl", [.pearl, .gallery, .atelier, .daylight]),
+            ("tide", [.vitrine, .aero, .shelf, .lcd, .ghost]),
+            ("night", [.abalone, .prism, .showroom, .glyph, .cyber, .nightfall, .obsidian])
+        ]
+        await sleep(0.6)
+        for (index, (wall, themes)) in walls.enumerated() {
+            if index > 0 {
+                setWallpaper(wall, on: screen)
+                applyDockTheme(themes[0])
+                DemoStage.play(index)
+                await sleep(1.8)
+            }
+            for theme in themes {
+                withAnimation(.easeInOut(duration: 0.25)) { applyDockTheme(theme) }
+                DemoLog.shared.mark("look:" + theme.id)
+                await sleep(1.7)
+            }
+        }
+    }
+
+    /// The icons in 3D: every way they answer the pointer.
+    private func playMotion() async {
+        let model = TactModel.shared
+        await sleep(0.4)
+        for (index, motion) in IconMotion.allCases.filter({ $0 != .off }).enumerated() {
+            model.config.dock.hoverMotion = motion
+            let apps = items(prefix: "app:")
+            guard apps.count > 7 else { return }
+            let a = apps[1], b = apps[7]
+            let from = index % 2 == 0 ? a : b, to = index % 2 == 0 ? b : a
+            if index == 0 { await DemoPointer.glide(to: center(from), duration: 0.8) }
+            DemoLog.shared.mark("motion:" + motion.rawValue, a.rect.union(b.rect))
+            await sweep(to: to.rect.midX, y: to.rect.midY, duration: 2.6)
+            await sleep(0.25)
+        }
+        if let screen = demoScreen { await DemoPointer.glide(to: restPoint(on: screen), duration: 0.8) }
+        await sleep(0.4)
+    }
+
+    /// An app is moved to a new place, another one is dragged out of the Dock.
+    private func playSorting() async {
+        await sleep(0.4)
+        var apps = items(prefix: "app:")
+        guard apps.count > 8 else { return }
+        let start = center(apps[2])
+        await DemoPointer.glide(to: start, duration: 0.8)
+        await sleep(0.2)
+        DemoLog.shared.mark("lift", apps[2].rect)
+        DemoPointer.press()
+        await sleep(0.15)
+        await DemoPointer.glide(to: NSPoint(x: apps[6].rect.midX + 6, y: start.y + 14), duration: 1.5, dragging: true)
+        await sleep(0.25)
+        DemoPointer.release()
+        DemoLog.shared.mark("drop")
+        await sleep(0.8)
+        apps = items(prefix: "app:")
+        let out = center(apps[4])
+        await DemoPointer.glide(to: out, duration: 0.7)
+        await sleep(0.2)
+        DemoLog.shared.mark("pull", apps[4].rect)
+        DemoPointer.press()
+        await sleep(0.15)
+        await DemoPointer.glide(to: NSPoint(x: out.x + 60, y: out.y + 330), duration: 1.1, dragging: true)
+        await sleep(0.35)
+        DemoPointer.release()
+        DemoLog.shared.mark("gone")
+        await sleep(1.3)
+    }
+
+    /// The volume tile in its styles, each dragged once.
+    private func playVolumes() async {
+        let model = TactModel.shared
+        VolumeService.shared.set(0.3)
+        await sleep(0.4)
+        for style in [VolumeStyle.liquid, .marbles, .fader, .neon, .hifi, .led, .wave, .vu] {
+            guard let volume = widget(.volume) else { return }
+            withAnimation(.easeInOut(duration: 0.25)) {
+                model.updateWidget(volume.instance.id) { $0.options.volumeStyle = style.rawValue }
+            }
+            let r = volume.item.rect
+            await DemoPointer.glide(to: NSPoint(x: r.minX + r.width * 0.3, y: r.midY), duration: 0.45)
+            await sleep(0.35)
+            DemoLog.shared.mark("volume:" + style.rawValue, r)
+            DemoPointer.press()
+            await sleep(0.05)
+            await DemoPointer.glide(to: NSPoint(x: r.minX + r.width * 0.92, y: r.midY), duration: 0.85, dragging: true)
+            await sleep(0.2)
+            await DemoPointer.glide(to: NSPoint(x: r.minX + r.width * 0.3, y: r.midY), duration: 0.75, dragging: true)
+            DemoPointer.release()
+            VolumeService.shared.set(0.3)
+            await sleep(0.35)
+        }
+        if let screen = demoScreen { await DemoPointer.glide(to: restPoint(on: screen), duration: 0.7) }
+        await sleep(0.4)
+    }
+
+    /// The models on the desktop, visited one after the other.
+    private func playDesk() async {
+        guard let screen = demoScreen ?? NSScreen.screens.first else { return }
+        // Places on the stage, in points from the top left (`DemoStage.config`).
+        func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: screen.frame.minX + x, y: screen.frame.minY + y) }
+        await sleep(2.6)
+        DemoLog.shared.mark("deck")
+        await DemoPointer.glide(to: at(236, 1220), duration: 1.0)
+        await sleep(1.6)
+        DemoLog.shared.mark("cover")
+        await DemoPointer.glide(to: at(140, 938), duration: 0.7)
+        await DemoPointer.glide(to: at(330, 950), duration: 1.0)
+        DemoStage.play(1)
+        await sleep(1.2)
+        DemoLog.shared.mark("columns")
+        await DemoPointer.glide(to: at(236, 758), duration: 0.7)
+        await sleep(1.4)
+        DemoLog.shared.mark("clock")
+        await DemoPointer.glide(to: at(980, 1160), duration: 1.0)
+        await DemoPointer.glide(to: at(1600, 1220), duration: 1.6)
+        DemoLog.shared.mark("pets")
+        await DemoPointer.glide(to: at(2260, 930), duration: 1.0)
+        await sleep(0.3)
+        await DemoPointer.click()
+        await sleep(1.6)
+        await DemoPointer.glide(to: at(2380, 910), duration: 0.6)
+        await DemoPointer.click()
+        await sleep(1.4)
+        DemoLog.shared.mark("orrery")
+        await DemoPointer.glide(to: at(2324, 1210), duration: 0.8)
+        await sleep(1.8)
+        await DemoPointer.glide(to: at(1280, 520), duration: 1.0)
+        await sleep(0.8)
+    }
+
+    /// The clock: figures with a body, then gradients and textures. The pointer
+    /// wanders below it, the figures turn along.
+    private func playClocks() async {
+        guard let screen = demoScreen ?? NSScreen.screens.first else { return }
+        let model = TactModel.shared
+        await sleep(0.8)
+        var right = true
+        for name in ["Pearl", "Chrome", "Balloon", "Jelly", "Crystal", "Glass", "Serif", "Sunset", "Neon"] {
+            clock(name, size: 520)
+            DemoLog.shared.mark("clock:" + name)
+            await DemoPointer.glide(to: NSPoint(x: screen.frame.midX + (right ? 620 : -620), y: screen.frame.minY + 760), duration: 1.6)
+            right.toggle()
+            await sleep(0.1)
+        }
+        clock("Bold", size: 520)
+        for texture in [ClockTexture.fire, .water, .aurora] {
+            model.config.lockClock.texture = texture
+            DemoLog.shared.mark("clock:" + texture.rawValue)
+            await sleep(2.6)
         }
     }
 
@@ -305,7 +624,7 @@ final class DemoDirector: NSObject {
     /// Claude Limits, Crypto and Now Playing each open their card.
     private func playCards() async {
         await sleep(0.6)
-        for kind in [WidgetKind.claudeUsage, .crypto, .nowPlaying] {
+        for kind in [WidgetKind.nowPlaying, .volume, .claudeUsage, .crypto] {
             guard let widget = TactModel.shared.widgets(on: .dock).first(where: { $0.kind == kind }),
                   let item = items(prefix: "widget:").first(where: { $0.id == "widget:" + widget.id.uuidString }) else { continue }
             // Now Playing by its cover: the buttons beside it would change the music.
@@ -314,8 +633,10 @@ final class DemoDirector: NSObject {
                 : center(item)
             await DemoPointer.glide(to: point, duration: 0.8)
             await sleep(0.4)
+            DemoLog.shared.mark("card:" + kind.rawValue, item.rect)
             await DemoPointer.click()
-            await sleep(3.2)
+            await sleep(3.4)
+            DemoLog.shared.mark("close:" + kind.rawValue)
             CardPresenter.shared.close(animated: true)
             await sleep(0.9)
         }
@@ -347,7 +668,8 @@ final class DemoDirector: NSObject {
         await sleep(1.0)
         for effect in AmbienceEffect.allCases {
             TactModel.shared.config.ambience.effect = effect
-            await sleep(3.4)
+            DemoLog.shared.mark("ambience:" + effect.rawValue)
+            await sleep(4.2)
         }
     }
 
@@ -428,10 +750,12 @@ final class DemoDirector: NSObject {
         for style in [BarAnimation.slide, .bounce, .pop, .float, .fade] {
             model.config.dock.barAnimation = style
             await sleep(0.15)
+            DemoLog.shared.mark("out:" + style.rawValue)
             bar?.demoSetHidden(true, animated: true)
-            await sleep(0.6)
+            await sleep(0.75)
+            DemoLog.shared.mark("in:" + style.rawValue)
             bar?.demoSetHidden(false, animated: true)
-            await sleep(1.15)
+            await sleep(1.5)
         }
     }
 
@@ -529,10 +853,12 @@ final class DemoDirector: NSObject {
         // a short scroll through each, and back to the Dock page where it began.
         let pages: [StudioPage] = [.desktop, .menuBar, .ambience, .gadgets, .look, .wallpaper, .settings, .dock]
         for page in pages {
+            DemoLog.shared.mark("page:\(page)", studioWindow?.frame)
             withAnimation(.easeInOut(duration: 0.25)) { StudioState.shared.page = page }
             await sleep(0.9)
             if page == .look {
-                for preset in [ThemePreset.cyber, .keys, .vitrine, .macOS] {
+                for preset in [ThemePreset.prism, .glyph, .vitrine, .abalone] {
+                    DemoLog.shared.mark("theme:" + preset.id)
                     withAnimation(.easeInOut(duration: 0.35)) { applyDockTheme(preset) }
                     await sleep(0.8)
                 }
@@ -613,8 +939,9 @@ final class DemoDirector: NSObject {
         guard NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty,
               let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
         let model = TactModel.shared
-        for (index, style) in [QuitAnimation.dissolve, .sink, .fade].enumerated() {
+        for (index, style) in [QuitAnimation.dissolve, .sink, .shrink].enumerated() {
             model.config.dock.quitAnimation = style
+            DemoLog.shared.mark("open:" + style.rawValue)
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = false
             configuration.hides = true
@@ -622,7 +949,8 @@ final class DemoDirector: NSObject {
             await sleep(1.3)
             guard let item = items(prefix: "app:").first(where: { $0.id == "app:" + bundleID }) else { continue }
             let point = center(item)
-            if index == 0 {
+            DemoLog.shared.mark("quit:" + style.rawValue, item.rect)
+            if index < 0 {
                 // Through the real menu: ↑ marks its last entry, Quit.
                 await DemoPointer.glide(to: point, duration: 0.8)
                 await sleep(0.3)
@@ -688,6 +1016,7 @@ final class DemoDirector: NSObject {
         let start = window.frame
         await sleep(0.9)
         for placement in [WindowGuard.Placement.left, .right, .full] {
+            DemoLog.shared.mark("snap:\(placement)")
             window.setFrame(WindowGuard.shared.targetRect(placement, on: screen), display: true)
             await sleep(1.4)
         }
@@ -721,6 +1050,10 @@ final class DemoDirector: NSObject {
     private func showStudio(on screen: NSScreen, size: NSSize) {
         (NSApp.delegate as? AppDelegate)?.showEditor(nil)
         guard let window = studioWindow else { return }
+        // macOS turns them into its purple recording sign.
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = true
+        }
         studioWasVisible = window.isVisible
         studioFrameBefore = window.frame
         let area = WindowGuard.shared.usableArea(on: screen)
@@ -755,6 +1088,14 @@ enum DemoPointer {
         CGEvent(source: nil)?.location ?? .zero
     }
 
+    /// Speeds up and slows down over the first and last eighth.
+    private static func evenly(_ t: Double) -> Double {
+        let e = 0.125, v = 1 / (1 - e)
+        if t < e { return v * t * t / (2 * e) }
+        if t > 1 - e { return 1 - v * (1 - t) * (1 - t) / (2 * e) }
+        return v * (t - e / 2)
+    }
+
     private static func post(_ type: CGEventType, at point: CGPoint, button: CGMouseButton = .left) {
         CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button)?
             .post(tap: .cghidEventTap)
@@ -768,16 +1109,19 @@ enum DemoPointer {
     }
 
     /// Moves along a slight curve, easing in and out, 120 steps a second.
-    static func glide(to point: NSPoint, duration: Double, dragging: Bool = false) async {
+    /// `even`: one steady pace, only the ends ease.
+    static func glide(to point: NSPoint, duration: Double, dragging: Bool = false, even: Bool = false) async {
         let start = location
         let end = quartz(point)
         let dx = end.x - start.x, dy = end.y - start.y
         let length = max(hypot(dx, dy), 1)
-        let bend = min(36, length * 0.08)
-        let steps = max(2, Int(duration * 120))
-        for step in 1...steps {
-            let t = Double(step) / Double(steps)
-            let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+        let bend = even ? 0 : min(36, length * 0.08)
+        // By the clock, not by counting steps: a late step does not slow the way down.
+        let began = CACurrentMediaTime()
+        var t = 0.0
+        while t < 1 {
+            t = min(1, (CACurrentMediaTime() - began) / max(duration, 0.01))
+            let eased = even ? evenly(t) : t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
             let lift = sin(t * .pi) * bend
             let p = CGPoint(
                 x: start.x + dx * eased + (-dy / length) * lift,

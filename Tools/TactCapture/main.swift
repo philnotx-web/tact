@@ -35,6 +35,14 @@ let sceneInfo: [(name: String, cursor: Bool, about: String)] = [
     ("desktop", false, "nine quiet seconds of the desktop with all its widgets (--main)"),
     ("deskhover", true, "the pointer visits every widget on the desktop (--main)"),
     ("volume", true, "drag the volume tile down, up and back (no sound is played)"),
+    ("hero", true, "pearl: the Dock bounces in, the pointer runs along the apps, the song changes"),
+    ("run", true, "there and back along the whole Dock at an even pace"),
+    ("looks", false, "every look, each on a wallpaper that suits it"),
+    ("motion", true, "the 3D icons: every way they answer the pointer"),
+    ("sorting", true, "an app is moved, another one is dragged out of the Dock"),
+    ("volumes", true, "the volume tile in eight styles, each dragged once"),
+    ("desk", true, "the 3D models on the desktop, one after the other"),
+    ("clocks", false, "the clock: bodies, gradients, textures; it turns with the pointer"),
 ]
 
 struct Options {
@@ -176,6 +184,8 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private var lastSample: CMSampleBuffer?
     private var firstFrame: CheckedContinuation<Void, Never>?
     private(set) var frames = 0
+    /// Host clock of the first picture, to line the video up with Tact's own notes.
+    private(set) var firstTime = 0.0
     private(set) var streamError: Error?
 
     init(url: URL, width: Int, height: Int, options: Options) throws {
@@ -251,6 +261,7 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         if !started {
             writer.startSession(atSourceTime: sampleBuffer.presentationTimeStamp)
             started = true
+            firstTime = sampleBuffer.presentationTimeStamp.seconds
             firstFrame?.resume()
             firstFrame = nil
         }
@@ -428,6 +439,9 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
     _ = try await link.request("play:\(scene)", expect: "done:\(scene)", timeout: 180)
     await sleep(0.5)
     await recorder.stop()
+
+    let start = String(format: "{\"first\": %.6f}\n", recorder.firstTime)
+    try? start.write(to: options.out.appendingPathComponent("\(scene).start.json"), atomically: true, encoding: .utf8)
 
     if let error = recorder.streamError { throw CaptureError.message("recording \(scene) stopped: \(error)") }
     let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0

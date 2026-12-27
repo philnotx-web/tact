@@ -147,6 +147,8 @@ final class TactModel: ObservableObject {
     }
 
     private func save(_ value: TactConfig) {
+        // Recording videos never touches your settings file.
+        if DemoStage.isOn { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(value) else { return }

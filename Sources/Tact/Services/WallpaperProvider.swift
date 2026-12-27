@@ -17,7 +17,7 @@ final class WallpaperProvider: ObservableObject {
     private init() {}
 
     func refresh() {
-        guard let screen = NSScreen.screens.first,
+        guard let screen = BarScreen.demoDisplayID.flatMap({ id in NSScreen.screens.first { $0.displayID == id } }) ?? NSScreen.screens.first,
               let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return }
         guard url != lastURL || image == nil else { return }
         lastURL = url

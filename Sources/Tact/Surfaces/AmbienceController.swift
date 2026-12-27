@@ -60,6 +60,12 @@ final class AmbienceController {
         self.panel = panel
         if panel.frame != screen.frame { panel.setFrame(screen.frame, display: true) }
         if !panel.isVisible { panel.orderFrontRegardless() }
+        // Screen recordings seem to leave out what sits at the level of the desktop icons: there it
+        // moves up to the clock and the widgets, behind them.
+        if DemoStage.isOn {
+            panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+            panel.orderBack(nil)
+        }
         view?.frame = NSRect(origin: .zero, size: screen.frame.size)
         // Effects that rise from the bottom start at the very bottom of the screen, behind the Dock.
         view?.show(settings, tint: Self.tint(for: settings), floor: 0)
