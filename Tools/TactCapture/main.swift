@@ -15,7 +15,8 @@ import CVirtualDisplay
 //
 // By default the recording happens on an invisible Retina display (twice the
 // pixels of the size given), so the videos stay sharp when the website zooms in.
-// Only Tact and the wallpaper are recorded: no other windows, no menu bar.
+// Only Tact and the wallpaper are recorded: no other windows, and the menu bar only in
+// the scene "menubar". That one shows the items of other apps too: cut them off.
 
 let sceneInfo: [(name: String, cursor: Bool, about: String)] = [
     ("intro", true, "Dock slides in, the pointer runs along the apps (magnify, names)"),
@@ -44,6 +45,13 @@ let sceneInfo: [(name: String, cursor: Bool, about: String)] = [
     ("desk", true, "the 3D models on the desktop, one after the other"),
     ("layout", true, "your own Dock and desktop, with songs and numbers of the stage"),
     ("layoutsea", true, "the same on a wallpaper of ours"),
+    ("start", true, "the opening of the website: your own desktop, once along the Dock, then quiet"),
+    ("owncards", true, "your own Dock: song, volume, Claude Limits and lyrics open their cards"),
+    ("ownvolume", true, "your own Dock: the volume tile in five styles, each dragged once"),
+    ("ownlooks", false, "looks on your own setup, then one put together by hand"),
+    ("ownambience", false, "the six effects with your own clock and widgets, on the dark wallpaper"),
+    ("ownstudio", false, "the Tact window page by page on your own setup"),
+    ("menubar", true, "Tact's items in the menu bar, a card and the menu (records the menu bar)"),
     ("clocks", false, "the clock: bodies, gradients, textures; it turns with the pointer"),
 ]
 
@@ -220,11 +228,11 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         super.init()
     }
 
-    func start(display: SCDisplay, without others: [SCRunningApplication], pixelWidth: Int, pixelHeight: Int, cursor: Bool, fps: Int) async throws {
+    func start(display: SCDisplay, without others: [SCRunningApplication], pixelWidth: Int, pixelHeight: Int, cursor: Bool, menuBar: Bool, fps: Int) async throws {
         // Everything but the others: a stream of only the wanted apps loses windows that lie
         // see-through over the whole screen (the ambience).
         let filter = SCContentFilter(display: display, excludingApplications: others, exceptingWindows: [])
-        if #available(macOS 14.2, *) { filter.includeMenuBar = false }
+        if #available(macOS 14.2, *) { filter.includeMenuBar = menuBar }
         let config = SCStreamConfiguration()
         config.width = pixelWidth
         config.height = pixelHeight
@@ -424,6 +432,9 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
     for window in content.windows where window.windowLayer <= desktopLevel && window.frame.intersects(display.frame) {
         if let id = window.owningApplication?.bundleIdentifier { bundleIDs.insert(id) }
     }
+    // macOS 27 draws the whole menu bar in one window of its own, with every app's items in it.
+    let menuBar = scene == "menubar"
+    if menuBar { bundleIDs.formUnion(["com.apple.MenuBarAgent", "com.apple.controlcenter", "com.apple.systemuiserver"]) }
     let apps = content.applications.filter { bundleIDs.contains($0.bundleIdentifier) }
     let others = content.applications.filter { !bundleIDs.contains($0.bundleIdentifier) }
 
@@ -435,7 +446,7 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
 
     let url = options.out.appendingPathComponent("\(scene).mov")
     let recorder = try SceneRecorder(url: url, width: pixelWidth, height: pixelHeight, options: options)
-    try await recorder.start(display: display, without: others, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, fps: options.fps)
+    try await recorder.start(display: display, without: others, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, menuBar: menuBar, fps: options.fps)
     guard await recorder.waitForFirstFrame(timeout: 5) else {
         await recorder.stop()
         throw CaptureError.message("no picture arrived for \(scene)")

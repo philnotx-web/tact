@@ -70,7 +70,7 @@ private struct ClockPreview: View {
                 TimelineView(.everyMinute) { context in
                     LockClockFace(
                         settings: settings,
-                        date: context.date,
+                        date: DemoStage.time(context.date),
                         rect: rect,
                         layer: backdrop.layer(for: rect),
                         vibrant: LockClockFace.vibrant(from: wallpaper.averageColor),

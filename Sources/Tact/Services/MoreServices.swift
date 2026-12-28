@@ -238,6 +238,14 @@ final class SystemStatsService: ObservableObject {
     private func sample() {
         var reading = now
         defer { now = reading }
+        if DemoStage.isOn {
+            let step = Date().timeIntervalSinceReferenceDate / 2
+            reading.cpu = 0.14 + 0.05 * sin(step * 0.7) + 0.02 * sin(step * 1.9)
+            reading.cpuHistory = Array((reading.cpuHistory + [reading.cpu]).suffix(40))
+            (reading.memory, reading.memoryUsedGB) = (0.48, 7.7)
+            (reading.download, reading.upload) = (2_400_000, 180_000)
+            return
+        }
         // CPU
         var info = host_cpu_load_info()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)

@@ -31,6 +31,8 @@ final class DemoDirector: NSObject {
         // Your own Dock and desktop as you set them up, but with the stage's songs and
         // numbers: on your wallpaper, and on one of ours.
         case layout, layoutsea
+        // The same, one scene for each part of the website.
+        case start, owncards, ownvolume, ownlooks, ownambience, ownstudio, menubar
     }
 
     weak var bar: BarController?
@@ -310,6 +312,31 @@ final class DemoDirector: NSObject {
             if scene == .layout { copyMainWallpaper(to: screen) } else { setWallpaper("tide", on: screen) }
             DemoStage.play(2)
             hideStudio()
+        case .start, .owncards, .ownvolume, .ownlooks, .ownambience, .ownstudio, .menubar:
+            if let userConfig { model.config = DemoStage.own(userConfig) }
+            DockAppsService.shared.demoReset()
+            // Snow and embers want a dark wallpaper; everything else is on your own.
+            if scene == .ownambience { setWallpaper("night", on: screen) } else { copyMainWallpaper(to: screen) }
+            DemoStage.play(2)
+            switch scene {
+            case .ownvolume:
+                if volumeBefore == nil { volumeBefore = VolumeService.shared.volume }
+            case .ownambience:
+                model.config.ambience.isEnabled = true
+                model.config.ambience.amount = 0.9
+                model.config.ambience.visibility = 1
+                model.config.ambience.tint = .white
+            case .ownstudio, .menubar:
+                model.config.menuBar.isEnabled = true
+            default: break
+            }
+            if scene == .ownstudio {
+                lookScopeBefore = StudioState.shared.lookScope
+                StudioState.shared.lookScope = .segment(.dock)
+                showStudio(on: screen, size: NSSize(width: 1180, height: 820))
+            } else {
+                hideStudio()
+            }
         }
         // The scenes from before, on the stage too.
         switch scene {
@@ -377,6 +404,13 @@ final class DemoDirector: NSObject {
         case .desk: await playDesk()
         case .clocks: await playClocks()
         case .layout, .layoutsea: await playLayout()
+        case .start: await playStart()
+        case .owncards: await playCards([.nowPlaying, .volume, .claudeUsage, .lyrics])
+        case .ownvolume: await playVolumes([.fader, .led, .wave, .vu, .slider])
+        case .ownlooks: await playOwnLooks()
+        case .ownambience: await playAmbience()
+        case .ownstudio: await playOwnStudio()
+        case .menubar: await playMenuBar()
         }
     }
 
@@ -481,6 +515,129 @@ final class DemoDirector: NSObject {
         await sleep(2.4)
     }
 
+    /// The opening of the website: your desktop, once along the Dock, then a long quiet while.
+    private func playStart() async {
+        guard let screen = demoScreen ?? NSScreen.screens.first else { return }
+        await sleep(1.4)
+        let all = (items(prefix: "app:") + items(prefix: "widget:")).sorted { $0.rect.minX < $1.rect.minX }
+        if let first = all.first, let last = all.last {
+            await DemoPointer.glide(to: center(first), duration: 1.0)
+            DemoLog.shared.mark("sweep", first.rect.union(last.rect))
+            await sweep(to: last.rect.midX, y: last.rect.midY, duration: 4.6)
+            await DemoPointer.glide(to: restPoint(on: screen), duration: 1.1)
+        }
+        DemoLog.shared.mark("quiet")
+        await sleep(12)
+    }
+
+    /// Looks with everyday icons on your own Dock and desktop, then one put together by hand:
+    /// corners, colour, font, icons. No names, no 3D icons.
+    private func playOwnLooks() async {
+        let model = TactModel.shared
+        let yours = (dock: model.overrides(for: .segment(.dock)), desktop: model.overrides(for: .segment(.desktop)))
+        func wear(_ dock: StyleOverrides, _ desktop: StyleOverrides, _ name: String) {
+            DemoLog.shared.mark("look:" + name)
+            withAnimation(.easeInOut(duration: 0.25)) {
+                model.setOverrides(dock, for: .segment(.dock))
+                model.setOverrides(desktop, for: .segment(.desktop))
+            }
+        }
+        await sleep(1.6)
+        for theme in [ThemePreset.obsidian, .daylight, .ember, .aero, .cyber, .kraft, .nightfall, .lcd, .prism, .keys, .glyph, .graphite] {
+            wear(theme.overrides, theme.overrides, theme.id)
+            await sleep(1.3)
+        }
+        wear(yours.dock, yours.desktop, "yours")
+        await sleep(1.6)
+        var own = StyleOverrides()
+        let steps: [(String, (inout StyleOverrides) -> Void)] = [
+            ("material", { $0.material = .solid; $0.solidColor = RGBA(hex: 0xEDEBFA); $0.tone = .dark }),
+            ("corners", { $0.roundness = 0.35 }),
+            ("colour", { $0.solidColor = RGBA(hex: 0x2B2A55); $0.tone = .light; $0.spotColor = RGBA(hex: 0xA9B8FF) }),
+            ("font", { $0.typeface = .serif }),
+            ("icons", { $0.iconStyle = .line }),
+            ("round", { $0.roundness = 1.3; $0.borderOpacity = 0.35 })
+        ]
+        for (name, change) in steps {
+            change(&own)
+            wear(own, own, "own-" + name)
+            await sleep(1.2)
+        }
+        wear(yours.dock, yours.desktop, "yours")
+        await sleep(1.6)
+    }
+
+    /// The Studio on your own setup, without the pages for pets, models and the clock.
+    private func playOwnStudio() async {
+        let model = TactModel.shared
+        await sleep(1.4)
+        for page in [StudioPage.desktop, .menuBar, .ambience, .look, .wallpaper, .dock] {
+            DemoLog.shared.mark("page:\(page)", studioWindow?.frame)
+            withAnimation(.easeInOut(duration: 0.25)) { StudioState.shared.page = page }
+            await sleep(1.8)
+            if page == .look {
+                let yours = model.overrides(for: .segment(.dock))
+                for theme in [ThemePreset.obsidian, .daylight, .ember] {
+                    DemoLog.shared.mark("theme:" + theme.id)
+                    withAnimation(.easeInOut(duration: 0.35)) { applyDockTheme(theme) }
+                    await sleep(1.0)
+                }
+                withAnimation(.easeInOut(duration: 0.35)) { model.setOverrides(yours, for: .segment(.dock)) }
+                await sleep(1.0)
+            }
+        }
+        await sleep(0.8)
+    }
+
+    /// Tact's items in the menu bar: next event, song and load; the song opens its card,
+    /// the Tact icon its menu. Other apps' items stay out of the cut (`regie.py`).
+    private func playMenuBar() async {
+        guard let screen = demoScreen ?? NSScreen.screens.first, let bar = (NSApp.delegate as? AppDelegate)?.menuBar else { return }
+        /// Every screen shows the same items, counted from its right edge.
+        func rect(_ name: String) -> NSRect? {
+            guard let item = bar.demoItems().first(where: { $0.name == name }) else { return nil }
+            return NSRect(x: screen.frame.maxX - (item.screen.maxX - item.frame.minX), y: screen.frame.maxY - (item.screen.maxY - item.frame.minY),
+                          width: item.frame.width, height: item.frame.height)
+        }
+        func visit(_ name: String, _ duration: Double) async -> Bool {
+            guard let r = rect(name) else { return false }
+            await DemoPointer.glide(to: NSPoint(x: r.midX, y: r.midY), duration: duration)
+            DemoLog.shared.mark("item:" + name, r)
+            return true
+        }
+        for item in bar.demoItems() { DemoLog.shared.mark("place:" + item.name, rect(item.name)) }
+        await sleep(1.6)
+        if await visit("nextEvent", 1.2) { await sleep(1.2) }
+        if await visit("nowPlaying", 0.6) {
+            await sleep(0.5)
+            await DemoPointer.click()
+            DemoLog.shared.mark("card")
+            await sleep(3.2)
+            CardPresenter.shared.close(animated: true)
+            DemoLog.shared.mark("close")
+            await sleep(0.8)
+            DemoStage.play(0)
+            await sleep(1.4)
+        }
+        if await visit("system", 0.6) { await sleep(1.4) }
+        if await visit("tact", 0.6), let r = rect("tact") {
+            await sleep(0.4)
+            await DemoPointer.click()
+            DemoLog.shared.mark("menu")
+            await sleep(0.8)
+            for step in [70.0, 95, 118, 95] {
+                await DemoPointer.glide(to: NSPoint(x: r.minX + 60, y: r.minY - step), duration: 0.45)
+                await sleep(0.45)
+            }
+            await sleep(0.6)
+            DemoPointer.key(53) // Escape
+            DemoLog.shared.mark("menu-close")
+            await sleep(0.6)
+        }
+        await DemoPointer.glide(to: restPoint(on: screen), duration: 1.0)
+        await sleep(1.0)
+    }
+
     /// Every look, grouped by wallpaper so that each sits on one that suits it.
     private func playLooks() async {
         guard let screen = demoScreen ?? NSScreen.screens.first else { return }
@@ -556,11 +713,11 @@ final class DemoDirector: NSObject {
     }
 
     /// The volume tile in its styles, each dragged once.
-    private func playVolumes() async {
+    private func playVolumes(_ styles: [VolumeStyle] = [.liquid, .marbles, .fader, .neon, .hifi, .led, .wave, .vu]) async {
         let model = TactModel.shared
         VolumeService.shared.set(0.3)
         await sleep(0.4)
-        for style in [VolumeStyle.liquid, .marbles, .fader, .neon, .hifi, .led, .wave, .vu] {
+        for style in styles {
             guard let volume = widget(.volume) else { return }
             withAnimation(.easeInOut(duration: 0.25)) {
                 model.updateWidget(volume.instance.id) { $0.options.volumeStyle = style.rawValue }
@@ -661,9 +818,9 @@ final class DemoDirector: NSObject {
     }
 
     /// Claude Limits, Crypto and Now Playing each open their card.
-    private func playCards() async {
+    private func playCards(_ kinds: [WidgetKind] = [.nowPlaying, .volume, .claudeUsage, .crypto]) async {
         await sleep(0.6)
-        for kind in [WidgetKind.nowPlaying, .volume, .claudeUsage, .crypto] {
+        for kind in kinds {
             guard let widget = TactModel.shared.widgets(on: .dock).first(where: { $0.kind == kind }),
                   let item = items(prefix: "widget:").first(where: { $0.id == "widget:" + widget.id.uuidString }) else { continue }
             // Now Playing by its cover: the buttons beside it would change the music.

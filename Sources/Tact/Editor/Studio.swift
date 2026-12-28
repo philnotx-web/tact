@@ -1234,6 +1234,10 @@ final class WallpaperLibrary: ObservableObject {
 
     func reload() {
         currentURL = NSScreen.screens.first.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
+        if DemoStage.isOn {     // no folders of yours on a video
+            sections = [Section(title: "Wallpapers", urls: Self.images(in: DemoStage.folder).filter { $0.lastPathComponent.hasPrefix("tact-") })]
+            return
+        }
         var result: [Section] = []
         for path in UserDefaults.standard.stringArray(forKey: Self.foldersKey) ?? [] {
             let urls = Self.images(in: URL(fileURLWithPath: path))

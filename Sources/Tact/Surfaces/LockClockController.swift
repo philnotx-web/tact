@@ -119,7 +119,7 @@ struct LockClockHost: View {
         TimelineView(.everyMinute) { context in
             LockClockFace(
                 settings: settings,
-                date: context.date,
+                date: DemoStage.time(context.date),
                 rect: rect,
                 layer: rect.flatMap { backdrop.layer(for: $0) },
                 vibrant: LockClockFace.vibrant(from: wallpaper.averageColor),

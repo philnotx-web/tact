@@ -14,13 +14,14 @@ struct ClockWidget: View {
 
     var body: some View {
         TimelineView(EverySecond(paused: power.reduced || !visible)) { context in
+            let now = DemoStage.time(context.date)
             switch form {
             case .desktop:
-                if widget.size == .small { small(context.date) } else { medium(context.date) }
+                if widget.size == .small { small(now) } else { medium(now) }
             case .tile(let side):
-                if widget.size == .small { tile(context.date, side: side) } else { wideTile(context.date, side: side) }
+                if widget.size == .small { tile(now, side: side) } else { wideTile(now, side: side) }
             case .card:
-                medium(context.date)
+                medium(now)
                     .frame(height: 150)
             }
         }

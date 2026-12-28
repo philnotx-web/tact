@@ -237,6 +237,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         NowPlayingService.shared.next()
     }
 
+    /// Where the items are, for recordings (`DemoDirector`): the widgets by kind, and "tact".
+    func demoItems() -> [(name: String, frame: NSRect, screen: NSRect)] {
+        func place(_ name: String, _ item: NSStatusItem?) -> (name: String, frame: NSRect, screen: NSRect)? {
+            guard let window = item?.button?.window, let screen = window.screen ?? NSScreen.screens.first else { return nil }
+            return (name, window.frame, screen.frame)
+        }
+        let widgets = model.widgets(on: .menuBar).compactMap { place($0.kind.rawValue, items[$0.id]) }
+        return widgets + [place("tact", tactItem)].compactMap { $0 }
+    }
+
     // MARK: Widget items
 
     @objc private func itemClicked(_ sender: NSStatusBarButton) {

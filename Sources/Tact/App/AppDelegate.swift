@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cat: CatController?
     private var lockClock: LockClockController?
     private var ambience: AmbienceController?
-    private var menuBar: MenuBarController?
+    private(set) var menuBar: MenuBarController?
     private var dockTile: DockTileController?
     private var cancellables = Set<AnyCancellable>()
 

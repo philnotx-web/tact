@@ -125,6 +125,20 @@ enum DemoStage {
         "Oh, let the currents carry me", "Out past the edge of what I see", "Blue on blue, a slower sea", "Let the currents carry me"
     ].enumerated().map { LyricLine(id: $0.offset, time: 104 + Double($0.offset) * 3.4, text: $0.element) }
 
+    /// Every clock on a video says 9:41: takes from different hours fit together, and no
+    /// minute passes in the middle of a loop.
+    nonisolated static func time(_ date: Date) -> Date {
+        guard isOn else { return date }
+        return Calendar.current.date(bySettingHour: 9, minute: 41, second: 0, of: date) ?? date
+    }
+
+    /// Appointments of our own: nothing from the calendar shows on a video.
+    static let events: [CalendarEventInfo] = [("Coffee with Mia", 25.0, 45.0), ("Design review", 140, 60)].map { title, start, length in
+        let begins = Date().addingTimeInterval(start * 60)
+        return CalendarEventInfo(id: title, title: title, start: begins, end: begins.addingTimeInterval(length * 60),
+                                 location: nil, color: RGBA(hex: 0x5B8DEF), url: nil)
+    }
+
     static let clipboard = ["https://tact.my", "Dinner on Friday, 7 pm?", "#5B4BD6"]
 
     static func play(_ index: Int) {

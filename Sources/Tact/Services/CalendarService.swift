@@ -79,6 +79,7 @@ final class CalendarService: ObservableObject {
     }
 
     func start() {
+        if DemoStage.isOn { return refresh() }
         updateAccess()
         NotificationCenter.default.publisher(for: .EKEventStoreChanged, object: store)
             .receive(on: DispatchQueue.main)
@@ -128,6 +129,11 @@ final class CalendarService: ObservableObject {
     }
 
     func refresh() {
+        if DemoStage.isOn {
+            access = .granted
+            if events != DemoStage.events { events = DemoStage.events }
+            return
+        }
         updateAccess()
         guard access == .granted else {
             if !events.isEmpty { events = [] }

@@ -47,6 +47,7 @@ swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder tools/vorher.webp $A 
 - `regie.py`: welche Aufnahme, welcher Moment, welche Kamera. Schreibt auch `kapitel.json`; daraus macht `pages.py` die Unterpunkte.
 - `kamera.py`: Die Kamera fährt wie an einer Feder, nie linear.
 - `film.swift`: belichtet jedes Bild mit offenem Verschluss und schreibt HEVC, H.264 und das Standbild. Reste mit `.sb-` im Namen gehören weg.
+- Vorbereitet, noch nicht aufgenommen: Szenen auf dem Setup des Nutzers, alle Uhren auf 9:41, eigene Termine und feste Systemwerte. In einem Rutsch (gut vier Minuten): `ZIEL=$PWD/build/captures/v4 Tools/aufnehmen.sh start,owncards,ownvolume,ownlooks,ownambience,ownstudio,menubar`. In `menubar` sind auch die Symbole anderer Apps zu sehen, weil macOS 27 die Leiste als ein Fenster zeichnet; nur den Ausschnitt um tacts Symbole verwenden (`place:…` im Protokoll).
 - `f-menubar.jpg` ist ein Platzhalter aus dem Studio, bis die Menüleiste aufgenommen ist.
 
 ## Noch offen
