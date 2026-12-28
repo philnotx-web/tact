@@ -48,9 +48,12 @@
     }
   });
 
-  // Leiste: über dem Einstieg durchsichtig, danach mit Marke und Gliederung
-  const nav = $(".nav"), start = $("#start");
-  if (start) new IntersectionObserver(([e]) => nav.classList.toggle("nav--oben", e.intersectionRatio > .93), { threshold: [0, .93, 1] }).observe(start);
+  // Leiste: Das Logo kommt erst, wenn das im Einstieg weggescrollt ist
+  const nav = $(".nav"), logo = $(".start h1");
+  if (logo) {
+    nav.style.setProperty("--marke", $(".nav__marke").offsetWidth + "px");
+    new IntersectionObserver(([e]) => nav.classList.toggle("nav--oben", e.isIntersecting), { rootMargin: "-56px 0px 0px" }).observe(logo);
+  }
 
   // Videos laufen nur, solange man sie sieht.
   const sichtbar = new Set();

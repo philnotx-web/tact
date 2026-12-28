@@ -7,7 +7,7 @@ Statische Seiten ohne Build und ohne fremde Server, auf Englisch (oben, der Stan
 
 ## Aufbau der Startseite
 
-1. **Einstieg** (`.start`): Der ganze Bildschirm ist der Schreibtisch des Nutzers, links Marke und Satz, rechts die Hauptfunktionen zum Anklicken.
+1. **Einstieg** (`.start`): links kleines Logo, Satz und Download, rechts der Schreibtisch des Nutzers als Video, bündig am Rand. Bewusst nicht bildschirmfüllend.
 2. **Vergleich** (`.vergleich`): Regler zwischen frischem macOS und tact, daneben steht der Unterschied.
 3. **Hauptfunktionen** (`.funktionen`): Dock, Widgets, Menüleiste, Ambience. Links aufklappen, rechts läuft das Video; jeder Unterpunkt springt an seine Stelle. `#dock`, `#widgets`, `#menubar`, `#ambience` öffnen sie direkt.
 4. **Studio**, dann der Download.
@@ -38,7 +38,7 @@ Alles in `media/` stammt aus den 5K-Aufnahmen vom 27.12.2026 (`build/captures/v3
 A=<ordner mit den aufnahmen>
 python3 tools/regie.py $A /tmp/clips              # Kamera für jedes Bild ausrechnen
 swiftc -O tools/film.swift -o /tmp/film
-MBPS=9 /tmp/film /tmp/clips/start.json $A media/start          # ebenso start-breit
+MBPS=9 /tmp/film /tmp/clips/start.json $A media/start
 MBPS=7 /tmp/film /tmp/clips/dock.json $A media/f-dock          # ebenso widgets, ambience
 /tmp/film /tmp/clips/dock.json $A /tmp/probe --probe 1,4.5     # nur Standbilder ansehen
 swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder tools/vorher.webp $A media
@@ -47,7 +47,6 @@ swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder tools/vorher.webp $A 
 - `regie.py`: welche Aufnahme, welcher Moment, welche Kamera. Schreibt auch `kapitel.json`; daraus macht `pages.py` die Unterpunkte.
 - `kamera.py`: Die Kamera fährt wie an einer Feder, nie linear.
 - `film.swift`: belichtet jedes Bild mit offenem Verschluss und schreibt HEVC, H.264 und das Standbild. Reste mit `.sb-` im Namen gehören weg.
-- `start-breit` ist derselbe Clip in 2:1 für breite Browserfenster: In der leeren Mitte des Hintergrunds fehlt ein Streifen (`falte`), damit Widgets und Dock beide zu sehen sind.
 - `f-menubar.jpg` ist ein Platzhalter aus dem Studio, bis die Menüleiste aufgenommen ist.
 
 ## Noch offen

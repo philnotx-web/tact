@@ -95,11 +95,10 @@ def page(lang, file, title, description, body, current=None, start=False):
 KAPITEL = json.load(open(os.path.join(HERE, "kapitel.json")))
 
 
-def quellen(name, media=""):
-    m = f' media="{media}"' if media else ""
+def quellen(name):
     # HEVC, wo es geht; alle anderen Browser nehmen H.264.
-    return (f'<source src="media/{name}.hevc.mp4" type=\'video/mp4; codecs="hvc1.1.6.L153.B0"\'{m}>'
-            f'<source src="media/{name}.mp4" type="video/mp4"{m}>')
+    return (f'<source src="media/{name}.hevc.mp4" type=\'video/mp4; codecs="hvc1.1.6.L153.B0"\'>'
+            f'<source src="media/{name}.mp4" type="video/mp4">')
 
 
 # ---------- Texte ----------
@@ -172,7 +171,6 @@ T = {
   end_l="Version 0.1.0, für macOS 14 und neuer.",
  ),
 }
-BREIT = "(min-aspect-ratio: 7/4)"     # ab hier die breite Fassung des Einstiegs
 
 
 def funktion(key, i, name, eintrag):
@@ -209,17 +207,16 @@ def landing(lang):
     tabs = "".join(f'<button type="button" data-bild="media/{n}.jpg" data-alt="{t["shot_alt"].format(c)}" aria-pressed="{str(i == 0).lower()}">{c}</button>' for i, (n, c) in enumerate(t["shots"]))
     body = f"""
   <section class="start" id="start" aria-label="tact">
-    <picture><source srcset="media/start-breit.jpg" media="{BREIT}"><img src="media/start.jpg" alt="" fetchpriority="high"></picture>
-    <video data-auto muted loop playsinline preload="auto" aria-label="{t['start_v']}">{quellen("start-breit", BREIT)}{quellen("start")}</video>
     <div class="start__text">
       <h1><img src="media/icon.png" width="128" height="128" alt="">{WM}</h1>
       <p>{t['pitch']}</p>
       <a class="btn" href="download.html">{t['get']}</a>
+      <nav class="start__liste" aria-label="{t['main']}">{''.join(f'<a href="#{k}">{u[k]}</a>' for k in keys)}</nav>
     </div>
-    <nav class="start__liste" aria-label="{t['main']}">
-      <p>{t['main']}</p>
-      {''.join(f'<a href="#{k}">{u[k]}</a>' for k in keys)}
-    </nav>
+    <div class="start__bild">
+      <img src="media/start.jpg" alt="" fetchpriority="high">
+      <video data-auto muted loop playsinline preload="auto" aria-label="{t['start_v']}">{quellen("start")}</video>
+    </div>
   </section>
 
   <section class="vergleich" id="compare" aria-labelledby="compare-h">

@@ -54,8 +54,7 @@ def steht(name, src, at, dur, blende=.6, **mehr):
         return
     a = R[src]
     n, k = int(round(dur * FPS)), int(round(blende * FPS))
-    y = 1440 - mehr["falte"][0] / 2 if "falte" in mehr else 1440
-    cam = [2560, y, 5120, 0]
+    cam = [2560, 1440, 5120, 0]
 
     def layer(t, o):
         return {"s": 0, "t": round(at + t, 4), "a": cam, "b": cam, "o": round(o, 4)}
@@ -68,9 +67,8 @@ def steht(name, src, at, dur, blende=.6, **mehr):
     clips[name] = {"name": name, "sources": [a.name], "fps": FPS, "frames": frames, **mehr}
 
 
-# ---------- Einstieg: dein Schreibtisch, einmal 16:9 und einmal für breite Browserfenster ----------
+# ---------- Einstieg: dein Schreibtisch ----------
 steht("start", "layout", 3.55, 5.0, .45)
-steht("start-breit", "layout", 3.55, 5.0, .45, ratio=2.0, falte=[320, 1560, 2240])
 
 
 # ---------- Dock ----------
