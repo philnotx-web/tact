@@ -1,8 +1,10 @@
-// tact.my – Farbwelt umschalten, Texte und Videos beim Hereinscrollen starten.
+// tact.my – Farbwelt, Vergleichsregler, Hauptfunktionen und Studio.
 (() => {
   const root = document.documentElement;
   const de = root.lang === "de";
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
   // Farbwelten: zwei Farben für den Punkt, dann der Name auf Deutsch und Englisch.
   // Weiß ist der Standard und steht ohne data-theme; die anderen setzen es (Skript im Kopf).
@@ -46,166 +48,133 @@
     }
   });
 
-  // Texte blenden ein, sobald ihr Abschnitt ins Bild kommt – auch bei Abschnitten,
-  // die höher sind als der Bildschirm (früher blieben die leer).
-  const reveal = new IntersectionObserver(entries => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("on"); reveal.unobserve(e.target); }
-  }, { rootMargin: "0px 0px -12% 0px" });
-  document.querySelectorAll("[data-reveal]").forEach(el => reveal.observe(el));
+  // Leiste: über dem Einstieg durchsichtig, danach mit Marke und Gliederung
+  const nav = $(".nav"), start = $("#start");
+  if (start) new IntersectionObserver(([e]) => nav.classList.toggle("nav--oben", e.intersectionRatio > .93), { threshold: [0, .93, 1] }).observe(start);
 
-  // Videos: spielen, wenn man zu ihnen kommt, und halten an, wenn man weiterscrollt.
-  // Mit Abstand zwischen Start und Halt, und von vorn nur, wenn das Video ganz weg war:
-  // Am Rand hin und her zu scrollen ließ es sonst ständig neu anfangen und flackern.
-  const inView = new Set();
-  const play = v => { if (!document.hidden) v.play().catch(() => {}); };
-  const seen = new IntersectionObserver(entries => {
-    for (const e of entries) {
-      const v = e.target;
-      if (!e.isIntersecting) { v.pause(); v.dataset.away = "1"; inView.delete(v); continue; }
-      if (e.intersectionRatio >= .5) {
-        if (v.dataset.away && v.dataset.restart !== undefined) v.currentTime = 0;
-        delete v.dataset.away;
-        inView.add(v);
-        play(v);
-      } else if (e.intersectionRatio < .15) {
-        v.pause();
-        inView.delete(v);
-      }
-    }
-  }, { threshold: [0, .15, .5] });
-  document.querySelectorAll("video[data-auto]").forEach(v => {
+  // Videos laufen nur, solange man sie sieht.
+  const sichtbar = new Set();
+  const play = v => { if (!document.hidden && !calm.matches) v.play().catch(() => {}); };
+  document.addEventListener("visibilitychange", () => { for (const v of sichtbar) document.hidden ? v.pause() : play(v); });
+  $$("video[data-auto]").forEach(v => {
     v.muted = true;
-    if (calm.matches) { v.removeAttribute("autoplay"); return; }   // Bewegung reduziert: nur das Standbild
-    seen.observe(v);
-  });
-  document.addEventListener("visibilitychange", () => {
-    for (const v of inView) document.hidden ? v.pause() : play(v);
-  });
-
-  // Kapitel: Knöpfe unter einem Video. Der laufende füllt sich, ein Tipp springt hin.
-  const center = (row, el) => {
-    if (row.scrollWidth <= row.clientWidth) return;
-    row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: calm.matches ? "auto" : "smooth" });
-  };
-  document.querySelectorAll("[data-chapters]").forEach(row => {
-    const v = row.closest("section").querySelector("video");
-    const buttons = [...row.querySelectorAll("button")];
-    const starts = buttons.map(b => +b.dataset.t);
-    const total = +row.dataset.chapters;
-    let now = -1;
-    const paint = () => {
-      const t = v.currentTime;
-      let i = starts.length - 1;
-      while (i > 0 && starts[i] > t + .02) i--;
-      if (i !== now) {
-        buttons[now]?.removeAttribute("aria-current");
-        buttons[i].setAttribute("aria-current", "true");
-        if (now >= 0) center(row, buttons[i]);
-        now = i;
-      }
-      const end = starts[i + 1] ?? total;
-      buttons[i].style.setProperty("--p", Math.min(1, Math.max(0, (t - starts[i]) / (end - starts[i]))).toFixed(3));
-    };
-    let frame = 0;
-    const run = () => { paint(); frame = v.paused ? 0 : requestAnimationFrame(run); };
-    v.addEventListener("playing", () => { if (!frame) run(); });
-    v.addEventListener("seeked", paint);
-    buttons.forEach((b, i) => b.addEventListener("click", () => {
-      // Ein Hauch nach dem Übergang, damit nicht noch das alte Bild aufblitzt
-      const jump = () => { v.currentTime = starts[i] + (i ? .12 : 0); };
-      if (v.readyState) jump(); else { v.preload = "auto"; v.addEventListener("loadedmetadata", jump, { once: true }); v.load(); }
-      if (!calm.matches) { inView.add(v); play(v); }
-    }));
+    v.addEventListener("playing", () => v.classList.add("da"), { once: true });   // bis dahin steht das Bild darunter
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { sichtbar.add(v); play(v); } else { sichtbar.delete(v); v.pause(); }
+    }).observe(v);
   });
 
-  // Looks: Die Bühne wechselt von selbst, bis jemand einen Look antippt.
-  document.querySelectorAll(".looks").forEach(box => {
-    const stage = box.querySelector(".looks__stage");
-    const row = box.querySelector(".looks__row");
-    const buttons = [...row.querySelectorAll("button")];
-    const alt = stage.querySelector("img").dataset.alt;
-    const load = b => { const i = new Image(); i.src = b.dataset.look; return i; };
-    let at = 0, turn = 0, timer = 0, visible = false, own = false;
-    async function show(i) {
-      if (i === at) return;
-      at = i;
-      const mine = ++turn;
-      buttons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
-      center(row, buttons[i]);
-      const img = load(buttons[i]);
-      img.alt = alt.replace("{}", buttons[i].textContent);
-      try { await img.decode(); } catch { return; }
-      if (mine !== turn) return;               // inzwischen ist schon ein anderer dran
-      img.className = "next";
-      const old = [...stage.children];
-      stage.append(img);
-      // Das alte Bild bleibt darunter liegen, bis das neue ganz da ist
-      const done = () => old.forEach(o => o.remove());
-      if (calm.matches) done(); else img.addEventListener("animationend", done, { once: true });
-    }
-    const tick = () => {
-      clearTimeout(timer);
-      if (own || !visible || calm.matches || document.hidden) return;
-      load(buttons[(at + 1) % buttons.length]);      // das nächste Bild schon holen
-      timer = setTimeout(() => { show((at + 1) % buttons.length); tick(); }, 2200);
-    };
-    buttons.forEach((b, i) => b.addEventListener("click", () => { own = true; clearTimeout(timer); show(i); }));
-    row.addEventListener("keydown", e => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      const next = buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length];
-      next.focus(); next.click();
+  // Vergleich: macOS gegen tact
+  $$(".regler").forEach(box => {
+    const input = $("input", box);
+    const set = x => box.style.setProperty("--x", x + "%");
+    let eigen = calm.matches;
+    input.addEventListener("input", () => { eigen = true; set(input.value); });
+    input.addEventListener("pointerdown", () => { eigen = true; });
+    set(input.value);
+    // Einmal von selbst hin und her, damit man sieht, dass er sich bewegen lässt
+    const wink = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      wink.disconnect();
+      const t0 = performance.now();
+      const lauf = t => {
+        if (eigen) return;
+        const u = Math.min(1, Math.max(0, (t - t0) / 2600));
+        input.value = 50 + 26 * Math.sin(u * Math.PI * 2) * (1 - u * .4);
+        set(input.value);
+        if (u < 1) requestAnimationFrame(lauf);
+      };
+      requestAnimationFrame(lauf);
+    }, { threshold: .6 });
+    if (!eigen) wink.observe(box);
+  });
+
+  // Hauptfunktionen: Eine ist aufgeklappt, daneben läuft ihr Video. Die Teile springen darin.
+  const teil = $("#functions");
+  if (teil) {
+    const buehne = $(".buehne", teil);
+    const fns = $$(".fn", teil).map(el => {
+      const ul = $("ul", el), bild = $('[data-fn="' + el.id + '"]', buehne);
+      return { el, knopf: $("h3 button", el), bild, video: bild.tagName === "VIDEO" ? bild : null,
+        teile: $$("button[data-t]", ul).map(b => ({ li: b.parentElement, b, t: +b.dataset.t })), dauer: +ul.dataset.dauer };
     });
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; tick(); }, { threshold: .4 }).observe(stage);
-    document.addEventListener("visibilitychange", tick);
-  });
+    let an = fns[0], gesehen = false, bildlauf = 0;
 
-  // Vergleich: hell gegen dunkel, mit einem Schieber
-  document.querySelectorAll(".compare").forEach(c => {
-    const input = c.querySelector("input");
-    const set = () => c.style.setProperty("--x", input.value + "%");
-    input.addEventListener("input", set); set();
-  });
+    const malen = f => {
+      if (!f.teile.length) return;
+      const t = f.video.currentTime;
+      let i = f.teile.length - 1;
+      while (i > 0 && f.teile[i].t > t + .02) i--;
+      f.teile.forEach((x, k) => {
+        x.li.classList.toggle("an", k === i);
+        if (k === i) x.b.setAttribute("aria-current", "true"); else x.b.removeAttribute("aria-current");
+      });
+      const ende = f.teile[i + 1]?.t ?? f.dauer;
+      f.teile[i].li.style.setProperty("--p", Math.min(1, Math.max(0, (t - f.teile[i].t) / (ende - f.teile[i].t))).toFixed(3));
+    };
+    const lauf = () => { malen(an); bildlauf = an.video && !an.video.paused ? requestAnimationFrame(lauf) : 0; };
+    const los = () => {
+      for (const f of fns) if (f.video && (f !== an || !gesehen)) { f.video.pause(); sichtbar.delete(f.video); }
+      if (an.video && gesehen) { sichtbar.add(an.video); play(an.video); }
+    };
+    const oeffnen = (f, umschalten) => {
+      const zu = umschalten && f === an && f.knopf.getAttribute("aria-expanded") === "true";
+      fns.forEach(x => x.knopf.setAttribute("aria-expanded", String(x === f && !zu)));
+      if (f === an) return;
+      an = f;
+      fns.forEach(x => x.bild.classList.toggle("an", x === f));
+      if (f.video?.readyState) f.video.currentTime = 0;
+      malen(f);
+      los();
+    };
+    for (const f of fns) {
+      f.knopf.addEventListener("click", () => oeffnen(f, true));
+      if (!f.video) continue;
+      f.video.muted = true;
+      f.video.addEventListener("playing", () => { if (!bildlauf) lauf(); });
+      f.video.addEventListener("seeked", () => { if (f === an) malen(f); });
+      f.teile.forEach((x, i) => x.b.addEventListener("click", () => {
+        // Ein Hauch nach dem Übergang, damit nicht noch das alte Bild aufblitzt
+        const spring = () => { f.video.currentTime = x.t + (i ? .15 : 0); };
+        if (f.video.readyState) spring();
+        else { f.video.addEventListener("loadedmetadata", spring, { once: true }); f.video.preload = "auto"; f.video.load(); }
+        play(f.video);
+      }));
+    }
+    malen(an);
+    new IntersectionObserver(([e]) => { gesehen = e.isIntersecting; los(); }, { threshold: .25 }).observe(buehne);
 
-  // Lupe: Bilder und Videos groß ansehen, mit dem Logo oben
-  const box = document.querySelector(".lightbox");
-  if (box) {
-    const stage = box.querySelector(".lightbox__stage");
-    const closeButton = box.querySelector(".lightbox__close");
-    let timer = 0;
-    let opener = null;
-    const close = () => {
-      box.classList.remove("open");
-      clearTimeout(timer);
-      timer = setTimeout(() => { box.hidden = true; stage.replaceChildren(); }, 350);
-      if (opener) opener.focus({ preventScroll: true });
+    // #dock, #widgets … klappen ihre Funktion auf und zeigen den ganzen Abschnitt
+    const ziel = (hash, sanft) => {
+      const f = fns.find(x => "#" + x.el.id === hash);
+      if (!f) return false;
+      oeffnen(f);
+      teil.scrollIntoView({ behavior: sanft && !calm.matches ? "smooth" : "instant" });
+      return true;
     };
     document.addEventListener("click", e => {
-      const el = e.target.closest("[data-zoom]");
-      if (!el || box.contains(el)) return;
-      e.preventDefault();
-      let node;
-      if (el.tagName === "VIDEO") {
-        node = document.createElement("video");
-        node.src = el.currentSrc || el.querySelector("source:last-of-type")?.src;
-        node.poster = el.poster;
-        Object.assign(node, { muted: true, loop: true, playsInline: true, autoplay: !calm.matches, controls: true });
-      } else {
-        node = document.createElement("img");
-        node.src = el.dataset.full || el.currentSrc || el.src;
-        node.alt = el.alt || "";
-      }
-      clearTimeout(timer);                   // schnell wieder geöffnet: nicht leeren
-      opener = el;
-      if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
-      stage.replaceChildren(node);
-      box.hidden = false;
-      void box.offsetWidth;                  // erst sichtbar machen, dann einblenden
-      box.classList.add("open");
-      closeButton.focus({ preventScroll: true });
+      const a = e.target.closest('a[href^="#"]');
+      if (a && ziel(a.hash, true)) { e.preventDefault(); history.replaceState(null, "", a.hash); }
     });
-    box.addEventListener("click", e => { if (e.target === box || e.target.closest(".lightbox__close")) close(); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
+    addEventListener("hashchange", () => ziel(location.hash, false));
+    if (location.hash) addEventListener("load", () => ziel(location.hash, false), { once: true });
   }
+
+  // Studio: eine Seite nach der anderen im selben Fenster
+  $$(".studio").forEach(box => {
+    const rahmen = $(".studio__bild", box), knoepfe = $$("[data-bild]", box);
+    let zug = 0;
+    knoepfe.forEach(b => b.addEventListener("click", async () => {
+      const mein = ++zug, img = new Image();
+      knoepfe.forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      img.src = b.dataset.bild;
+      img.alt = b.dataset.alt;
+      try { await img.decode(); } catch { return; }
+      if (mein !== zug) return;                 // inzwischen ist schon ein anderes dran
+      const alt = [...rahmen.children];
+      img.className = "neu";
+      rahmen.append(img);
+      setTimeout(() => alt.forEach(x => x.remove()), 450);
+    }));
+  });
 })();

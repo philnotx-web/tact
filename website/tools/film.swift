@@ -25,7 +25,10 @@ struct Clip: Decodable {
     let fps: Int
     let frames: [[Layer]]
     let ratio: Double?  // Breite durch Höhe, sonst 16:9
-    let width: Int?     // für kleine Kacheln: nur eine Größe
+    let width: Int?     // nur eine Größe, H.264
+    let hevc: Int?      // Breite der HEVC-Fassung, sonst 2560
+    let h264: Int?      // Breite der H.264-Fassung, sonst 1920
+    let falte: [Float]? // [Pixel, von, bis]: nimmt so viele Zeilen aus der Mitte heraus, für breite Fenster
 }
 func fail(_ s: String) -> Never { FileHandle.standardError.write((s + "\n").data(using: .utf8)!); exit(1) }
 
@@ -40,7 +43,7 @@ if let i = args.firstIndex(of: "--probe") { probes = args[i + 1].split(separator
 let shader = """
 #include <metal_stdlib>
 using namespace metal;
-struct U { float4 a, b; float2 src; float2 out; float opacity; int samples; };
+struct U { float4 a, b; float2 src; float2 out; float opacity; int samples; float4 falte; };
 // Gleichmäßiges Rauschen, damit die Teilbilder der Unschärfe nicht als Streifen zu sehen sind.
 static float ign(float2 p) { return fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715)))); }
 kernel void expose(texture2d<float, access::sample> src [[texture(0)]],
@@ -58,6 +61,10 @@ kernel void expose(texture2d<float, access::sample> src [[texture(0)]],
         float2 q = float2(p.x * cs - p.y * sn, p.x * sn + p.y * cs) * c.z + c.xy;
         float lod = max(0.0, log2(c.z / u.out.x) - 0.35);
         float3 v = src.sample(s, q / u.src, level(lod)).rgb;
+        if (u.falte.x > 0) {                // unten rückt das Bild hoch, der Übergang liegt im leeren Hintergrund
+            float3 w = src.sample(s, (q + float2(0, u.falte.x)) / u.src, level(lod)).rgb;
+            v = mix(v, w, smoothstep(u.falte.y, u.falte.z, q.y));
+        }
         sum += v * v;                       // in Licht mitteln, nicht in Zahlenwerten
     }
     float3 v = sum / float(u.samples);
@@ -71,7 +78,7 @@ kernel void develop(texture2d<float, access::read> acc [[texture(0)]],
     out.write(float4(sqrt(acc.read(g).rgb) + n, 1), g);
 }
 """
-struct U { var a, b: SIMD4<Float>; var src, out: SIMD2<Float>; var opacity: Float; var samples: Int32 }
+struct U { var a, b: SIMD4<Float>; var src, out: SIMD2<Float>; var opacity: Float; var samples: Int32; var falte: SIMD4<Float> }
 
 let device = MTLCreateSystemDefaultDevice()!, queue = device.makeCommandQueue()!
 let library = try! device.makeLibrary(source: shader, options: nil)
@@ -175,7 +182,8 @@ final class Film {
             // Wie weit wandert ein Bildpunkt während der Belichtung? Danach richtet sich die Zahl der Teilbilder.
             let scale = Float(w) / min(a.z, b.z)
             let way = max(abs(a.x - b.x) * scale, abs(a.y - b.y) * scale) + abs(a.z / b.z - 1) * Float(w) / 2 + abs(a.w - b.w) * Float(w) / 2
-            var u = U(a: a, b: b, src: size, out: SIMD2(Float(w), Float(h)), opacity: i == 0 ? 1 : l.o, samples: Int32(min(96, max(6, way * 1.1))))
+            var u = U(a: a, b: b, src: size, out: SIMD2(Float(w), Float(h)), opacity: i == 0 ? 1 : l.o, samples: Int32(min(96, max(6, way * 1.1))),
+                      falte: clip.falte.map { SIMD4($0[0], $0[1], $0[2], 0) } ?? .zero)
             e.setComputePipelineState(expose)
             e.setTexture(tex, index: 0); e.setTexture(acc, index: 1)
             e.setBytes(&u, length: MemoryLayout<U>.stride, index: 0)
@@ -216,8 +224,8 @@ if let probes {
 let env = ProcessInfo.processInfo.environment
 let rate = Double(env["MBPS"] ?? "") ?? 9
 // HEVC in 1440p für Safari und Chrome, H.264 in 1080p für alle anderen.
-let films = clip.width.map { [Film($0, .h264, rate, URL(fileURLWithPath: target + ".mp4"), write: true)] } ?? [Film(2560, .hevc, rate, URL(fileURLWithPath: target + ".hevc.mp4"), write: true),
-             Film(1920, .h264, rate * 0.8, URL(fileURLWithPath: target + ".mp4"), write: true)]
+let films = clip.width.map { [Film($0, .h264, rate, URL(fileURLWithPath: target + ".mp4"), write: true)] } ?? [Film(clip.hevc ?? 2560, .hevc, rate, URL(fileURLWithPath: target + ".hevc.mp4"), write: true),
+             Film(clip.h264 ?? 1920, .h264, rate * 0.8, URL(fileURLWithPath: target + ".mp4"), write: true)]
 let poster = Int((Double(env["POSTER"] ?? "") ?? 0) * Double(clip.fps))
 for (n, layers) in clip.frames.enumerated() {
     autoreleasepool {

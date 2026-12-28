@@ -3,7 +3,16 @@
 Statische Seiten ohne Build und ohne fremde Server, auf Englisch (oben, der Standard) und Deutsch (`de/`): `index.html`, `features.html`, `download.html` und `contact.html`, dazu `style.css` und `site.js`. `funktionen.html` und `impressum.html` leiten nur auf die neuen Namen weiter.
 
 - **Marke:** „tact“ immer klein. Die Wortmarke (`.wm`) trägt den Punkt und den Strich aus dem App-Symbol: Der Punkt steht auf der Grundlinie, der Strich liegt darunter. Das App-Symbol selbst liegt als `media/icon.png` (512 px), `media/icon-180.png` (Touch-Icon) und `media/icon.svg` (Favicon) bei, verkleinert aus `Support/AppIcon.png`.
-- **Farbwelten:** Weiß ist der Standard (hell wie das App-Symbol, steht in `:root`). Dazu die dunklen Glut, Lagune, Lavendel, Violett und Nacht (`data-theme` am `<html>`), als Punkte oben rechts und unten im Fuß. Die Wahl bleibt im Browser gespeichert.
+- **Farbwelten:** Weiß ist der Standard (`:root`). Dazu die dunklen Glut, Lagune, Lavendel, Violett und Nacht (`data-theme` am `<html>`), als Punkte oben rechts. Die Wahl bleibt im Browser gespeichert.
+
+## Aufbau der Startseite
+
+1. **Einstieg** (`.start`): Der ganze Bildschirm ist der Schreibtisch des Nutzers, links Marke und Satz, rechts die Hauptfunktionen zum Anklicken.
+2. **Vergleich** (`.vergleich`): Regler zwischen frischem macOS und tact, daneben steht der Unterschied.
+3. **Hauptfunktionen** (`.funktionen`): Dock, Widgets, Menüleiste, Ambience. Links aufklappen, rechts läuft das Video; jeder Unterpunkt springt an seine Stelle. `#dock`, `#widgets`, `#menubar`, `#ambience` öffnen sie direkt.
+4. **Studio**, dann der Download.
+
+Keine Boxen: Haarlinien trennen, Bilder laufen bis an den Rand. Keine 3D-Uhren, 3D-Icons, Tiere oder Skulpturen zeigen und nichts erklären, was jeder kennt (Apps ziehen, hell und dunkel).
 
 ## Ansehen
 
@@ -23,28 +32,23 @@ python3 tools/pages.py
 
 ## Videos und Bilder
 
-Alles in `media/` stammt aus den 5K-Aufnahmen vom 27.12.2026 (`build/captures/v3` auf dem Branch `claude/website-aufnahmen`). Dort nimmt `Tools/aufnehmen.sh <szene,…>` sie auf dem unsichtbaren Bildschirm auf: eigene Hintergründe, erfundene Songs, feste Werte, nichts Privates. Die Maus bewegt sich dabei, das eigene Tact wird beendet und danach wieder gestartet.
+Alles in `media/` stammt aus den 5K-Aufnahmen vom 27.12.2026 (`build/captures/v3` im Worktree `aufnahmen`), außer `vorher.jpg`: Das ist Apples Bild eines frischen macOS (`tools/vorher.webp`). `Tools/aufnehmen.sh <szene,…>` nimmt auf dem unsichtbaren Bildschirm auf, mit erfundenen Songs und festen Werten. Die Maus bewegt sich dabei, das eigene Tact wird beendet und danach wieder gestartet.
 
 ```bash
 A=<ordner mit den aufnahmen>
 python3 tools/regie.py $A /tmp/clips              # Kamera für jedes Bild ausrechnen
 swiftc -O tools/film.swift -o /tmp/film
-MBPS=6 POSTER=1 /tmp/film /tmp/clips/hero.json $A media/hero
-/tmp/film /tmp/clips/hero.json $A /tmp/probe --probe 1,4.5      # nur Standbilder ansehen
-swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder $A media     # Looks, Studio, Kacheln
+MBPS=9 /tmp/film /tmp/clips/start.json $A media/start          # ebenso start-breit
+MBPS=7 /tmp/film /tmp/clips/dock.json $A media/f-dock          # ebenso widgets, ambience
+/tmp/film /tmp/clips/dock.json $A /tmp/probe --probe 1,4.5     # nur Standbilder ansehen
+swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder tools/vorher.webp $A media
 ```
 
-- `regie.py`: welche Aufnahme, welcher Moment, welche Kamera, welcher Übergang. Schreibt auch `kapitel.json`; daraus macht `pages.py` die Knöpfe unter den Videos.
-- `kamera.py`: Die Kamera folgt dem Zeiger wie an einer Feder, nie linear.
-- `film.swift`: belichtet jedes Bild mit offenem Verschluss (Bewegungsunschärfe) und schreibt HEVC in 1440p, H.264 in 1080p und das Standbild. Kacheln (`k-…`) gibt es nur in einer Größe. Neben den Dateien können Reste mit `.sb-` im Namen liegen bleiben; die gehören weg.
-- Kommt `media/ambience.mp4` dazu (Clip `ambience` in `regie.py`), baut `pages.py` den Abschnitt dafür von selbst ein.
-
-## Gegen Flimmern
-
-- Der Hintergrund besteht aus radialen Verläufen, nicht aus `filter: blur()`; sonst rechnet der Browser bei jeder Bewegung die Unschärfe neu, und jedes Glas darüber gleich mit.
-- Rahmen um Videos und Bilder haben kein `backdrop-filter`.
-- Glas wird beim Hereinscrollen nie durchsichtig gemacht, nur sein Inhalt blendet auf.
-- Videos starten erst ab halber Sichtbarkeit, halten unter 15 % an und beginnen nur von vorn, wenn sie ganz weg waren.
+- `regie.py`: welche Aufnahme, welcher Moment, welche Kamera. Schreibt auch `kapitel.json`; daraus macht `pages.py` die Unterpunkte.
+- `kamera.py`: Die Kamera fährt wie an einer Feder, nie linear.
+- `film.swift`: belichtet jedes Bild mit offenem Verschluss und schreibt HEVC, H.264 und das Standbild. Reste mit `.sb-` im Namen gehören weg.
+- `start-breit` ist derselbe Clip in 2:1 für breite Browserfenster: In der leeren Mitte des Hintergrunds fehlt ein Streifen (`falte`), damit Widgets und Dock beide zu sehen sind.
+- `f-menubar.jpg` ist ein Platzhalter aus dem Studio, bis die Menüleiste aufgenommen ist.
 
 ## Noch offen
 

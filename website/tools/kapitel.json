@@ -1,169 +1,66 @@
 {
- "icons": {
+ "dock": {
   "kapitel": [
    [
-    "sway",
-    0
-   ],
-   [
-    "tilt",
-    2.4
-   ],
-   [
-    "spin",
-    5.0
-   ],
-   [
-    "flip",
-    7.6
-   ],
-   [
-    "hop",
-    10.2
-   ],
-   [
-    "wobble",
-    12.8
-   ]
-  ],
-  "dauer": 15.6
- },
- "lautstaerke": {
-  "kapitel": [
-   [
-    "liquid",
-    0
-   ],
-   [
-    "marbles",
-    2.11
-   ],
-   [
-    "fader",
-    4.46
-   ],
-   [
-    "neon",
-    6.81
-   ],
-   [
-    "hifi",
-    9.16
-   ],
-   [
-    "led",
-    11.51
-   ],
-   [
-    "wave",
-    13.86
-   ],
-   [
-    "vu",
-    16.21
-   ]
-  ],
-  "dauer": 18.8
- },
- "uhr": {
-  "kapitel": [
-   [
-    "Pearl",
-    0
-   ],
-   [
-    "Chrome",
-    1.61
-   ],
-   [
-    "Balloon",
-    3.31
-   ],
-   [
-    "Jelly",
-    5.01
-   ],
-   [
-    "Sunset",
-    6.71
-   ],
-   [
-    "Neon",
-    8.41
-   ],
-   [
-    "fire",
-    10.11
-   ],
-   [
-    "water",
-    12.61
-   ]
-  ],
-  "dauer": 15.2
- },
- "karten": {
-  "kapitel": [
-   [
-    "nowPlaying",
+    "widgets",
     0
    ],
    [
     "volume",
-    2.7
+    8.2
    ],
    [
-    "claudeUsage",
-    5.7
-   ],
-   [
-    "crypto",
-    8.7
+    "looks",
+    16.6
    ]
   ],
-  "dauer": 12.0
+  "dauer": 25.3
  },
- "erscheinen": {
+ "widgets": {
   "kapitel": [
    [
-    "slide",
+    "music",
     0
    ],
    [
-    "bounce",
-    1.98
+    "equalizer",
+    2.6
    ],
    [
-    "pop",
-    4.08
+    "clock",
+    5.5
    ],
    [
-    "float",
-    6.18
+    "claude",
+    8.4
    ],
    [
-    "fade",
-    8.28
+    "clipboard",
+    11.3
+   ],
+   [
+    "turntable",
+    14.2
    ]
   ],
-  "dauer": 10.5
+  "dauer": 17.4
  },
  "ambience": {
   "kapitel": [
    [
-    "dust",
+    "snow",
     0
    ],
    [
-    "snow",
+    "embers",
     3.0
    ],
    [
-    "embers",
+    "fireflies",
     6.3
    ],
    [
-    "fireflies",
+    "fish",
     9.6
    ],
    [
@@ -171,7 +68,7 @@
     12.9
    ],
    [
-    "fish",
+    "dust",
     16.2
    ]
   ],

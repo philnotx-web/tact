@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tact.my – dein Mac, wie du ihn willst</title>
-<meta name="claude:search" content="Preview of tact.my, the website for tact, a macOS app for the Dock, desktop and windows. Soft colour gradients in six colour worlds (white by default, five dark ones), glass panels, real recordings of the app, a light and dark slider, a stage to switch through the looks and a download button.">
-<meta name="description" content="tact ist eine App für macOS, die Dock, Schreibtisch und Fenster neu macht: ein eigenes Dock, Widgets, Themes und ein Studio für alles.">
+<meta name="description" content="tact ist eine App für macOS für Dock, Schreibtisch und Fenster: lebendige Widgets im Dock und auf dem Schreibtisch, 21 Looks, Menüleiste, Ambience und ein Studio für alles.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://tact.my/de/">
 <link rel="alternate" hreflang="en" href="https://tact.my/">
@@ -14,195 +13,101 @@
 <link rel="apple-touch-icon" href="../media/icon-180.png">
 <meta property="og:site_name" content="tact.my">
 <meta property="og:title" content="tact.my – dein Mac, wie du ihn willst">
-<meta property="og:description" content="tact ist eine App für macOS, die Dock, Schreibtisch und Fenster neu macht: ein eigenes Dock, Widgets, Themes und ein Studio für alles.">
+<meta property="og:description" content="tact ist eine App für macOS für Dock, Schreibtisch und Fenster: lebendige Widgets im Dock und auf dem Schreibtisch, 21 Looks, Menüleiste, Ambience und ein Studio für alles.">
 <meta property="og:url" content="https://tact.my/de/">
-<meta property="og:image" content="https://tact.my/media/hero.jpg">
+<meta property="og:image" content="https://tact.my/media/start.jpg">
 <script>(function(r){r.classList.add("js");try{var t=localStorage.getItem("tact-theme");if(t&&t!=="weiss")r.dataset.theme=t}catch(e){}})(document.documentElement)</script>
 <link rel="stylesheet" href="../style.css">
 <script src="../site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Zum Inhalt</a>
-<div class="aura" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
 
-<header class="nav">
-  <nav class="nav__bar glass" aria-label="tact.my">
-    <a class="nav__brand logo" href="index.html" aria-label="tact.my"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.25" y="2.25" width="27.5" height="27.5" rx="8" fill="#f4f4f7" stroke="#000" stroke-opacity=".16" stroke-width=".5"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span class="wm"><span class="wm__w">tact<i></i></span></span></a>
-    <a class="nav__link" href="features.html">Funktionen</a>
-    <a class="nav__link hide-s" href="download.html#versions">Versionen</a>
-    <a class="nav__link hide-s" href="contact.html">Kontakt</a>
-    <div class="swatches" role="group" aria-label="Farbwelt"></div>
-    <div class="lang" role="group" aria-label="Language">
-      <a href="../index.html" hreflang="en" lang="en" aria-current="false">EN</a>
-      <a href="index.html" hreflang="de" lang="de" aria-current="true">DE</a>
-    </div>
-    <a class="btn btn--small" href="download.html">Laden</a>
-  </nav>
+<header class="nav nav--oben">
+  <a class="nav__marke" href="index.html" aria-label="tact.my"><span class="wm"><span class="wm__w">tact<i></i></span></span></a>
+  <nav class="nav__agenda" aria-label="Auf dieser Seite"><a href="#dock">Dock</a><a href="#widgets">Widgets</a><a href="#menubar">Menüleiste</a><a href="#ambience">Ambience</a><a href="#studio">Studio</a></nav>
+  <nav class="nav__rest" aria-label="tact.my"><a href="download.html#versions">Versionen</a><a href="contact.html">Kontakt</a></nav>
+  <div class="swatches" role="group" aria-label="Farbwelt"></div>
+  <div class="lang" role="group" aria-label="Language"><a href="../index.html" hreflang="en" lang="en" aria-current="false">EN</a><a href="index.html" hreflang="de" lang="de" aria-current="true">DE</a></div>
+  <a class="btn btn--small" href="download.html">Laden</a>
 </header>
 
 <main id="main">
 
-  <section class="hero" aria-label="tact" data-reveal>
-    <div class="wrap">
-      <img class="appicon in" src="../media/icon.png" width="128" height="128" alt="">
-      <h1 class="display in"><span class="wm"><span class="wm__w">tact<i></i></span></span></h1>
-      <p class="lede in">Eine App für macOS, die <b>Dock, Schreibtisch und Fenster</b> so macht, wie du sie immer haben wolltest.</p>
-      <div class="btns in">
-        <a class="btn" href="download.html">Für Mac laden <small>0.1.0</small></a>
-        <a class="btn btn--glass" href="#compare">Ansehen</a>
+  <section class="start" id="start" aria-label="tact">
+    <picture><source srcset="../media/start-breit.jpg" media="(min-aspect-ratio: 7/4)"><img src="../media/start.jpg" alt="" fetchpriority="high"></picture>
+    <video data-auto muted loop playsinline preload="auto" aria-label="Ein Schreibtisch mit tact: große Uhr, Musik, Plattenspieler und ein Dock mit lebendigen Widgets."><source src="../media/start-breit.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"' media="(min-aspect-ratio: 7/4)"><source src="../media/start-breit.mp4" type="video/mp4" media="(min-aspect-ratio: 7/4)"><source src="../media/start.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/start.mp4" type="video/mp4"></video>
+    <div class="start__text">
+      <h1><img src="../media/icon.png" width="128" height="128" alt=""><span class="wm"><span class="wm__w">tact<i></i></span></span></h1>
+      <p>Eine App für macOS, die Dock, Schreibtisch und Fenster so macht, wie du sie immer haben wolltest. <b>Bis ins Detail anpassbar.</b></p>
+      <a class="btn" href="download.html">Für Mac laden</a>
+    </div>
+    <nav class="start__liste" aria-label="Hauptfunktionen">
+      <p>Hauptfunktionen</p>
+      <a href="#dock">Dock</a><a href="#widgets">Widgets</a><a href="#menubar">Menüleiste</a><a href="#ambience">Ambience</a>
+    </nav>
+  </section>
+
+  <section class="vergleich" id="compare" aria-labelledby="compare-h">
+    <figure>
+      <div class="regler">
+        <img src="../media/vorher.jpg" alt="Ein frisch installiertes macOS: Hintergrundbild und das normale Dock." loading="lazy">
+        <img class="nachher" src="../media/nachher.jpg" alt="Derselbe Mac mit tact: große Uhr, Widgets auf dem Schreibtisch und lebendige Widgets im Dock." loading="lazy">
+        <span class="regler__linie"><span></span></span>
+        <input type="range" min="0" max="100" value="50" step="0.1" aria-label="macOS / tact">
+      </div>
+      <figcaption><span>macOS</span><span class="wm"><span class="wm__w">tact<i></i></span></span></figcaption>
+    </figure>
+    <div class="vergleich__text">
+      <h2 id="compare-h">Der Unterschied</h2>
+      <dl><div><dt>Dock</dt><dd>Apps, Ordner, Papierkorb</dd><dd class="neu">Dazu Musik, Songtext, Lautstärke und Live-Zahlen</dd></div><div><dt>Schreibtisch</dt><dd>Hintergrundbild und Apples Widgets</dd><dd class="neu">Große Uhr, Plattenspieler, Equalizer, Zwischenablage</dd></div><div><dt>Menüleiste</dt><dd>Uhr und Statussymbole</dd><dd class="neu">Dazu dein Song und der nächste Termin</dd></div><div><dt>Look</dt><dd>Von Apple vorgegeben</dd><dd class="neu">21 Looks oder dein eigener</dd></div></dl>
+    </div>
+  </section>
+
+  <section class="funktionen" id="functions" aria-labelledby="functions-h">
+    <div class="funktionen__liste">
+      <h2 id="functions-h">Hauptfunktionen</h2>
+      <div class="fn" id="dock">
+        <h3><button type="button" aria-expanded="true" aria-controls="dock-auf">Dock</button></h3>
+        <div class="fn__auf" id="dock-auf"><div><ul data-dauer="25.3"><li><button type="button" data-t="0">Widgets im Dock</button><p>Musik, Songtext, Claude Limits und Krypto-Kurse sitzen neben deinen Apps. Ein Klick öffnet die ganze Karte.</p></li><li><button type="button" data-t="8.2">Lautstärke</button><p>Direkt im Dock ziehen, für den ganzen Mac oder für eine einzelne App. Zwölf Stile.</p></li><li><button type="button" data-t="16.6">Looks</button><p>21 zum Anfangen. Dann Material, Farbe, Ecken, Schrift und Icons ändern, bis es deiner ist.</p></li></ul></div></div>
+      </div>
+      <div class="fn" id="widgets">
+        <h3><button type="button" aria-expanded="false" aria-controls="widgets-auf">Widgets</button></h3>
+        <div class="fn__auf" id="widgets-auf"><div><ul data-dauer="17.4"><li><button type="button" data-t="0">Musik</button><p>Cover, Verlauf und Steuerung für Apple Music, Spotify oder ein Video im Browser.</p></li><li><button type="button" data-t="2.6">Equalizer</button><p>Bewegt sich zu dem, was gerade läuft.</p></li><li><button type="button" data-t="5.5">Uhr</button><p>Groß auf dem Hintergrundbild, in jeder Schrift, Größe und Farbe.</p></li><li><button type="button" data-t="8.4">Claude Limits</button><p>Was von deinen fünf Stunden und deiner Woche noch übrig ist.</p></li><li><button type="button" data-t="11.3">Zwischenablage</button><p>Was du zuletzt kopiert hast. Ein Klick kopiert es noch mal.</p></li><li><button type="button" data-t="14.2">Plattenspieler</button><p>Spielt deinen Song auf Platte, mit Tasten, die funktionieren.</p></li></ul></div></div>
+      </div>
+      <div class="fn" id="menubar">
+        <h3><button type="button" aria-expanded="false" aria-controls="menubar-auf">Menüleiste</button></h3>
+        <div class="fn__auf" id="menubar-auf"><div><ul><li class="fest"><b>Live-Anzeigen</b><p>Dein Song, der nächste Termin, Akku oder Systemlast, direkt neben der Uhr.</p></li><li class="fest"><b>Aufbau wechseln</b><p>Szenen, Dock-Vorlagen und gespeicherte Looks über das tact Symbol.</p></li></ul></div></div>
+      </div>
+      <div class="fn" id="ambience">
+        <h3><button type="button" aria-expanded="false" aria-controls="ambience-auf">Ambience</button></h3>
+        <div class="fn__auf" id="ambience-auf"><div><p class="fn__satz">Zieht leise über dein Hintergrundbild, hinter deinen Fenstern.</p><ul class="kurz" data-dauer="19.8"><li><button type="button" data-t="0">Schnee</button></li><li><button type="button" data-t="3.0">Glut</button></li><li><button type="button" data-t="6.3">Glühwürmchen</button></li><li><button type="button" data-t="9.6">Fische</button></li><li><button type="button" data-t="12.9">Wellen</button></li><li><button type="button" data-t="16.2">Staub</button></li></ul></div></div>
       </div>
     </div>
-    <div class="hero__screen glass in"><video data-auto data-zoom muted loop playsinline preload="auto" poster="../media/hero.jpg" aria-label="Ein kurzer Überblick: Schreibtisch, Dock, 3D-Icons, Looks, Lautstärke und Uhr."><source src="../media/hero.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/hero.mp4" type="video/mp4"></video></div>
+    <div class="buehne"><video class="an" data-fn="dock" muted loop playsinline preload="none" poster="../media/f-dock.jpg" aria-label="Das Dock mit Widgets, Lautstärke und wechselnden Looks."><source src="../media/f-dock.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/f-dock.mp4" type="video/mp4"></video><video class="" data-fn="widgets" muted loop playsinline preload="none" poster="../media/f-widgets.jpg" aria-label="Die Kamera fährt über die Widgets auf dem Schreibtisch."><source src="../media/f-widgets.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/f-widgets.mp4" type="video/mp4"></video><img class="" data-fn="menubar" src="../media/f-menubar.jpg" alt="Die Seite für die Menüleiste im Studio." loading="lazy"><video class="" data-fn="ambience" muted loop playsinline preload="none" poster="../media/f-ambience.jpg" aria-label="Schnee, Glut, Glühwürmchen, Fische, Wellen und Staub über dem Hintergrundbild."><source src="../media/f-ambience.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/f-ambience.mp4" type="video/mp4"></video></div>
   </section>
 
-  <section class="band--tight" aria-label="Auf einen Blick" data-reveal>
-    <div class="wrap facts"><div class="fact glass in"><b>Eigenes Dock</b></div><div class="fact glass in"><b>21 Looks</b></div><div class="fact glass in"><b>3D-Icons</b></div><div class="fact glass in"><b>Kein Konto</b></div></div>
-  </section>
-
-  <section class="band" id="compare" aria-labelledby="compare-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="compare-h">Hell und dunkel.</h2></div>
-      <div class="compare glass wide in">
-        <div class="compare__box">
-          <img src="../media/hell.jpg" alt="Ein heller Schreibtisch mit tact: Dock, Widgets und große Uhr im Look Pearl." loading="lazy">
-          <img class="after" src="../media/dunkel.jpg" alt="Derselbe Schreibtisch im dunklen Look Abalone." loading="lazy">
-          <span class="compare__line"><span class="compare__knob"></span></span>
-          <span class="compare__tag compare__tag--l">Pearl</span><span class="compare__tag compare__tag--r">Abalone</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Pearl / Abalone">
-        </div>
-      </div>
+  <section class="studio" id="studio" aria-labelledby="studio-h">
+    <div class="studio__bild"><img src="../media/s-dock.jpg" alt="Die Seite Dock im Studio von tact." width="1800" height="1248" loading="lazy"></div>
+    <div class="studio__text">
+      <h2 id="studio-h">Studio</h2>
+      <p>Ein Fenster für alles, was tact kann.</p>
+      <div class="studio__tabs" role="group" aria-label="Studio"><button type="button" data-bild="../media/s-dock.jpg" data-alt="Die Seite Dock im Studio von tact." aria-pressed="true">Dock</button><button type="button" data-bild="../media/s-desktop.jpg" data-alt="Die Seite Schreibtisch im Studio von tact." aria-pressed="false">Schreibtisch</button><button type="button" data-bild="../media/s-look.jpg" data-alt="Die Seite Look im Studio von tact." aria-pressed="false">Look</button><button type="button" data-bild="../media/s-ambience.jpg" data-alt="Die Seite Ambience im Studio von tact." aria-pressed="false">Ambience</button><button type="button" data-bild="../media/s-wallpaper.jpg" data-alt="Die Seite Hintergrund im Studio von tact." aria-pressed="false">Hintergrund</button><button type="button" data-bild="../media/s-menubar.jpg" data-alt="Die Seite Menüleiste im Studio von tact." aria-pressed="false">Menüleiste</button></div>
     </div>
   </section>
 
-  <section class="band" id="dock" aria-labelledby="dock-h" data-reveal>
-    <div class="wrap split">
-      <div class="split__text">
-        <h2 class="headline in" id="dock-h">Dein Dock.</h2>
-        
-      </div>
-      <div class="media glass in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/dock.jpg" aria-label="Apps wachsen unter dem Zeiger, Mail wird verschoben, Notizen herausgezogen, und eine App löst sich beim Beenden auf."><source src="../media/dock.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/dock.mp4" type="video/mp4"></video></div>
-    </div>
-  </section>
-
-  <section class="band" id="looks" aria-labelledby="looks-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="looks-h">Jeder Look.</h2></div>
-      <div class="looks glass wide in">
-        <div class="looks__stage"><img src="../media/l-pearl.jpg" alt="Das tact Dock im Look Pearl." data-alt="Das tact Dock im Look {}." loading="lazy"></div>
-        <div class="looks__row" role="group" aria-label="Jeder Look."><button type="button" data-look="../media/l-pearl.jpg" aria-pressed="true"><img src="../media/t-pearl.jpg" alt="" width="264" height="174" loading="lazy"><span>Pearl</span></button><button type="button" data-look="../media/l-abalone.jpg" aria-pressed="false"><img src="../media/t-abalone.jpg" alt="" width="264" height="174" loading="lazy"><span>Abalone</span></button><button type="button" data-look="../media/l-kraft.jpg" aria-pressed="false"><img src="../media/t-kraft.jpg" alt="" width="264" height="174" loading="lazy"><span>Kraft</span></button><button type="button" data-look="../media/l-glyph.jpg" aria-pressed="false"><img src="../media/t-glyph.jpg" alt="" width="264" height="174" loading="lazy"><span>Glyph</span></button><button type="button" data-look="../media/l-vitrine.jpg" aria-pressed="false"><img src="../media/t-vitrine.jpg" alt="" width="264" height="174" loading="lazy"><span>Vitrine</span></button><button type="button" data-look="../media/l-ember.jpg" aria-pressed="false"><img src="../media/t-ember.jpg" alt="" width="264" height="174" loading="lazy"><span>Ember</span></button><button type="button" data-look="../media/l-keys.jpg" aria-pressed="false"><img src="../media/t-keys.jpg" alt="" width="264" height="174" loading="lazy"><span>Keys</span></button><button type="button" data-look="../media/l-cyber.jpg" aria-pressed="false"><img src="../media/t-cyber.jpg" alt="" width="264" height="174" loading="lazy"><span>Cyber</span></button><button type="button" data-look="../media/l-gallery.jpg" aria-pressed="false"><img src="../media/t-gallery.jpg" alt="" width="264" height="174" loading="lazy"><span>Gallery</span></button><button type="button" data-look="../media/l-lcd.jpg" aria-pressed="false"><img src="../media/t-lcd.jpg" alt="" width="264" height="174" loading="lazy"><span>LCD</span></button><button type="button" data-look="../media/l-showroom.jpg" aria-pressed="false"><img src="../media/t-showroom.jpg" alt="" width="264" height="174" loading="lazy"><span>Showroom</span></button><button type="button" data-look="../media/l-macos.jpg" aria-pressed="false"><img src="../media/t-macos.jpg" alt="" width="264" height="174" loading="lazy"><span>macOS</span></button><button type="button" data-look="../media/l-prism.jpg" aria-pressed="false"><img src="../media/t-prism.jpg" alt="" width="264" height="174" loading="lazy"><span>Prism</span></button><button type="button" data-look="../media/l-atelier.jpg" aria-pressed="false"><img src="../media/t-atelier.jpg" alt="" width="264" height="174" loading="lazy"><span>Atelier</span></button><button type="button" data-look="../media/l-aero.jpg" aria-pressed="false"><img src="../media/t-aero.jpg" alt="" width="264" height="174" loading="lazy"><span>Aero</span></button><button type="button" data-look="../media/l-nightfall.jpg" aria-pressed="false"><img src="../media/t-nightfall.jpg" alt="" width="264" height="174" loading="lazy"><span>Nightfall</span></button><button type="button" data-look="../media/l-daylight.jpg" aria-pressed="false"><img src="../media/t-daylight.jpg" alt="" width="264" height="174" loading="lazy"><span>Daylight</span></button><button type="button" data-look="../media/l-ghost.jpg" aria-pressed="false"><img src="../media/t-ghost.jpg" alt="" width="264" height="174" loading="lazy"><span>Ghost</span></button><button type="button" data-look="../media/l-obsidian.jpg" aria-pressed="false"><img src="../media/t-obsidian.jpg" alt="" width="264" height="174" loading="lazy"><span>Obsidian</span></button><button type="button" data-look="../media/l-shelf.jpg" aria-pressed="false"><img src="../media/t-shelf.jpg" alt="" width="264" height="174" loading="lazy"><span>Shelf</span></button></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band" id="icons" aria-labelledby="icons-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="icons-h">Icons mit Tiefe.</h2></div>
-      <div class="media glass wide in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/icons.jpg" aria-label="App-Icons im Dock bewegen sich unter dem Zeiger auf sechs Arten."><source src="../media/icons.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/icons.mp4" type="video/mp4"></video></div>
-      <div class="chips in" role="group" aria-label="Icons mit Tiefe." data-chapters="15.6"><button type="button" data-t="0">Schwingen</button><button type="button" data-t="2.4">Folgen</button><button type="button" data-t="5.0">Drehen</button><button type="button" data-t="7.6">Überschlag</button><button type="button" data-t="10.2">Hüpfen</button><button type="button" data-t="12.8">Wackeln</button></div>
-    </div>
-  </section>
-
-  <section class="band" id="volume" aria-labelledby="volume-h" data-reveal>
-    <div class="wrap split split--flip">
-      <div class="split__text">
-        <h2 class="headline in" id="volume-h">Dreh auf.</h2>
-        <div class="chips in" role="group" aria-label="Dreh auf." data-chapters="18.8"><button type="button" data-t="0">Liquid</button><button type="button" data-t="2.11">Marbles</button><button type="button" data-t="4.46">Fader</button><button type="button" data-t="6.81">Neon</button><button type="button" data-t="9.16">Hi-Fi</button><button type="button" data-t="11.51">LED</button><button type="button" data-t="13.86">Wave</button><button type="button" data-t="16.21">VU Meter</button></div>
-      </div>
-      <div class="media glass in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/lautstaerke.jpg" aria-label="Das Lautstärke-Widget in acht Stilen, auf und ab gezogen."><source src="../media/lautstaerke.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/lautstaerke.mp4" type="video/mp4"></video></div>
-    </div>
-  </section>
-
-  <section class="band" id="cards" aria-labelledby="cards-h" data-reveal>
-    <div class="wrap split">
-      <div class="split__text">
-        <h2 class="headline in" id="cards-h">Ein Klick, alles da.</h2>
-        <div class="chips in" role="group" aria-label="Ein Klick, alles da." data-chapters="12.0"><button type="button" data-t="0">Musik</button><button type="button" data-t="2.7">Lautstärke</button><button type="button" data-t="5.7">Claude Limits</button><button type="button" data-t="8.7">Krypto</button></div>
-      </div>
-      <div class="media glass in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/karten.jpg" aria-label="Musik, Lautstärke, Claude Limits und Krypto-Kurse öffnen ihre Karten."><source src="../media/karten.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/karten.mp4" type="video/mp4"></video></div>
-    </div>
-  </section>
-
-  <section class="band" id="clock" aria-labelledby="clock-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="clock-h">Zeit, die auffällt.</h2></div>
-      <div class="media glass wide in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/uhr.jpg" aria-label="Die Schreibtisch-Uhr in acht Stilen."><source src="../media/uhr.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/uhr.mp4" type="video/mp4"></video></div>
-      <div class="chips in" role="group" aria-label="Zeit, die auffällt." data-chapters="15.2"><button type="button" data-t="0">Pearl</button><button type="button" data-t="1.61">Chrome</button><button type="button" data-t="3.31">Balloon</button><button type="button" data-t="5.01">Jelly</button><button type="button" data-t="6.71">Sunset</button><button type="button" data-t="8.41">Neon</button><button type="button" data-t="10.11">Feuer</button><button type="button" data-t="12.61">Wasser</button></div>
-    </div>
-  </section>
-
-  <section class="band" id="desk" aria-labelledby="desk-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="desk-h">Dein Schreibtisch, bewohnt.</h2></div>
-      <div class="media glass wide in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/schreibtisch.jpg" aria-label="Ein Rundgang über den Schreibtisch: Plattenspieler, Musik, Uhr, Tiere und ein kleines Planetenmodell."><source src="../media/schreibtisch.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/schreibtisch.mp4" type="video/mp4"></video></div>
-    </div>
-    <div class="wrap" role="group" aria-label="Widgets aus der Nähe" data-reveal><div class="bento"><figure class="glass in b--big"><video data-auto muted loop playsinline preload="none" poster="../media/k-plattenspieler.jpg" aria-label="Plattenspieler"><source src="../media/k-plattenspieler.mp4" type="video/mp4"></video><figcaption>Plattenspieler</figcaption></figure><figure class="glass in b--wide"><video data-auto muted loop playsinline preload="none" poster="../media/k-gehege.jpg" aria-label="Tiere"><source src="../media/k-gehege.mp4" type="video/mp4"></video><figcaption>Tiere</figcaption></figure><figure class="glass in "><video data-auto muted loop playsinline preload="none" poster="../media/k-skulptur.jpg" aria-label="Planetenmodell"><source src="../media/k-skulptur.mp4" type="video/mp4"></video><figcaption>Planetenmodell</figcaption></figure><figure class="glass in "><img src="../media/k-claude.jpg" alt="Claude Limits" loading="lazy"><figcaption>Claude Limits</figcaption></figure><figure class="glass in b--wide"><video data-auto muted loop playsinline preload="none" poster="../media/k-equalizer.jpg" aria-label="Equalizer"><source src="../media/k-equalizer.mp4" type="video/mp4"></video><figcaption>Equalizer</figcaption></figure><figure class="glass in b--wide"><img src="../media/k-musik.jpg" alt="Musik" loading="lazy"><figcaption>Musik</figcaption></figure></div></div>
-  </section>
-
-  <section class="band" id="ambience" aria-labelledby="ambience-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="ambience-h">Es liegt was in der Luft.</h2></div>
-      <div class="media glass wide in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/ambience.jpg" aria-label="Sechs Ambience-Effekte über dem Hintergrund."><source src="../media/ambience.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/ambience.mp4" type="video/mp4"></video></div>
-      <div class="chips in" role="group" aria-label="Es liegt was in der Luft." data-chapters="19.8"><button type="button" data-t="0">Staub</button><button type="button" data-t="3.0">Schnee</button><button type="button" data-t="6.3">Glut</button><button type="button" data-t="9.6">Glühwürmchen</button><button type="button" data-t="12.9">Wellen</button><button type="button" data-t="16.2">Fische</button></div>
-    </div>
-  </section>
-
-  <section class="band" id="setup" aria-labelledby="setup-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="setup-h">Alles zusammen.</h2></div>
-      <div class="media glass wide in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/aufbau.jpg" aria-label="Ein fertiger Aufbau: gläsernes Dock mit laufendem Songtext, große Uhr, Plattenspieler, Musik und Claude Limits."><source src="../media/aufbau.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/aufbau.mp4" type="video/mp4"></video></div>
-      
-    </div>
-  </section>
-
-  <section class="band" id="motion" aria-labelledby="motion-h" data-reveal>
-    <div class="wrap split">
-      <div class="split__text">
-        <h2 class="headline in" id="motion-h">Ein Auftritt.</h2>
-        <div class="chips in" role="group" aria-label="Ein Auftritt." data-chapters="10.5"><button type="button" data-t="0">Gleiten</button><button type="button" data-t="1.98">Federn</button><button type="button" data-t="4.08">Aufploppen</button><button type="button" data-t="6.18">Schweben</button><button type="button" data-t="8.28">Einblenden</button></div>
-      </div>
-      <div class="media glass in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/erscheinen.jpg" aria-label="Das Dock erscheint mit fünf verschiedenen Animationen."><source src="../media/erscheinen.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/erscheinen.mp4" type="video/mp4"></video></div>
-    </div>
-  </section>
-
-  <section class="band" id="studio" aria-labelledby="studio-h" data-reveal>
-    <div class="wrap">
-      <div class="center head"><h2 class="headline in" id="studio-h">Eingestellt im Studio.</h2></div>
-      <div class="media glass wide in"><video data-auto data-restart data-zoom muted loop playsinline preload="none" poster="../media/studio.jpg" aria-label="Das Studio: Schreibtisch-Widgets, Looks, Ambience und das Dock."><source src="../media/studio.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="../media/studio.mp4" type="video/mp4"></video></div>
-    </div>
-    <div class="wrap" data-reveal><div class="gallery"><figure class="glass in g--big"><img src="../media/s-dock.jpg" alt="Die Seite Dock im Studio von tact." data-zoom loading="lazy"><figcaption>Dock</figcaption></figure><figure class="glass in g--big"><img src="../media/s-look.jpg" alt="Die Seite Look im Studio von tact." data-zoom loading="lazy"><figcaption>Look</figcaption></figure><figure class="glass in"><img src="../media/s-desktop.jpg" alt="Die Seite Schreibtisch im Studio von tact." data-zoom loading="lazy"><figcaption>Schreibtisch</figcaption></figure><figure class="glass in"><img src="../media/s-ambience.jpg" alt="Die Seite Ambience im Studio von tact." data-zoom loading="lazy"><figcaption>Ambience</figcaption></figure><figure class="glass in"><img src="../media/s-wallpaper.jpg" alt="Die Seite Hintergrund im Studio von tact." data-zoom loading="lazy"><figcaption>Hintergrund</figcaption></figure><figure class="glass in"><img src="../media/s-menubar.jpg" alt="Die Seite Menüleiste im Studio von tact." data-zoom loading="lazy"><figcaption>Menüleiste</figcaption></figure></div></div>
-  </section>
-
-  <section class="get" aria-labelledby="get-h" data-reveal>
-    <div class="wrap">
-      <div class="get__box glass">
-        <img class="appicon appicon--s in" src="../media/icon.png" width="128" height="128" alt="">
-        <h2 class="display in" id="get-h">Hol dir <span class="wm"><span class="wm__w">tact<i></i></span></span></h2>
-        <p class="lede in">Für macOS 14 und neuer.</p>
-        <div class="btns in"><a class="btn" href="download.html">Für Mac laden <small>0.1.0</small></a></div>
-        <div class="get__links in">
-          <a class="btn btn--glass btn--small" href="download.html#versions">Versionsverlauf</a>
-          <a class="btn btn--glass btn--small" href="download.html#source">Quellcode</a>
-          <a class="btn btn--glass btn--small" href="features.html">Alle Funktionen</a>
-        </div>
-      </div>
-    </div>
+  <section class="ende" aria-label="Laden">
+    <p class="ende__marke"><span class="wm"><span class="wm__w">tact<i></i></span></span></p>
+    <div><a class="btn" href="download.html">Für Mac laden</a><p>Version 0.1.0, für macOS 14 und neuer.</p></div>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap foot__row">
-    <a class="foot__brand logo" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.25" y="2.25" width="27.5" height="27.5" rx="8" fill="#f4f4f7" stroke="#000" stroke-opacity=".16" stroke-width=".5"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span>tact.my</span></a>
-    <a href="features.html">Funktionen</a>
-    <a href="download.html">Download</a>
-    <a href="download.html#versions">Versionen</a>
-    <a href="contact.html">Kontakt</a>
-    <div class="swatches swatches--foot" role="group" aria-label="Farbwelt"></div>
-  </div>
+  <a class="foot__marke" href="index.html">tact.my</a>
+  <a href="features.html">Alle Funktionen</a>
+  <a href="download.html#versions">Versionen</a>
+  <a href="contact.html">Kontakt</a>
 </footer>
-
-<div class="lightbox" role="dialog" aria-modal="true" aria-label="tact.my" hidden>
-  <div class="lightbox__bar"><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.25" y="2.25" width="27.5" height="27.5" rx="8" fill="#f4f4f7" stroke="#000" stroke-opacity=".16" stroke-width=".5"/><circle cx="18.2" cy="14.6" r="4.4" fill="#1d1d22"/><rect x="7.6" y="20.4" width="16.4" height="3.2" rx="1.6" fill="#1d1d22"/></svg><span class="wm"><span class="wm__w">tact<i></i></span></span></span><button class="lightbox__close" type="button">Schließen</button></div>
-  <div class="lightbox__stage"></div>
-</div>
 </body>
 </html>

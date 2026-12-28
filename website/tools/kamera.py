@@ -69,6 +69,7 @@ class Einstellung:
     def __init__(self, src, at, dur, ziele, speed=1.0, feder=3.2, drift=0.0, start=None):
         self.src, self.at, self.dur, self.speed = src, at, dur, speed
         self.ziele, self.feder, self.drift, self.start = ziele, feder, drift, start
+        self.ratio = 16 / 9
 
     def ziel(self, t):
         z = self.ziele[0]
@@ -116,8 +117,8 @@ class Einstellung:
         a, b = keys[min(hi, max(lo, i))], keys[min(hi, max(lo, i + 1))]
         x, y, w, r = [a[j] + (b[j] - a[j]) * k for j in range(4)]
         # In Ruhe bleibt die Kamera im Bild; nur die Übergänge dürfen über den Rand.
-        w = min(w, BILD[0])
-        h = w * 9 / 16
+        w = min(w, BILD[0], BILD[1] * self.ratio)
+        h = w / self.ratio
         return [min(BILD[0] - w / 2, max(w / 2, x)), min(BILD[1] - h / 2, max(h / 2, y)), w, r]
 
 
@@ -156,7 +157,7 @@ class Schnitt:
         self.art, self.dauer = art, dauer
 
 
-def clip(name, teile, loop=None):
+def clip(name, teile, loop=None, ratio=16 / 9):
     """teile: Einstellung, Schnitt, Einstellung, …; loop: Schnitt vom Ende zurück zum Anfang."""
     shots = teile[0::2]
     cuts = teile[1::2]
@@ -166,6 +167,7 @@ def clip(name, teile, loop=None):
     after = cuts + [loop]
     sources = []
     for s in shots:
+        s.ratio = ratio
         if s.src.name not in sources:
             sources.append(s.src.name)
     for i, s in enumerate(shots):
@@ -209,4 +211,4 @@ def clip(name, teile, loop=None):
     # Die Datei beginnt erst nach dem Übergang am Schleifenpunkt, sonst wäre das erste Bild verwischt.
     k = int(round(loop.dauer * FPS)) if loop else 0
     frames = frames[k:] + frames[:k]
-    return {"name": name, "sources": sources, "fps": FPS, "frames": frames}
+    return {"name": name, "sources": sources, "fps": FPS, "frames": frames, "ratio": ratio}
