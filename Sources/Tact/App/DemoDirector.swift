@@ -212,6 +212,7 @@ final class DemoDirector: NSObject {
         guard let main = NSScreen.screens.first, let url = NSWorkspace.shared.desktopImageURL(for: main) else { return }
         let options = NSWorkspace.shared.desktopImageOptions(for: main) ?? [:]
         try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: options)
+        refreshWallpaper()
     }
 
     /// Themes go on the Dock itself, like choosing "Dock" on the Look page: a Dock
@@ -328,6 +329,14 @@ final class DemoDirector: NSObject {
                 model.config.ambience.tint = .white
             case .ownstudio, .menubar:
                 model.config.menuBar.isEnabled = true
+                // Every item once, also the ones switched off at the moment.
+                if scene == .menubar {
+                    for s in model.config.scenes.indices {
+                        for w in model.config.scenes[s].widgets.indices where model.config.scenes[s].widgets[w].surface == .menuBar {
+                            model.config.scenes[s].widgets[w].isEnabled = true
+                        }
+                    }
+                }
             default: break
             }
             if scene == .ownstudio {
@@ -418,7 +427,11 @@ final class DemoDirector: NSObject {
 
     private func setWallpaper(_ name: String, on screen: NSScreen) {
         try? NSWorkspace.shared.setDesktopImageURL(DemoStage.wallpaper(name), for: screen, options: [:])
-        // The new picture is known to macOS a moment later.
+        refreshWallpaper()
+    }
+
+    /// The new picture is known to macOS a moment later.
+    private func refreshWallpaper() {
         Task {
             await sleep(0.7)
             WallpaperProvider.shared.refresh()
@@ -605,8 +618,17 @@ final class DemoDirector: NSObject {
             DemoLog.shared.mark("item:" + name, r)
             return true
         }
+        // macOS draws the bar pale on a screen nobody has clicked yet: open the menu once before.
+        if let r = rect("tact") {
+            await DemoPointer.glide(to: NSPoint(x: r.midX, y: r.midY), duration: 0.5)
+            await DemoPointer.click()
+            await sleep(0.6)
+            DemoPointer.key(53) // Escape
+            await sleep(0.4)
+            await DemoPointer.glide(to: restPoint(on: screen), duration: 0.6)
+        }
         for item in bar.demoItems() { DemoLog.shared.mark("place:" + item.name, rect(item.name)) }
-        await sleep(1.6)
+        await sleep(1.0)
         if await visit("nextEvent", 1.2) { await sleep(1.2) }
         if await visit("nowPlaying", 0.6) {
             await sleep(0.5)

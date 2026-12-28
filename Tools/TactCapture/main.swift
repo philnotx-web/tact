@@ -228,10 +228,10 @@ final class SceneRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         super.init()
     }
 
-    func start(display: SCDisplay, without others: [SCRunningApplication], pixelWidth: Int, pixelHeight: Int, cursor: Bool, menuBar: Bool, fps: Int) async throws {
+    func start(display: SCDisplay, without others: [SCRunningApplication], shade: [SCWindow], pixelWidth: Int, pixelHeight: Int, cursor: Bool, menuBar: Bool, fps: Int) async throws {
         // Everything but the others: a stream of only the wanted apps loses windows that lie
         // see-through over the whole screen (the ambience).
-        let filter = SCContentFilter(display: display, excludingApplications: others, exceptingWindows: [])
+        let filter = SCContentFilter(display: display, excludingApplications: others, exceptingWindows: menuBar ? [] : shade)
         if #available(macOS 14.2, *) { filter.includeMenuBar = menuBar }
         let config = SCStreamConfiguration()
         config.width = pixelWidth
@@ -438,6 +438,9 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
     let apps = content.applications.filter { bundleIDs.contains($0.bundleIdentifier) }
     let others = content.applications.filter { !bundleIDs.contains($0.bundleIdentifier) }
 
+    // On a bright wallpaper macOS 27 lays a dark blur under the menu bar, over Tact's widgets.
+    let shade = content.windows.filter { $0.title == "underbelly" }
+
     let mode = CGDisplayCopyDisplayMode(displayID)
     let scale = mode.map { Double($0.pixelWidth) / Double($0.width) } ?? 1
     let pixelWidth = Int(Double(display.width) * scale)
@@ -446,7 +449,7 @@ func record(_ scene: String, on displayID: CGDirectDisplayID, link: TactLink, op
 
     let url = options.out.appendingPathComponent("\(scene).mov")
     let recorder = try SceneRecorder(url: url, width: pixelWidth, height: pixelHeight, options: options)
-    try await recorder.start(display: display, without: others, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, menuBar: menuBar, fps: options.fps)
+    try await recorder.start(display: display, without: others, shade: shade, pixelWidth: pixelWidth, pixelHeight: pixelHeight, cursor: cursor, menuBar: menuBar, fps: options.fps)
     guard await recorder.waitForFirstFrame(timeout: 5) else {
         await recorder.stop()
         throw CaptureError.message("no picture arrived for \(scene)")
