@@ -91,6 +91,7 @@ cp Support/Info.plist "$APP/Contents/Info.plist"
 cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp "$ADAPTER_SRC/bin/mediaremote-adapter.pl" "$APP/Contents/Resources/mediaremote-adapter.pl"
 cp -R "$FRAMEWORK" "$APP/Contents/Frameworks/"
+cp "$ADAPTER_SRC/LICENSE" "$APP/Contents/Resources/MediaRemoteAdapter-LICENSE.txt"   # BSD: goes with every copy
 printf "APPL????" > "$APP/Contents/PkgInfo"
 
 # 4. Sign. With the local certificate "Tact Local Signing" in the keychain, every

@@ -318,11 +318,11 @@ D = {
  "en": dict(title="Download – tact.my", desc="tact 0.1.0 for macOS 14 and later. Real Liquid Glass on macOS 26.", head="Download",
             meta="Version 0.1.0 · macOS 14 and later · Apple Silicon", btn="Download for Mac", src="Source code",
             build="# build and run", gh="View on GitHub", first="First launch",
-            perm=["<b>Accessibility</b> for snapping windows", "<b>Calendar</b> for the next event", "<b>Automation</b> for Music and Spotify"], log="Versions"),
+            perm=["<b>Open Anyway</b> in System Settings, Privacy &amp; Security", "<b>Accessibility</b> for snapping windows", "<b>Calendar</b> for the next event", "<b>Automation</b> for Music and Spotify"], log="Versions"),
  "de": dict(title="Download – tact.my", desc="tact 0.1.0 für macOS 14 und neuer. Auf macOS 26 mit echtem Liquid Glass.", head="Download",
             meta="Version 0.1.0 · macOS 14 und neuer · Apple Silicon", btn="Für Mac laden", src="Quellcode",
             build="# bauen und starten", gh="Auf GitHub ansehen", first="Beim ersten Start",
-            perm=["<b>Bedienungshilfen</b> für eingerastete Fenster", "<b>Kalender</b> für den nächsten Termin", "<b>Automation</b> für Music und Spotify"], log="Versionen"),
+            perm=["<b>Dennoch öffnen</b> in Systemeinstellungen, Datenschutz &amp; Sicherheit", "<b>Bedienungshilfen</b> für eingerastete Fenster", "<b>Kalender</b> für den nächsten Termin", "<b>Automation</b> für Music und Spotify"], log="Versionen"),
 }
 
 
