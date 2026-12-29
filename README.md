@@ -18,11 +18,11 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
    ```bash
    ./build.sh --install
    ```
-   Das kompiliert Tact, baut den Now-Playing-Adapter, signiert alles ad-hoc, erstellt `build/Tact-0.1.0.dmg` und kopiert die App nach `/Applications`.
+   Das kompiliert Tact, baut den Now-Playing-Adapter, signiert alles ad-hoc, erstellt `build/Tact-0.1.1.dmg` und kopiert die App nach `/Applications`.
 
    Andere Varianten:
    ```bash
-   ./build.sh          # nur bauen: build/Tact.app und build/Tact-0.1.0.dmg
+   ./build.sh          # nur bauen: build/Tact.app und build/Tact-0.1.1.dmg
    ./build.sh --run    # bauen und direkt starten
    UNIVERSAL=1 ./build.sh   # Apple Silicon + Intel (braucht volles Xcode)
    ```

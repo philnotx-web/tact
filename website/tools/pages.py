@@ -9,6 +9,7 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
 SITE_URL = "https://tact.my/"
+VERSION = "0.1.1"   # wie CFBundleShortVersionString in Support/Info.plist
 
 # Die Wortmarke: „tact“ klein, mit dem Punkt und dem Strich aus dem App-Symbol.
 # Der Punkt steht auf der Grundlinie, der Strich liegt darunter (siehe .wm in style.css).
@@ -135,7 +136,7 @@ T = {
   studio_l="One window for everything tact does.",
   shots=[("s-dock", "Dock"), ("s-desktop", "Desktop"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Wallpaper")],
   shot_alt="The {} page of the tact Studio.",
-  end_l="Version 0.1.0, for macOS 14 and later.",
+  end_l=f"Version {VERSION}, for macOS 14 and later.",
  ),
  "de": dict(
   title="tact.my – dein Mac, wie du ihn willst",
@@ -168,7 +169,7 @@ T = {
   studio_l="Ein Fenster für alles, was tact kann.",
   shots=[("s-dock", "Dock"), ("s-desktop", "Schreibtisch"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Hintergrund")],
   shot_alt="Die Seite {} im Studio von tact.",
-  end_l="Version 0.1.0, für macOS 14 und neuer.",
+  end_l=f"Version {VERSION}, für macOS 14 und neuer.",
  ),
 }
 
@@ -299,14 +300,16 @@ def features(lang):
 # ---------- Download ----------
 
 LOG = {
- "en": [("Lyrics", "2026-12-25", "25 December 2026", ["Lyrics widget: the line being sung in the Dock, the whole song on the desktop.", "Claude limits show only real numbers, with sign-in from the widget.", "Music and Spotify follow the volume while you drag.", "Uses less memory and processor time."]),
+ "en": [("Welcome tour", "2026-12-29", "29 December 2026", ["A thank-you window and a short tour on first launch.", "macOS asks for Accessibility at the end of the tour, not at launch.", "The next event shows a calendar symbol in the Dock until Calendar is allowed."]),
+        ("Lyrics", "2026-12-25", "25 December 2026", ["Lyrics widget: the line being sung in the Dock, the whole song on the desktop.", "Claude limits show only real numbers, with sign-in from the widget.", "Music and Spotify follow the volume while you drag.", "Uses less memory and processor time."]),
         ("3D widgets and volume", "2026-12-22", "22 December 2026", ["Turntable, pets and equalizer as 3D models.", "Nine new volume styles and colour gradients.", "Looks chosen for everything reach the Dock too."]),
         ("Pearl and Abalone", "2026-12-21", "21 December 2026", ["Two themes in mother-of-pearl.", "App icons, clock and sculptures in real 3D.", "Choose how the 3D icons move."]),
         ("Clock and ambience", "2026-12-16", "16 December 2026", ["Ambience on the desktop: dust, snow, embers, fireflies, waves and fish.", "Textures in the clock's digits, soft edges, light and shade.", "Drag an app up out of the Dock to remove it.", "The Studio in the Apple design."]),
         ("Liquid Glass", "2026-12-15", "15 December 2026", ["The Vitrine theme with real Liquid Glass.", "Widgets on the iPhone grid, an equalizer with new visualizers.", "The desktop fits smaller screens."]),
         ("Claude, pets and a turntable", "2026-12-14", "14 December 2026", ["Claude limits through Claude Code's status line.", "A garden with pets and a pixel cat on the Dock.", "Turntable, new themes, volume per app."]),
         ("tact Dock", "2026-12-11", "11 December 2026", ["Its own Dock with apps, widgets and the bin.", "Windows snap into place above the Dock.", "Widgets for crypto, Claude limits, unread and an equalizer."])],
- "de": [("Songtexte", "2026-12-25", "25. Dezember 2026", ["Lyrics-Widget: im Dock die gesungene Zeile, auf dem Schreibtisch der ganze Text.", "Claude Limits zeigen nur noch echte Zahlen, mit Anmeldung im Widget.", "Musik und Spotify folgen der Lautstärke schon beim Ziehen.", "Braucht weniger Speicher und Rechenzeit."]),
+ "de": [("Einweisung", "2026-12-29", "29. Dezember 2026", ["Ein Dankefenster und eine kurze Einweisung beim ersten Start.", "macOS fragt erst am Ende der Einweisung nach den Bedienungshilfen, nicht schon beim Start.", "Der nächste Termin zeigt im Dock ein Kalendersymbol, bis der Kalender freigegeben ist."]),
+        ("Songtexte", "2026-12-25", "25. Dezember 2026", ["Lyrics-Widget: im Dock die gesungene Zeile, auf dem Schreibtisch der ganze Text.", "Claude Limits zeigen nur noch echte Zahlen, mit Anmeldung im Widget.", "Musik und Spotify folgen der Lautstärke schon beim Ziehen.", "Braucht weniger Speicher und Rechenzeit."]),
         ("3D-Widgets und Lautstärke", "2026-12-22", "22. Dezember 2026", ["Plattenspieler, Tiere und Equalizer als 3D-Modelle.", "Neun neue Stile und Farbverläufe für die Lautstärke.", "Looks für alles gelten auch im Dock."]),
         ("Pearl und Abalone", "2026-12-21", "21. Dezember 2026", ["Zwei Themes in Perlmutt.", "App-Icons, Uhr und Skulpturen in echtem 3D.", "Bewegungen der 3D-Icons wählbar."]),
         ("Uhr und Ambience", "2026-12-16", "16. Dezember 2026", ["Ambience auf dem Schreibtisch: Staub, Schnee, Glut, Glühwürmchen, Wellen und Fische.", "Texturen in den Ziffern der Uhr, weiche Kanten, Licht und Schatten.", "Apps nach oben aus dem Dock ziehen entfernt sie.", "Das Studio im Apple-Design."]),
@@ -315,12 +318,12 @@ LOG = {
         ("tact Dock", "2026-12-11", "11. Dezember 2026", ["Ein eigenes Dock mit Apps, Widgets und Papierkorb.", "Fenster rasten über dem Dock ein.", "Widgets für Krypto, Claude Limits, Ungelesenes und Equalizer."])],
 }
 D = {
- "en": dict(title="Download – tact.my", desc="tact 0.1.0 for macOS 14 and later. Real Liquid Glass on macOS 26.", head="Download",
-            meta="Version 0.1.0 · macOS 14 and later · Apple Silicon", btn="Download for Mac", src="Source code",
+ "en": dict(title="Download – tact.my", desc=f"tact {VERSION} for macOS 14 and later. Real Liquid Glass on macOS 26.", head="Download",
+            meta=f"Version {VERSION} · macOS 14 and later · Apple Silicon", btn="Download for Mac", src="Source code",
             build="# build and run", gh="View on GitHub", first="First launch",
             perm=["<b>Open Anyway</b> in System Settings, Privacy &amp; Security", "<b>Accessibility</b> for snapping windows", "<b>Calendar</b> for the next event", "<b>Automation</b> for Music and Spotify"], log="Versions"),
- "de": dict(title="Download – tact.my", desc="tact 0.1.0 für macOS 14 und neuer. Auf macOS 26 mit echtem Liquid Glass.", head="Download",
-            meta="Version 0.1.0 · macOS 14 und neuer · Apple Silicon", btn="Für Mac laden", src="Quellcode",
+ "de": dict(title="Download – tact.my", desc=f"tact {VERSION} für macOS 14 und neuer. Auf macOS 26 mit echtem Liquid Glass.", head="Download",
+            meta=f"Version {VERSION} · macOS 14 und neuer · Apple Silicon", btn="Für Mac laden", src="Quellcode",
             build="# bauen und starten", gh="Auf GitHub ansehen", first="Beim ersten Start",
             perm=["<b>Dennoch öffnen</b> in Systemeinstellungen, Datenschutz &amp; Sicherheit", "<b>Bedienungshilfen</b> für eingerastete Fenster", "<b>Kalender</b> für den nächsten Termin", "<b>Automation</b> für Music und Spotify"], log="Versionen"),
 }
