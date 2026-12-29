@@ -125,7 +125,6 @@ final class StudioState: ObservableObject {
 struct StudioView: View {
     @EnvironmentObject private var model: TactModel
     @ObservedObject private var state = StudioState.shared
-    @ObservedObject private var onboarding = OnboardingState.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -149,9 +148,6 @@ struct StudioView: View {
         // The sidebar reaches up under the window's buttons, as on macOS 26.
         .ignoresSafeArea(.container, edges: .top)
         .background(StudioBackdrop())
-        .overlay {
-            if onboarding.isShown { OnboardingView().transition(.opacity) }
-        }
         .environment(\.colorScheme, .dark)
         .tint(Color(red: 0.24, green: 0.56, blue: 1))
         .onChange(of: state.page) { _, page in
@@ -222,7 +218,7 @@ struct SymbolTile: View {
 }
 
 /// Your wallpaper, blurred and darkened, behind the whole window.
-private struct StudioBackdrop: View {
+struct StudioBackdrop: View {
     @EnvironmentObject private var wallpaper: WallpaperProvider
 
     var body: some View {
@@ -233,9 +229,11 @@ private struct StudioBackdrop: View {
                     .fillsFrame()
                     .saturation(1.1)
                     .opacity(0.42)
+                    .transition(.opacity)
             }
             LinearGradient(colors: [Color.black.opacity(0.35), Color.black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
         }
+        .animation(.easeOut(duration: 0.4), value: wallpaper.image == nil)
         .ignoresSafeArea()
     }
 }

@@ -373,7 +373,7 @@ private struct SystemSettings: View {
                 StudioToggle(title: "Show Tact in the ⌘Tab switcher", caption: "Without it, open Tact from its menu bar icon or with ⌃⌥⌘E.", isOn: $model.config.general.showsInDock)
                 HStack {
                     Spacer()
-                    Button("Run the Setup Assistant Again") { OnboardingState.shared.show() }.controlSize(.small)
+                    Button("Show the Welcome Tour") { Welcome.shared.show() }.controlSize(.small)
                 }
             }
         }
@@ -434,98 +434,6 @@ private struct PermissionRow: View {
             } else {
                 Button("Allow…", action: action).controlSize(.small)
             }
-        }
-    }
-}
-
-// MARK: - Setup assistant
-
-@MainActor
-final class OnboardingState: ObservableObject {
-    static let shared = OnboardingState()
-    private static let key = "TactOnboardingDone"
-
-    @Published var isShown = !UserDefaults.standard.bool(forKey: key)
-
-    func show() { isShown = true }
-
-    func finish() {
-        UserDefaults.standard.set(true, forKey: Self.key)
-        withAnimation(.easeOut(duration: 0.2)) { isShown = false }
-    }
-}
-
-/// A few steps on first launch: what Tact is, the permissions it needs, the Dock.
-struct OnboardingView: View {
-    @EnvironmentObject private var model: TactModel
-    @EnvironmentObject private var calendar: CalendarService
-    @ObservedObject private var guardian = WindowGuard.shared
-    @ObservedObject private var state = OnboardingState.shared
-    @State private var step = 0
-
-    private let steps = 4
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.45).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 6) {
-                    ForEach(0..<steps, id: \.self) { i in
-                        Capsule().fill(Color.white.opacity(i <= step ? 0.9 : 0.2)).frame(width: i == step ? 22 : 8, height: 6)
-                    }
-                    Spacer()
-                    Button("Skip") { state.finish() }.buttonStyle(.plain).foregroundStyle(.secondary)
-                }
-                Group {
-                    switch step {
-                    case 0: page("Welcome to Tact", "A calm layer for your Dock, desktop and menu bar. Here are three quick things to set up – each takes a click.", symbol: "sparkles")
-                    case 1:
-                        page("Let Tact place windows", "With Accessibility access, windows stay above the Tact Dock, ⌘0–⌘8 place them in one step and the Dock shows app badges.", symbol: "macwindow.on.rectangle")
-                        status(granted: guardian.isTrusted, button: "Open Accessibility Settings") {
-                            guardian.requestPermission(force: true)
-                            guardian.openAccessibilitySettings()
-                        }
-                    case 2:
-                        page("Your next meeting", "Allow the calendar and the Next Event widget counts down to your next appointment.", symbol: "calendar")
-                        status(granted: calendar.access == .granted, button: "Allow Calendar") { calendar.requestAccess() }
-                    default:
-                        page("One Dock", "Hide the macOS Dock so only the Tact Dock is there. It comes back when you quit Tact or turn this off.", symbol: "dock.rectangle")
-                        StudioToggle(title: "Hide the macOS Dock", isOn: $model.config.dock.hideSystemDock)
-                    }
-                }
-                HStack {
-                    if step > 0 { Button("Back") { withAnimation { step -= 1 } } }
-                    Spacer()
-                    Button(step == steps - 1 ? "Done" : "Continue") {
-                        if step == steps - 1 { state.finish() } else { withAnimation { step += 1 } }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding(26)
-            .frame(width: 460)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.ultraThickMaterial))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.4), radius: 30, y: 12)
-        }
-    }
-
-    private func page(_ title: String, _ text: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 30, weight: .medium))
-            Text(title).font(.system(size: 22, weight: .bold, design: .rounded))
-            Text(text).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func status(granted: Bool, button: String, action: @escaping () -> Void) -> some View {
-        HStack {
-            if granted {
-                Label("Allowed", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
-            } else {
-                Button(button, action: action)
-            }
-            Spacer()
         }
     }
 }

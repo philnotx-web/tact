@@ -26,6 +26,8 @@ struct EventWidget: View {
             case .card:
                 card(now)
             }
+        } else if case .tile(let side) = form {
+            permissionTile(side)
         } else {
             permission
         }
@@ -225,6 +227,21 @@ struct EventWidget: View {
     }
 
     // MARK: Permission
+
+    /// A Dock tile has no room to ask. A click opens the card, which does.
+    private func permissionTile(_ side: CGFloat) -> some View {
+        HStack(spacing: side * 0.12) {
+            Image(systemName: "calendar")
+                .font(.system(size: side * 0.36, weight: .regular))
+                .foregroundStyle(.secondary)
+            if widget.size == .medium {
+                Text("Next Event")
+                    .font(style.titleFont(max(9, side * 0.2)))
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
     private var permission: some View {
         VStack(alignment: .leading, spacing: 8) {

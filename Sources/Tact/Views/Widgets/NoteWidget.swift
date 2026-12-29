@@ -39,6 +39,7 @@ struct NoteWidget: View {
                 TextEditor(text: text)
                     .font(style.font(13))
                     .scrollContentBackground(.hidden)
+                    .scrollIndicators(.never)
                     .background(Color.clear)
             }
         }

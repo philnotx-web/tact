@@ -29,7 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         FullscreenWatcher.shared.start()
         PowerState.shared.start()
         BadgeService.shared.start()
-        if model.config.dock.mode == .bar, model.config.dock.keepWindowsClear {
+        // On the first launch, the welcome tour asks for it.
+        let welcomes = Welcome.isDue
+        if model.config.dock.mode == .bar, model.config.dock.keepWindowsClear, !welcomes {
             WindowGuard.shared.requestPermission()
         }
 
@@ -121,7 +123,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.updateSpectrum() }
             .store(in: &cancellables)
 
-        if model.config.general.openEditorAtLaunch {
+        Welcome.shared.openStudio = { [weak self] in self?.showEditor(nil) }
+        if welcomes {
+            Welcome.shared.show()
+        } else if model.config.general.openEditorAtLaunch {
             showEditor(nil)
         }
         DebugSnapshot.runIfRequested()

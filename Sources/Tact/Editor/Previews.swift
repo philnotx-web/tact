@@ -185,34 +185,40 @@ private struct MenuBarPreview: View {
     }
 }
 
-private struct FakeMenuBar: View {
+struct FakeMenuBar: View {
+    /// Larger than life for the welcome tour: only the right end, the first item clicked open.
+    var closeUp = false
     @EnvironmentObject private var model: TactModel
 
+    private var scale: CGFloat { closeUp ? 1.6 : 1 }
+
     var body: some View {
+        let widgets = model.widgets(on: .menuBar)
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            HStack(spacing: 14) {
-                Image(systemName: "apple.logo")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Finder").font(.system(size: 13, weight: .bold))
-                ForEach(["File", "Edit", "View", "Go", "Window"], id: \.self) { title in
-                    Text(title).font(.system(size: 13))
+            HStack(spacing: 14 * scale) {
+                if !closeUp {
+                    Image(systemName: "apple.logo")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("Finder").font(.system(size: 13, weight: .bold))
+                    ForEach(["File", "Edit", "View", "Go", "Window"], id: \.self) { title in
+                        Text(title).font(.system(size: 13))
+                    }
                 }
                 Spacer(minLength: 8)
-                ForEach(model.widgets(on: .menuBar)) { widget in
-                    MenuBarPreviewItem(widget: widget, now: context.date)
+                ForEach(widgets) { widget in
+                    MenuBarPreviewItem(widget: widget, now: context.date, scale: scale, opensCard: closeUp && widget.id == widgets.first?.id)
                 }
                 if model.config.menuBar.showsTactIcon {
-                    Image(nsImage: TactGlyph.image(size: 16))
+                    Image(nsImage: TactGlyph.image(size: 16 * scale))
                         .renderingMode(.template)
                 }
                 Image(systemName: "wifi")
                 Image(systemName: "switch.2")
                 Text("\(Fmt.shortWeekday(context.date)) \(Fmt.time(context.date))")
-                    .font(.system(size: 13))
             }
-            .font(.system(size: 13))
-            .padding(.horizontal, 14)
-            .frame(height: 28)
+            .font(.system(size: 13 * scale))
+            .padding(.horizontal, 14 * scale)
+            .frame(height: 28 * scale)
             .background(.ultraThinMaterial)
         }
     }
@@ -221,27 +227,38 @@ private struct FakeMenuBar: View {
 private struct MenuBarPreviewItem: View {
     let widget: WidgetInstance
     let now: Date
+    var scale: CGFloat = 1
+    /// Its card hangs below it, as after a click.
+    var opensCard = false
     @EnvironmentObject private var model: TactModel
 
     var body: some View {
         let settings = model.config.menuBar
         let style = model.style(for: .menuBar)
-        let text = CompactText.text(for: widget, maxLength: settings.maxLength, now: now)
-        HStack(spacing: 4) {
+        let text = CompactText.text(for: widget, maxLength: scale > 1 ? min(settings.maxLength, 18) : settings.maxLength, now: now)
+        HStack(spacing: 4 * scale) {
             if settings.showsIcons || text.isEmpty {
                 Image(systemName: CompactText.symbol(for: widget))
             }
             if !text.isEmpty {
                 Text(text)
-                    .font(settings.useStyleFont ? style.font(13) : Font.system(size: 13))
+                    .font(settings.useStyleFont ? style.font(13 * scale) : Font.system(size: 13 * scale))
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
+        .padding(.horizontal, 6 * scale)
+        .padding(.vertical, 2 * scale)
         .background {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(model.selectedWidgetID == widget.id ? Color.accentColor.opacity(0.35) : Color.clear)
+            RoundedRectangle(cornerRadius: 5 * scale, style: .continuous)
+                .fill(opensCard ? Color.primary.opacity(0.16) : (model.selectedWidgetID == widget.id ? Color.accentColor.opacity(0.35) : Color.clear))
+        }
+        .overlay(alignment: .top) {
+            if opensCard {
+                CardContent(widgetID: widget.id)
+                    .fixedSize()
+                    .scaleEffect(0.48, anchor: .top)
+                    .offset(y: 26 * scale - Layout.cardMargin * 0.48 + 10)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture { model.select(widget.id) }

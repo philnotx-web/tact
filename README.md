@@ -87,7 +87,7 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
 - **Rechtsklick auf eine App** zeigt ihre Fenster, ein Klick holt genau dieses Fenster. Dateien auf ein Icon ziehen öffnet sie damit, auf den Papierkorb legt sie in den Papierkorb. Neu ist ein **Downloads-Stapel**.
 - **Fenster einrasten** mit ⌘0, ⌘1/⌘2, ⌘5–⌘8 (Viertel) und beim Ziehen an Rand oder Ecke, immer über der Leiste. Andere Helfer (BetterSnapTool, Divvy, Cinch, macOS-Kacheln) erkennt Tact als Konflikt.
 - **Widgets:** Wetter (Open-Meteo), Zwischenablage, Datei-Ablage, System (CPU, RAM, Netzwerk). Der **Equalizer** folgt dem echten Ton über die Systemaudio-Aufnahme (macOS 14.2+); ohne Erlaubnis läuft ein simulierter Takt.
-- **Studio:** neue Einstellungsseiten, Einrichtungsassistent beim ersten Start, Bildschirmwahl für die Leiste (Hauptbildschirm, folgt der Maus, ein bestimmter).
+- **Studio:** neue Einstellungsseiten, Bildschirmwahl für die Leiste (Hauptbildschirm, folgt der Maus, ein bestimmter).
 - Fensterposition prüfen: `log stream --predicate 'subsystem == "app.tact"'` zeigt, was Tact mit Fenstern tut.
 - **Zehn Themes statt siebzehn,** die sich in mehr als der Farbe unterscheiden: macOS, Ghost (fast unsichtbar, Icons schweben frei), Graphite (graue Icons), Paper, Keys (jede App auf einer eigenen Taste), Cyber (scharfe Ecken, Sechsecke, neonfarbene Icons), Silver, Pink Noise, Aero, LCD. Die Vorschau zeigt eine kleine Leiste mit echten App-Icons auf deinem Hintergrundbild.
 - **Neue Stil-Optionen unter Look → Details:** Ecken bis „Sharp“, Icons (Color, Mono, Tinted), Layout (One sheet, Keys, Floating), Ringe (Circle, Hexagon, Square). Neues Material „Ghost“.
@@ -151,6 +151,7 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
   - **Auf dem Schreibtisch:** „Cover and words“ (704×344) mit Cover, Fortschritt und Tasten links, oder „Words“ (344×344). Scrollen blättert durch den Text, ein Klick auf eine Zeile springt im Lied dorthin.
   - **Woher:** Text und Zeiten kommen von LRCLIB, einer freien, offenen Sammlung. Tact schickt dafür Titel und Künstler, nur solange ein Lyrics-Widget an ist, und nie für Videos im Browser. Gefundene Texte bleiben im Cache.
   - **Leistung:** Jede Zeile wird einmal gezeichnet, danach bewegt sie Core Animation. Tact selbst hat dabei nichts zu tun (gemessen rund 0,1 % eines Kerns).
+- **Dankefenster und Einweisung beim ersten Start:** ein eigenes Fenster mit einem Danke und vier kurzen Seiten zu Dock, Schreibtisch, Menüleiste und den zwei Freigaben, mit echten Vorschauen auf dem eigenen Hintergrundbild. macOS fragt erst auf der letzten Seite nach den Bedienungshilfen. Danach öffnet sich das Studio. Noch einmal ansehen: Studio → Settings → System → „Show the Welcome Tour“.
 - `swift Tools/wallpapers.swift build/wallpapers` zeichnet das Hintergrundbild „tact.“ (4K, 1440p, 5K) und drei Farbflächen.
 
 ## Videos für die Website aufnehmen
