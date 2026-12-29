@@ -26,30 +26,31 @@
 
 <header class="nav nav--oben">
   <a class="nav__marke" href="index.html" aria-label="tact.my"><span class="wm"><span class="wm__w">tact<i></i></span></span></a>
-  <nav class="nav__agenda" aria-label="On this page"><a href="#dock">Dock</a><a href="#widgets">Widgets</a><a href="#menubar">Menu bar</a><a href="#ambience">Ambience</a><a href="#studio">Studio</a></nav>
-  <nav class="nav__rest" aria-label="tact.my"><a href="download.html#versions">Versions</a><a href="contact.html">Contact</a></nav>
-  <div class="swatches" role="group" aria-label="Colours"></div>
-  <div class="lang" role="group" aria-label="Language"><a href="index.html" hreflang="en" lang="en" aria-current="true">EN</a><a href="de/index.html" hreflang="de" lang="de" aria-current="false">DE</a></div>
-  <a class="btn btn--small" href="download.html">Download</a>
+  <div class="nav__achse">
+    <nav class="nav__agenda" aria-label="On this page"><a href="#compare">Difference</a><a href="#dock">Dock</a><a href="#widgets">Widgets</a><a href="#menubar">Menu bar</a><a href="#ambience">Ambience</a><a href="#studio">Studio</a></nav>
+    <div class="swatches" role="group" aria-label="Colours"></div>
+    <a class="lang" href="de/index.html" hreflang="de" lang="de" aria-label="Deutsch">DE</a>
+    <a class="btn btn--small" href="download.html">Download</a>
+  </div>
 </header>
 
 <main id="main">
 
-  <section class="start" id="start" aria-label="tact">
-    <div class="start__text">
-      <h1><img src="media/icon.png" width="128" height="128" alt=""><span class="wm"><span class="wm__w">tact<i></i></span></span></h1>
-      <p>A macOS app that makes your Dock, desktop and windows the way you always wanted them. <b>Highly customizable.</b></p>
-      <a class="btn" href="download.html">Download for Mac</a>
-      <nav class="start__liste" aria-label="Main functions"><a href="#dock">Dock</a><a href="#widgets">Widgets</a><a href="#menubar">Menu bar</a><a href="#ambience">Ambience</a></nav>
-    </div>
-    <div class="start__bild">
+  <section class="kapitel start" id="start" aria-label="tact">
+    <h1><img src="media/icon.png" width="128" height="128" alt=""><span class="wm"><span class="wm__w">tact<i></i></span></span></h1>
+    <div class="bild start__bild">
       <img src="media/start.jpg" alt="" fetchpriority="high">
       <video data-auto muted loop playsinline preload="auto" aria-label="A desktop with tact: large clock, music, turntable, and a Dock with live widgets."><source src="media/start.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/start.mp4" type="video/mp4"></video>
     </div>
+    <div class="text">
+      <p>A macOS app that makes your Dock, desktop and windows the way you always wanted them. <b>Highly customizable.</b></p>
+      <a class="btn" href="download.html">Download for Mac</a>
+    </div>
   </section>
 
-  <section class="vergleich" id="compare" aria-labelledby="compare-h">
-    <figure>
+  <section class="kapitel vergleich" id="compare" aria-labelledby="compare-h">
+    <h2 id="compare-h">The difference</h2>
+    <figure class="bild">
       <div class="regler">
         <img src="media/vorher.jpg" alt="A freshly installed macOS: plain wallpaper and the standard Dock." loading="lazy">
         <img class="nachher" src="media/nachher.jpg" alt="The same Mac with tact: large clock, widgets on the desktop and live widgets in the Dock." loading="lazy">
@@ -58,15 +59,13 @@
       </div>
       <figcaption><span>macOS</span><span class="wm"><span class="wm__w">tact<i></i></span></span></figcaption>
     </figure>
-    <div class="vergleich__text">
-      <h2 id="compare-h">The difference</h2>
-      <dl><div><dt>Dock</dt><dd>Apps, folders, Trash</dd><dd class="neu">Also music, lyrics, volume and live numbers</dd></div><div><dt>Desktop</dt><dd>Wallpaper and Apple’s widgets</dd><dd class="neu">Large clock, turntable, equalizer, clipboard</dd></div><div><dt>Menu bar</dt><dd>Clock and status icons</dd><dd class="neu">Also your song and the next event</dd></div><div><dt>Look</dt><dd>Set by Apple</dd><dd class="neu">21 looks, or one of your own</dd></div></dl>
-    </div>
+    <dl class="text"><div><dt>Dock</dt><dd>Apps, folders, Trash</dd><dd class="neu">Also music, lyrics, volume and live numbers</dd></div><div><dt>Desktop</dt><dd>Wallpaper and Apple’s widgets</dd><dd class="neu">Large clock, turntable, equalizer, clipboard</dd></div><div><dt>Menu bar</dt><dd>Clock and status icons</dd><dd class="neu">Also your song and the next event</dd></div><div><dt>Look</dt><dd>Set by Apple</dd><dd class="neu">21 looks, or one of your own</dd></div></dl>
   </section>
 
-  <section class="funktionen" id="functions" aria-labelledby="functions-h">
-    <div class="funktionen__liste">
-      <h2 id="functions-h">Main functions</h2>
+  <section class="kapitel funktionen" id="functions" aria-labelledby="functions-h">
+    <h2 id="functions-h">Main functions</h2>
+    <div class="bild buehne"><video class="an" data-fn="dock" muted loop playsinline preload="none" poster="media/f-dock.jpg" aria-label="The Dock with widgets, volume and changing looks."><source src="media/f-dock.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-dock.mp4" type="video/mp4"></video><video class="" data-fn="widgets" muted loop playsinline preload="none" poster="media/f-widgets.jpg" aria-label="The camera moves across the widgets on the desktop."><source src="media/f-widgets.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-widgets.mp4" type="video/mp4"></video><video class="" data-fn="menubar" muted loop playsinline preload="none" poster="media/f-menubar.jpg" aria-label="The next event, the song and the system load in the menu bar, then the tact menu."><source src="media/f-menubar.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-menubar.mp4" type="video/mp4"></video><video class="" data-fn="ambience" muted loop playsinline preload="none" poster="media/f-ambience.jpg" aria-label="Snow, embers, fireflies, fish, waves and dust over the wallpaper."><source src="media/f-ambience.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-ambience.mp4" type="video/mp4"></video></div>
+    <div class="text">
       <div class="fn" id="dock">
         <h3><button type="button" aria-expanded="true" aria-controls="dock-auf">Dock</button></h3>
         <div class="fn__auf" id="dock-auf"><div><ul data-dauer="35.2"><li><button type="button" data-t="0">Widgets in the Dock</button><p>Music, lyrics, Claude limits and crypto prices sit next to your apps. One click opens the full card.</p></li><li><button type="button" data-t="10.7">Volume</button><p>Drag the level right in the Dock, for the whole Mac or for a single app. Twelve styles.</p></li><li><button type="button" data-t="20.7">Looks</button><p>21 to start from. Then change material, colour, corners, font and icons until it is yours.</p></li></ul></div></div>
@@ -84,26 +83,25 @@
         <div class="fn__auf" id="ambience-auf"><div><p class="fn__satz">Moves quietly over your wallpaper, behind your windows.</p><ul class="kurz" data-dauer="19.8"><li><button type="button" data-t="0">Snow</button></li><li><button type="button" data-t="3.0">Embers</button></li><li><button type="button" data-t="6.3">Fireflies</button></li><li><button type="button" data-t="9.6">Fish</button></li><li><button type="button" data-t="12.9">Waves</button></li><li><button type="button" data-t="16.2">Dust</button></li></ul></div></div>
       </div>
     </div>
-    <div class="buehne"><video class="an" data-fn="dock" muted loop playsinline preload="none" poster="media/f-dock.jpg" aria-label="The Dock with widgets, volume and changing looks."><source src="media/f-dock.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-dock.mp4" type="video/mp4"></video><video class="" data-fn="widgets" muted loop playsinline preload="none" poster="media/f-widgets.jpg" aria-label="The camera moves across the widgets on the desktop."><source src="media/f-widgets.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-widgets.mp4" type="video/mp4"></video><video class="" data-fn="menubar" muted loop playsinline preload="none" poster="media/f-menubar.jpg" aria-label="The next event, the song and the system load in the menu bar, then the tact menu."><source src="media/f-menubar.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-menubar.mp4" type="video/mp4"></video><video class="" data-fn="ambience" muted loop playsinline preload="none" poster="media/f-ambience.jpg" aria-label="Snow, embers, fireflies, fish, waves and dust over the wallpaper."><source src="media/f-ambience.hevc.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="media/f-ambience.mp4" type="video/mp4"></video></div>
   </section>
 
-  <section class="studio" id="studio" aria-labelledby="studio-h">
-    <div class="studio__bild"><img src="media/s-dock.jpg" alt="The Dock page of the tact Studio." width="1800" height="1248" loading="lazy"></div>
-    <div class="studio__text">
-      <h2 id="studio-h">Studio</h2>
+  <section class="kapitel studio" id="studio" aria-labelledby="studio-h">
+    <h2 id="studio-h">Studio</h2>
+    <div class="bild studio__bild"><img src="media/s-dock.jpg" alt="The Dock page of the tact Studio." width="1800" height="1248" loading="lazy"></div>
+    <div class="text">
       <p>One window for everything tact does.</p>
       <div class="studio__tabs" role="group" aria-label="Studio"><button type="button" data-bild="media/s-dock.jpg" data-alt="The Dock page of the tact Studio." aria-pressed="true">Dock</button><button type="button" data-bild="media/s-desktop.jpg" data-alt="The Desktop page of the tact Studio." aria-pressed="false">Desktop</button><button type="button" data-bild="media/s-look.jpg" data-alt="The Look page of the tact Studio." aria-pressed="false">Look</button><button type="button" data-bild="media/s-ambience.jpg" data-alt="The Ambience page of the tact Studio." aria-pressed="false">Ambience</button><button type="button" data-bild="media/s-wallpaper.jpg" data-alt="The Wallpaper page of the tact Studio." aria-pressed="false">Wallpaper</button></div>
     </div>
   </section>
 
-  <section class="ende" aria-label="Download">
-    <p class="ende__marke"><span class="wm"><span class="wm__w">tact<i></i></span></span></p>
-    <div><a class="btn" href="download.html">Download for Mac</a><p>Version 0.1.1, for macOS 14 and later.</p></div>
+  <section class="kapitel zeile" id="get" aria-labelledby="get-h">
+    <h2 id="get-h">Download</h2>
+    <div class="laden"><a class="btn" href="download.html">Download for Mac</a><p>Version 0.1.1 · macOS 14 and later · Apple Silicon</p></div>
   </section>
 </main>
 
 <footer class="foot">
-  <a class="foot__marke" href="index.html">tact.my</a>
+  <a class="foot__marke" href="index.html" aria-label="tact.my"><span class="wm"><span class="wm__w">tact<i></i></span></span></a>
   <a href="features.html">All functions</a>
   <a href="download.html#versions">Versions</a>
   <a href="contact.html">Contact</a>

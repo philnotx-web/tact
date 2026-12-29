@@ -26,27 +26,33 @@
 
 <header class="nav">
   <a class="nav__marke" href="index.html" aria-label="tact.my"><span class="wm"><span class="wm__w">tact<i></i></span></span></a>
-  <nav class="nav__agenda" aria-label="On this page"><a href="index.html#dock">Dock</a><a href="index.html#widgets">Widgets</a><a href="index.html#menubar">Menu bar</a><a href="index.html#ambience">Ambience</a><a href="index.html#studio">Studio</a></nav>
-  <nav class="nav__rest" aria-label="tact.my"><a href="download.html#versions" aria-current="page">Versions</a><a href="contact.html">Contact</a></nav>
-  <div class="swatches" role="group" aria-label="Colours"></div>
-  <div class="lang" role="group" aria-label="Language"><a href="download.html" hreflang="en" lang="en" aria-current="true">EN</a><a href="de/download.html" hreflang="de" lang="de" aria-current="false">DE</a></div>
-  <a class="btn btn--small" href="download.html">Download</a>
+  <div class="nav__achse">
+    <nav class="nav__agenda" aria-label="On this page"><a href="index.html#compare">Difference</a><a href="index.html#dock">Dock</a><a href="index.html#widgets">Widgets</a><a href="index.html#menubar">Menu bar</a><a href="index.html#ambience">Ambience</a><a href="index.html#studio">Studio</a></nav>
+    <div class="swatches" role="group" aria-label="Colours"></div>
+    <a class="lang" href="de/download.html" hreflang="de" lang="de" aria-label="Deutsch">DE</a>
+    <a class="btn btn--small" href="download.html">Download</a>
+  </div>
 </header>
 
 <main id="main">
 
-  <div class="seite">
+  <header class="kapitel zeile kopf">
     <h1>Download</h1>
     <div class="laden"><a class="btn" href="https://github.com/philnotx-web/tact/releases/latest">Download for Mac</a><p>Version 0.1.1 · macOS 14 and later · Apple Silicon</p></div>
-    <div class="spalten spalten--2">
-      <section><h2>First launch</h2><ul><li><b>Open Anyway</b> in System Settings, Privacy &amp; Security</li><li><b>Accessibility</b> for snapping windows</li><li><b>Calendar</b> for the next event</li><li><b>Automation</b> for Music and Spotify</li></ul></section>
-      <section id="source"><h2>Source code</h2>
-        <pre><span class="c"># build and run</span>
+  </header>
+  <section class="kapitel zeile">
+    <h2>First launch</h2>
+    <ul class="liste"><li><b>Open Anyway</b> in System Settings, Privacy &amp; Security</li><li><b>Accessibility</b> for snapping windows</li><li><b>Calendar</b> for the next event</li><li><b>Automation</b> for Music and Spotify</li></ul>
+  </section>
+  <section class="kapitel zeile" id="source">
+    <h2>Source code</h2>
+    <div><pre><span class="c"># build and run</span>
 git clone https://github.com/philnotx-web/tact
 cd tact && ./build.sh --run</pre>
-        <p><a href="https://github.com/philnotx-web/tact">View on GitHub</a></p></section>
-    </div>
-    <h2 class="versionen" id="versions">Versions</h2>
+      <p><a href="https://github.com/philnotx-web/tact">View on GitHub</a></p></div>
+  </section>
+  <section class="kapitel zeile" id="versions">
+    <h2>Versions</h2>
     <div class="log">
       <section>
         <div><h3>Welcome tour</h3><time datetime="2026-12-29">29 December 2026</time></div>
@@ -81,11 +87,11 @@ cd tact && ./build.sh --run</pre>
         <ul><li>Its own Dock with apps, widgets and the bin.</li><li>Windows snap into place above the Dock.</li><li>Widgets for crypto, Claude limits, unread and an equalizer.</li></ul>
       </section>
     </div>
-  </div>
+  </section>
 </main>
 
 <footer class="foot">
-  <a class="foot__marke" href="index.html">tact.my</a>
+  <a class="foot__marke" href="index.html" aria-label="tact.my"><span class="wm"><span class="wm__w">tact<i></i></span></span></a>
   <a href="features.html">All functions</a>
   <a href="download.html#versions">Versions</a>
   <a href="contact.html">Contact</a>

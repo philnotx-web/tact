@@ -17,25 +17,20 @@ WM = '<span class="wm"><span class="wm__w">tact<i></i></span></span>'
 
 UI = {
     "en": dict(versions="Versions", contact="Contact", get="Download", skip="Skip to content", colour="Colours", agenda="On this page",
-               all="All functions", dock="Dock", widgets="Widgets", menubar="Menu bar", ambience="Ambience", studio="Studio"),
+               all="All functions", compare="Difference", dock="Dock", widgets="Widgets", menubar="Menu bar", ambience="Ambience", studio="Studio"),
     "de": dict(versions="Versionen", contact="Kontakt", get="Laden", skip="Zum Inhalt", colour="Farbwelt", agenda="Auf dieser Seite",
-               all="Alle Funktionen", dock="Dock", widgets="Widgets", menubar="Menüleiste", ambience="Ambience", studio="Studio"),
+               all="Alle Funktionen", compare="Unterschied", dock="Dock", widgets="Widgets", menubar="Menüleiste", ambience="Ambience", studio="Studio"),
 }
-AGENDA = ["dock", "widgets", "menubar", "ambience", "studio"]
+AGENDA = ["compare", "dock", "widgets", "menubar", "ambience", "studio"]
 
 
-def page(lang, file, title, description, body, current=None, start=False):
+def page(lang, file, title, description, body, start=False):
     u = UI[lang]
     up = "" if lang == "en" else "../"          # Pfad zu den gemeinsamen Dateien
     other = "de/" + file if lang == "en" else "../" + file
-    en_href, de_href = (file, other) if lang == "en" else (other, file)
 
     def full(lng):
         return SITE_URL + ("" if lng == "en" else "de/") + ("" if file == "index.html" else file)
-
-    def link(href, label, key=None):
-        cur = ' aria-current="page"' if key and key == current else ""
-        return f'<a href="{href}"{cur}>{label}</a>'
 
     here = "" if start else "index.html"
     agenda = "".join(f'<a href="{here}#{k}">{u[k]}</a>' for k in AGENDA)
@@ -67,11 +62,12 @@ def page(lang, file, title, description, body, current=None, start=False):
 
 <header class="nav{' nav--oben' if start else ''}">
   <a class="nav__marke" href="index.html" aria-label="tact.my">{WM}</a>
-  <nav class="nav__agenda" aria-label="{u['agenda']}">{agenda}</nav>
-  <nav class="nav__rest" aria-label="tact.my">{link("download.html#versions", u['versions'], "versions")}{link("contact.html", u['contact'], "contact")}</nav>
-  <div class="swatches" role="group" aria-label="{u['colour']}"></div>
-  <div class="lang" role="group" aria-label="Language"><a href="{en_href}" hreflang="en" lang="en" aria-current="{str(lang == 'en').lower()}">EN</a><a href="{de_href}" hreflang="de" lang="de" aria-current="{str(lang == 'de').lower()}">DE</a></div>
-  <a class="btn btn--small" href="download.html">{u['get']}</a>
+  <div class="nav__achse">
+    <nav class="nav__agenda" aria-label="{u['agenda']}">{agenda}</nav>
+    <div class="swatches" role="group" aria-label="{u['colour']}"></div>
+    <a class="lang" href="{other}" hreflang="{'de' if lang == 'en' else 'en'}" lang="{'de' if lang == 'en' else 'en'}" aria-label="{'Deutsch' if lang == 'en' else 'English'}">{'DE' if lang == 'en' else 'EN'}</a>
+    <a class="btn btn--small" href="download.html">{u['get']}</a>
+  </div>
 </header>
 
 <main id="main">
@@ -79,7 +75,7 @@ def page(lang, file, title, description, body, current=None, start=False):
 </main>
 
 <footer class="foot">
-  <a class="foot__marke" href="index.html">tact.my</a>
+  <a class="foot__marke" href="index.html" aria-label="tact.my">{WM}</a>
   <a href="features.html">{u['all']}</a>
   <a href="download.html#versions">{u['versions']}</a>
   <a href="contact.html">{u['contact']}</a>
@@ -136,7 +132,6 @@ T = {
   studio_l="One window for everything tact does.",
   shots=[("s-dock", "Dock"), ("s-desktop", "Desktop"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Wallpaper")],
   shot_alt="The {} page of the tact Studio.",
-  end_l=f"Version {VERSION}, for macOS 14 and later.",
  ),
  "de": dict(
   title="tact.my – dein Mac, wie du ihn willst",
@@ -169,7 +164,6 @@ T = {
   studio_l="Ein Fenster für alles, was tact kann.",
   shots=[("s-dock", "Dock"), ("s-desktop", "Schreibtisch"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Hintergrund")],
   shot_alt="Die Seite {} im Studio von tact.",
-  end_l=f"Version {VERSION}, für macOS 14 und neuer.",
  ),
 }
 
@@ -204,24 +198,25 @@ def landing(lang):
             buehne += f'<video class="{an.strip()}" data-fn="{k}" muted loop playsinline preload="none" poster="media/f-{k}.jpg" aria-label="{label}">{quellen("f-" + k)}</video>'
         else:
             buehne += f'<img class="{an.strip()}" data-fn="{k}" src="media/f-{k}.jpg" alt="{label}" loading="lazy">'
-    diff = "".join(f"<div><dt>{a}</dt><dd>{b}</dd><dd class=\"neu\">{c}</dd></div>" for a, b, c in t["cmp"])
+    diff = "".join(f'<div><dt>{a}</dt><dd>{b}</dd><dd class="neu">{c}</dd></div>' for a, b, c in t["cmp"])
     tabs = "".join(f'<button type="button" data-bild="media/{n}.jpg" data-alt="{t["shot_alt"].format(c)}" aria-pressed="{str(i == 0).lower()}">{c}</button>' for i, (n, c) in enumerate(t["shots"]))
+    # Jeder Abschnitt ist ein Kapitel auf demselben Raster: Titel, Bild, Text (siehe .kapitel in style.css)
     body = f"""
-  <section class="start" id="start" aria-label="tact">
-    <div class="start__text">
-      <h1><img src="media/icon.png" width="128" height="128" alt="">{WM}</h1>
-      <p>{t['pitch']}</p>
-      <a class="btn" href="download.html">{t['get']}</a>
-      <nav class="start__liste" aria-label="{t['main']}">{''.join(f'<a href="#{k}">{u[k]}</a>' for k in keys)}</nav>
-    </div>
-    <div class="start__bild">
+  <section class="kapitel start" id="start" aria-label="tact">
+    <h1><img src="media/icon.png" width="128" height="128" alt="">{WM}</h1>
+    <div class="bild start__bild">
       <img src="media/start.jpg" alt="" fetchpriority="high">
       <video data-auto muted loop playsinline preload="auto" aria-label="{t['start_v']}">{quellen("start")}</video>
     </div>
+    <div class="text">
+      <p>{t['pitch']}</p>
+      <a class="btn" href="download.html">{t['get']}</a>
+    </div>
   </section>
 
-  <section class="vergleich" id="compare" aria-labelledby="compare-h">
-    <figure>
+  <section class="kapitel vergleich" id="compare" aria-labelledby="compare-h">
+    <h2 id="compare-h">{t['cmp_t']}</h2>
+    <figure class="bild">
       <div class="regler">
         <img src="media/vorher.jpg" alt="{t['cmp_alt_a']}" loading="lazy">
         <img class="nachher" src="media/nachher.jpg" alt="{t['cmp_alt_b']}" loading="lazy">
@@ -230,31 +225,28 @@ def landing(lang):
       </div>
       <figcaption><span>macOS</span>{WM}</figcaption>
     </figure>
-    <div class="vergleich__text">
-      <h2 id="compare-h">{t['cmp_t']}</h2>
-      <dl>{diff}</dl>
+    <dl class="text">{diff}</dl>
+  </section>
+
+  <section class="kapitel funktionen" id="functions" aria-labelledby="functions-h">
+    <h2 id="functions-h">{t['main']}</h2>
+    <div class="bild buehne">{buehne}</div>
+    <div class="text">{liste}
     </div>
   </section>
 
-  <section class="funktionen" id="functions" aria-labelledby="functions-h">
-    <div class="funktionen__liste">
-      <h2 id="functions-h">{t['main']}</h2>{liste}
-    </div>
-    <div class="buehne">{buehne}</div>
-  </section>
-
-  <section class="studio" id="studio" aria-labelledby="studio-h">
-    <div class="studio__bild"><img src="media/{t['shots'][0][0]}.jpg" alt="{t['shot_alt'].format(t['shots'][0][1])}" width="1800" height="1248" loading="lazy"></div>
-    <div class="studio__text">
-      <h2 id="studio-h">{u['studio']}</h2>
+  <section class="kapitel studio" id="studio" aria-labelledby="studio-h">
+    <h2 id="studio-h">{u['studio']}</h2>
+    <div class="bild studio__bild"><img src="media/{t['shots'][0][0]}.jpg" alt="{t['shot_alt'].format(t['shots'][0][1])}" width="1800" height="1248" loading="lazy"></div>
+    <div class="text">
       <p>{t['studio_l']}</p>
       <div class="studio__tabs" role="group" aria-label="{u['studio']}">{tabs}</div>
     </div>
   </section>
 
-  <section class="ende" aria-label="{u['get']}">
-    <p class="ende__marke">{WM}</p>
-    <div><a class="btn" href="download.html">{t['get']}</a><p>{t['end_l']}</p></div>
+  <section class="kapitel zeile" id="get" aria-labelledby="get-h">
+    <h2 id="get-h">{D[lang]['head']}</h2>
+    <div class="laden"><a class="btn" href="download.html">{t['get']}</a><p>{D[lang]['meta']}</p></div>
   </section>"""
     page(lang, "index.html", t["title"], t["desc"], body, start=True)
 
@@ -289,12 +281,13 @@ F = {
 
 def features(lang):
     f = F[lang]
-    gruppen = "".join(f'<section><h2>{t}</h2><ul>{"".join(f"<li>{x}</li>" for x in items)}</ul></section>' for t, items in f["groups"])
+    gruppen = "".join(f"""
+  <section class="kapitel zeile">
+    <h2>{t}</h2>
+    <ul class="liste">{"".join(f"<li>{x}</li>" for x in items)}</ul>
+  </section>""" for t, items in f["groups"])
     page(lang, "features.html", f["title"], f["desc"], f"""
-  <div class="seite">
-    <h1>{f['head']}</h1>
-    <div class="spalten">{gruppen}</div>
-  </div>""", current="features")
+  <header class="kapitel kopf"><h1>{f['head']}</h1></header>{gruppen}""")
 
 
 # ---------- Download ----------
@@ -337,21 +330,26 @@ def download(lang):
         <ul>{''.join(f'<li>{i}</li>' for i in items)}</ul>
       </section>""" for t, iso, when, items in LOG[lang])
     page(lang, "download.html", d["title"], d["desc"], f"""
-  <div class="seite">
+  <header class="kapitel zeile kopf">
     <h1>{d['head']}</h1>
     <div class="laden"><a class="btn" href="https://github.com/philnotx-web/tact/releases/latest">{d['btn']}</a><p>{d['meta']}</p></div>
-    <div class="spalten spalten--2">
-      <section><h2>{d['first']}</h2><ul>{"".join(f"<li>{p}</li>" for p in d["perm"])}</ul></section>
-      <section id="source"><h2>{d['src']}</h2>
-        <pre><span class="c">{d['build']}</span>
+  </header>
+  <section class="kapitel zeile">
+    <h2>{d['first']}</h2>
+    <ul class="liste">{"".join(f"<li>{p}</li>" for p in d["perm"])}</ul>
+  </section>
+  <section class="kapitel zeile" id="source">
+    <h2>{d['src']}</h2>
+    <div><pre><span class="c">{d['build']}</span>
 git clone https://github.com/philnotx-web/tact
 cd tact && ./build.sh --run</pre>
-        <p><a href="https://github.com/philnotx-web/tact">{d['gh']}</a></p></section>
-    </div>
-    <h2 class="versionen" id="versions">{d['log']}</h2>
+      <p><a href="https://github.com/philnotx-web/tact">{d['gh']}</a></p></div>
+  </section>
+  <section class="kapitel zeile" id="versions">
+    <h2>{d['log']}</h2>
     <div class="log">{log}
     </div>
-  </div>""", current="versions")
+  </section>""")
 
 
 # ---------- Kontakt ----------
@@ -367,14 +365,17 @@ C = {
 def contact(lang):
     c = C[lang]
     page(lang, "contact.html", c["title"], c["desc"], f"""
-  <div class="seite">
+  <header class="kapitel zeile kopf">
     <h1>{c['head']}</h1>
     <div class="kontakt">
       <a href="https://discord.com/users/ph1lv"><span>Discord</span><b>ph1lv</b></a>
       <a href="https://stole.cc"><span>{c['web']}</span><b>stole.cc</b></a>
     </div>
-    <section class="hinweis" id="privacy"><h2>{c['privacy']}</h2><p>{c['note']}</p></section>
-  </div>""", current="contact")
+  </header>
+  <section class="kapitel zeile" id="privacy">
+    <h2>{c['privacy']}</h2>
+    <p class="lauftext">{c['note']}</p>
+  </section>""")
 
 
 for lang in ("en", "de"):

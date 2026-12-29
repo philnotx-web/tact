@@ -1,4 +1,4 @@
-// tact.my – Farbwelt, Vergleichsregler, Hauptfunktionen und Studio.
+// tact.my – Farbwelt, Gliederung, Vergleichsregler, Hauptfunktionen und Studio.
 (() => {
   const root = document.documentElement;
   const de = root.lang === "de";
@@ -43,16 +43,41 @@
       button.title = de ? nameDe : nameEn;
       button.setAttribute("aria-label", de ? "Farbwelt " + nameDe : nameEn + " colours");
       button.setAttribute("aria-pressed", String(name === current()));
-      button.addEventListener("click", () => choose(name));
+      // Der gewählte Punkt klappt die anderen auf, für alle ohne Maus
+      button.addEventListener("click", () => { box.classList.toggle("auf", name === current() && !box.classList.contains("auf")); choose(name); });
       box.append(button);
     }
+    document.addEventListener("click", e => { if (!box.contains(e.target)) box.classList.remove("auf"); });
   });
 
   // Leiste: Das Logo kommt erst, wenn das im Einstieg weggescrollt ist
   const nav = $(".nav"), logo = $(".start h1");
+  if (logo) new IntersectionObserver(([e]) => nav.classList.toggle("nav--oben", e.isIntersecting), { rootMargin: "-56px 0px 0px" }).observe(logo);
+
+  // Der Punkt aus dem Logo wandert auf der Linie zu dem Kapitel, das man gerade sieht.
+  // Bei den Hauptfunktionen ist es die, die aufgeklappt ist.
+  let punkten = () => {};
   if (logo) {
-    nav.style.setProperty("--marke", $(".nav__marke").offsetWidth + "px");
-    new IntersectionObserver(([e]) => nav.classList.toggle("nav--oben", e.isIntersecting), { rootMargin: "-56px 0px 0px" }).observe(logo);
+    const punkt = document.createElement("i"), links = $$(".nav__agenda a");
+    const kapitel = $$("main > .kapitel").reverse();
+    punkt.className = "nav__punkt";
+    nav.append(punkt);
+    punkten = () => {
+      const k = kapitel.find(x => x.getBoundingClientRect().top < innerHeight * .45);
+      const id = k?.id === "functions" ? $("[aria-expanded='true']", k)?.closest(".fn").id : k?.id;
+      const a = links.find(x => x.hash === "#" + id);
+      for (const x of links) if (x === a) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current");
+      if (a) {
+        const r = a.getBoundingClientRect();
+        punkt.style.setProperty("--x", (r.left + r.width / 2).toFixed(1) + "px");
+      }
+      punkt.classList.toggle("da", !!a);
+    };
+    let wartet = 0;
+    const bald = () => { wartet ||= requestAnimationFrame(() => { wartet = 0; punkten(); }); };
+    addEventListener("scroll", bald, { passive: true });
+    addEventListener("resize", bald);
+    punkten();
   }
 
   // Videos laufen nur, solange man sie sieht.
@@ -123,6 +148,7 @@
     const oeffnen = (f, umschalten) => {
       const zu = umschalten && f === an && f.knopf.getAttribute("aria-expanded") === "true";
       fns.forEach(x => x.knopf.setAttribute("aria-expanded", String(x === f && !zu)));
+      punkten();
       if (f === an) return;
       an = f;
       fns.forEach(x => x.bild.classList.toggle("an", x === f));

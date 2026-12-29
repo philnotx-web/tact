@@ -3,16 +3,22 @@
 Statische Seiten ohne Build und ohne fremde Server, auf Englisch (oben, der Standard) und Deutsch (`de/`): `index.html`, `features.html`, `download.html` und `contact.html`, dazu `style.css` und `site.js`. `funktionen.html` und `impressum.html` leiten nur auf die neuen Namen weiter.
 
 - **Marke:** „tact“ immer klein. Die Wortmarke (`.wm`) trägt den Punkt und den Strich aus dem App-Symbol: Der Punkt steht auf der Grundlinie, der Strich liegt darunter. Das App-Symbol selbst liegt als `media/icon.png` (512 px), `media/icon-180.png` (Touch-Icon) und `media/icon.svg` (Favicon) bei, verkleinert aus `Support/AppIcon.png`.
-- **Farbwelten:** Weiß ist der Standard (`:root`). Dazu die dunklen Glut, Lagune, Lavendel, Violett und Nacht (`data-theme` am `<html>`), als Punkte oben rechts. Die Wahl bleibt im Browser gespeichert.
+- **Farbwelten:** Weiß ist der Standard (`:root`). Dazu die dunklen Glut, Lagune, Lavendel, Violett und Nacht (`data-theme` am `<html>`), oben rechts. Zu sehen ist nur der gewählte Punkt, die anderen klappen daneben auf. Die Wahl bleibt im Browser gespeichert.
+
+## Raster
+
+Jeder Abschnitt ist ein Kapitel (`.kapitel`): oben eine Linie, links Titel und Text, rechts das Bild. Alle Bilder, die Gliederung in der Leiste und der Inhalt der Unterseiten stehen an derselben Kante (`--bild` in `style.css`). Es gibt nur drei Schriftgrößen: `--titel`, `--punkt` und `--text`.
+
+Der Punkt aus dem Logo sitzt in der Leiste auf der Linie und wandert zu dem Kapitel, das man gerade sieht (`punkten` in `site.js`).
 
 ## Aufbau der Startseite
 
-1. **Einstieg** (`.start`): links kleines Logo, Satz und Download, rechts der Schreibtisch des Nutzers als Video, bündig am Rand. Bewusst nicht bildschirmfüllend.
-2. **Vergleich** (`.vergleich`): Regler zwischen frischem macOS und tact, daneben steht der Unterschied.
+1. **Einstieg** (`.start`): kleines Logo, Satz und Download, rechts der Schreibtisch des Nutzers als Video. Bewusst nicht bildschirmfüllend.
+2. **Vergleich** (`.vergleich`): Regler zwischen frischem macOS und tact, daneben der Unterschied als Liste.
 3. **Hauptfunktionen** (`.funktionen`): Dock, Widgets, Menüleiste, Ambience. Links aufklappen, rechts läuft das Video; jeder Unterpunkt springt an seine Stelle. `#dock`, `#widgets`, `#menubar`, `#ambience` öffnen sie direkt.
 4. **Studio**, dann der Download.
 
-Keine Boxen: Haarlinien trennen, Bilder laufen bis an den Rand. Keine 3D-Uhren, 3D-Icons, Tiere oder Skulpturen zeigen und nichts erklären, was jeder kennt (Apps ziehen, hell und dunkel).
+Keine Boxen: Haarlinien trennen. Keine 3D-Uhren, 3D-Icons, Tiere oder Skulpturen zeigen und nichts erklären, was jeder kennt (Apps ziehen, hell und dunkel).
 
 ## Ansehen
 
@@ -53,4 +59,3 @@ swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder tools/vorher.webp $A 
 ## Noch offen
 
 - Ein Impressum mit Name und Anschrift fehlt (`impressum.html` leitet derzeit nur auf Kontakt weiter).
-- Download-Knopf zeigt auf GitHub Releases; solange das Repo privat ist, führt er ins Leere.
