@@ -7,14 +7,27 @@
    ],
    [
     "volume",
-    8.2
+    10.7
    ],
    [
     "looks",
-    16.6
+    20.7
    ]
   ],
-  "dauer": 25.3
+  "dauer": 35.2
+ },
+ "menubar": {
+  "kapitel": [
+   [
+    "items",
+    0
+   ],
+   [
+    "menu",
+    8.42
+   ]
+  ],
+  "dauer": 14.633
  },
  "widgets": {
   "kapitel": [

@@ -32,14 +32,14 @@ python3 tools/pages.py
 
 ## Videos und Bilder
 
-Alles in `media/` stammt aus den 5K-Aufnahmen vom 27.12.2026 (`build/captures/v3` im Worktree `aufnahmen`), außer `vorher.jpg`: Das ist Apples Bild eines frischen macOS (`tools/vorher.webp`). `Tools/aufnehmen.sh <szene,…>` nimmt auf dem unsichtbaren Bildschirm auf, mit erfundenen Songs und festen Werten. Die Maus bewegt sich dabei, das eigene Tact wird beendet und danach wieder gestartet.
+Alles in `media/` stammt aus den 5K-Aufnahmen vom 28. und 29.12.2026 (`build/captures/v4`, nicht im Git), außer `vorher.jpg`: Das ist Apples Bild eines frischen macOS (`tools/vorher.webp`). `Tools/aufnehmen.sh <szene,…>` nimmt auf dem unsichtbaren Bildschirm auf: dein eigenes Setup, aber mit erfundenen Songs, Terminen und Systemwerten, alle Uhren auf 9:41. Alles in einem Rutsch (gut vier Minuten): `ZIEL=$PWD/build/captures/v4 Tools/aufnehmen.sh start,owncards,ownvolume,ownlooks,ownambience,ownstudio,menubar`. Die Maus bewegt sich dabei, das eigene Tact wird beendet und danach wieder gestartet.
 
 ```bash
 A=<ordner mit den aufnahmen>
 python3 tools/regie.py $A /tmp/clips              # Kamera für jedes Bild ausrechnen
 swiftc -O tools/film.swift -o /tmp/film
 MBPS=9 /tmp/film /tmp/clips/start.json $A media/start
-MBPS=7 /tmp/film /tmp/clips/dock.json $A media/f-dock          # ebenso widgets, ambience
+MBPS=5 /tmp/film /tmp/clips/dock.json $A media/f-dock          # ebenso menubar; widgets und ambience mit 6
 /tmp/film /tmp/clips/dock.json $A /tmp/probe --probe 1,4.5     # nur Standbilder ansehen
 swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder tools/vorher.webp $A media
 ```
@@ -47,8 +47,8 @@ swiftc -O tools/bilder.swift -o /tmp/bilder && /tmp/bilder tools/vorher.webp $A 
 - `regie.py`: welche Aufnahme, welcher Moment, welche Kamera. Schreibt auch `kapitel.json`; daraus macht `pages.py` die Unterpunkte.
 - `kamera.py`: Die Kamera fährt wie an einer Feder, nie linear.
 - `film.swift`: belichtet jedes Bild mit offenem Verschluss und schreibt HEVC, H.264 und das Standbild. Reste mit `.sb-` im Namen gehören weg.
-- Vorbereitet, noch nicht aufgenommen: Szenen auf dem Setup des Nutzers, alle Uhren auf 9:41, eigene Termine und feste Systemwerte. In einem Rutsch (gut vier Minuten): `ZIEL=$PWD/build/captures/v4 Tools/aufnehmen.sh start,owncards,ownvolume,ownlooks,ownambience,ownstudio,menubar`. In `menubar` sind auch die Symbole anderer Apps zu sehen, weil macOS 27 die Leiste als ein Fenster zeichnet; nur den Ausschnitt um tacts Symbole verwenden (`place:…` im Protokoll).
-- `f-menubar.jpg` ist ein Platzhalter aus dem Studio, bis die Menüleiste aufgenommen ist.
+- **Menüleiste:** macOS 27 zeichnet die ganze Leiste als ein Fenster, also sind in `menubar.mov` auch die Symbole anderer Apps. `regie.py` legt rechts von tact einen Flicken darüber (`flicken`), aus `leiste-leer.mov`: derselbe Hintergrund, aufgenommen ohne Leiste, aber mit der Schattierung darunter. Der Termin liegt zwischen den fremden Symbolen; `inhalt` rückt ihn an tact heran.
+- **Schattierung:** Bei hellem Hintergrund legt macOS 27 unter die Leiste einen dunklen Verlauf (Fenster `underbelly`), auch über die Widgets. `tact-capture` lässt ihn weg, außer in `menubar`.
 
 ## Noch offen
 

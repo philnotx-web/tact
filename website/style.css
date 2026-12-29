@@ -137,9 +137,9 @@ ul { list-style: none; }
 .nav__marke { font-size: 23px; font-weight: 750; letter-spacing: -.05em; padding-bottom: 4px; }
 .nav__agenda { margin: 0 auto 0 14px; }
 /* Solange das Logo im Einstieg zu sehen ist, fehlt es in der Leiste und die Gliederung rückt nach links */
-.nav__marke { transition: opacity .3s, visibility .3s; }
+.nav__marke { transition: opacity .25s .2s, visibility .25s .2s; }
 .nav__agenda { transition: transform .4s var(--ease); }
-.nav--oben .nav__marke { opacity: 0; visibility: hidden; }
+.nav--oben .nav__marke { opacity: 0; visibility: hidden; transition-delay: 0s; }
 .nav--oben .nav__agenda { transform: translateX(calc(-40px - var(--marke, 45px))); }
 .swatches { display: flex; gap: 7px; }
 .swatches button {

@@ -33,6 +33,9 @@ class Aufnahme:
         hits = [e["t"] for e in self.events if e["name"] == name]
         return hits[nth]
 
+    def hat(self, name):
+        return any(e["name"] == name for e in self.events)
+
     def rect(self, name):
         return next(e["rect"] for e in self.events if e["name"] == name and "rect" in e)
 

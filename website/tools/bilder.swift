@@ -21,11 +21,9 @@ jpg(2000, 1125, "vorher") { c in
   c.draw(v.cropping(to: CGRect(x: 0, y: 125 + bar, width: 2000, height: 1125 - bar))!, in: CGRect(x: 0, y: 0, width: 2000, height: 1125 - bar))
   c.draw(v.cropping(to: CGRect(x: 0, y: 0, width: 2000, height: bar))!, in: CGRect(x: 0, y: 1125 - bar, width: 2000, height: bar))
 }
-jpg(2560, 1440, "nachher") { $0.draw(frame("layout", 1), in: CGRect(x: 0, y: 0, width: 2560, height: 1440)) }
+jpg(2560, 1440, "nachher") { $0.draw(frame("start", 1.5), in: CGRect(x: 0, y: 0, width: 2560, height: 1440)) }
 // Das Fenster des Studios, genau an der Kante
-let r = CGRect(x: 1382, y: 522, width: 2356, height: 1634)
-for (n, t) in [("dock", 0.9), ("look", 16.55), ("desktop", 3.9), ("ambience", 9.6), ("wallpaper", 20.1), ("menubar", 6.7)] {
-  jpg(1800, 1248, "s-" + n) { $0.draw(frame("studio", t).cropping(to: r)!, in: CGRect(x: 0, y: 0, width: 1800, height: 1248)) }
+let r = CGRect(x: 1382, y: 532, width: 2356, height: 1634)
+for (n, t) in [("dock", 1.5), ("desktop", 3.4), ("ambience", 7.0), ("look", 8.8), ("wallpaper", 14.6)] {
+  jpg(1800, 1248, "s-" + n) { $0.draw(frame("ownstudio", t).cropping(to: r)!, in: CGRect(x: 0, y: 0, width: 1800, height: 1248)) }
 }
-// Platzhalter für die Menüleiste, bis es eine Aufnahme davon gibt
-jpg(1800, 1200, "f-menubar", 0.86) { $0.draw(frame("studio", 6.7).cropping(to: CGRect(x: 1160, y: 440, width: 2760, height: 1840))!, in: CGRect(x: 0, y: 0, width: 1800, height: 1200)) }

@@ -127,13 +127,13 @@ T = {
     ("claude", "Claude limits", "What is left of your five hours and your week."),
     ("clipboard", "Clipboard", "The last things you copied. One click copies them again."),
     ("turntable", "Turntable", "Plays your current song on a record, with working buttons.")]),
-   menubar=("The menu bar page in the Studio.", None, [
-    (None, "Live items", "Your song, the next event, battery or system load, right next to the clock."),
-    (None, "Switch setups", "Scenes, Dock presets and saved looks from the tact icon.")]),
+   menubar=("The next event, the song and the system load in the menu bar, then the tact menu.", None, [
+    ("items", "Live items", "Your song, the next event, battery or system load, right next to the clock."),
+    ("menu", "Switch setups", "Scenes, Dock presets and saved looks from the tact icon.")]),
    ambience=("Snow, embers, fireflies, fish, waves and dust over the wallpaper.", "Moves quietly over your wallpaper, behind your windows.", [
     ("snow", "Snow", ""), ("embers", "Embers", ""), ("fireflies", "Fireflies", ""), ("fish", "Fish", ""), ("waves", "Waves", ""), ("dust", "Dust", "")])),
   studio_l="One window for everything tact does.",
-  shots=[("s-dock", "Dock"), ("s-desktop", "Desktop"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Wallpaper"), ("s-menubar", "Menu bar")],
+  shots=[("s-dock", "Dock"), ("s-desktop", "Desktop"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Wallpaper")],
   shot_alt="The {} page of the tact Studio.",
   end_l="Version 0.1.0, for macOS 14 and later.",
  ),
@@ -160,13 +160,13 @@ T = {
     ("claude", "Claude Limits", "Was von deinen fünf Stunden und deiner Woche noch übrig ist."),
     ("clipboard", "Zwischenablage", "Was du zuletzt kopiert hast. Ein Klick kopiert es noch mal."),
     ("turntable", "Plattenspieler", "Spielt deinen Song auf Platte, mit Tasten, die funktionieren.")]),
-   menubar=("Die Seite für die Menüleiste im Studio.", None, [
-    (None, "Live-Anzeigen", "Dein Song, der nächste Termin, Akku oder Systemlast, direkt neben der Uhr."),
-    (None, "Aufbau wechseln", "Szenen, Dock-Vorlagen und gespeicherte Looks über das tact Symbol.")]),
+   menubar=("Der nächste Termin, der Song und die Systemlast in der Menüleiste, dann das Menü von tact.", None, [
+    ("items", "Live-Anzeigen", "Dein Song, der nächste Termin, Akku oder Systemlast, direkt neben der Uhr."),
+    ("menu", "Aufbau wechseln", "Szenen, Dock-Vorlagen und gespeicherte Looks über das tact Symbol.")]),
    ambience=("Schnee, Glut, Glühwürmchen, Fische, Wellen und Staub über dem Hintergrundbild.", "Zieht leise über dein Hintergrundbild, hinter deinen Fenstern.", [
     ("snow", "Schnee", ""), ("embers", "Glut", ""), ("fireflies", "Glühwürmchen", ""), ("fish", "Fische", ""), ("waves", "Wellen", ""), ("dust", "Staub", "")])),
   studio_l="Ein Fenster für alles, was tact kann.",
-  shots=[("s-dock", "Dock"), ("s-desktop", "Schreibtisch"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Hintergrund"), ("s-menubar", "Menüleiste")],
+  shots=[("s-dock", "Dock"), ("s-desktop", "Schreibtisch"), ("s-look", "Look"), ("s-ambience", "Ambience"), ("s-wallpaper", "Hintergrund")],
   shot_alt="Die Seite {} im Studio von tact.",
   end_l="Version 0.1.0, für macOS 14 und neuer.",
  ),

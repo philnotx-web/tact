@@ -20,7 +20,15 @@ struct Layer: Decodable {
     let b: [Float]      // Kamera beim Schließen
     let o: Float        // Deckkraft
 }
+struct Flicken: Decodable {
+    let auf, aus: String    // Aufnahme, die einen Flicken bekommt, und Aufnahme, aus der er kommt
+    let t: Double           // Sekunde in der zweiten
+    let r: [Int]            // x, y, Breite, Höhe (5K-Pixel), in beiden an derselben Stelle
+    let inhalt: Inhalt?     // was aus `auf` am linken Rand des Flickens wieder erscheint
+    struct Inhalt: Decodable { let t: Double, x, breite: Int }
+}
 struct Clip: Decodable {
+    let flicken: [Flicken]?
     let sources: [String]
     let fps: Int
     let frames: [[Layer]]
@@ -96,6 +104,7 @@ final class Source {
     var pending: CMSampleBuffer?, shown = -1.0
     var mip: MTLTexture?
     var size = SIMD2<Float>(0, 0)
+    var flicken: [(MTLTexture, [Int])] = []
     init(_ url: URL) {
         asset = AVURLAsset(url: url)
         guard let t = asset.tracks(withMediaType: .video).first else { fail("kein Video: \(url.path)") }
@@ -132,6 +141,10 @@ final class Source {
             let c = queue.makeCommandBuffer()!, e = c.makeBlitCommandEncoder()!
             e.copy(from: full, sourceSlice: 0, sourceLevel: 0, sourceOrigin: .init(), sourceSize: MTLSize(width: full.width, height: full.height, depth: 1),
                    to: mip!, destinationSlice: 0, destinationLevel: 0, destinationOrigin: .init())
+            for (tex, r) in flicken {
+                e.copy(from: tex, sourceSlice: 0, sourceLevel: 0, sourceOrigin: .init(), sourceSize: MTLSize(width: r[2], height: r[3], depth: 1),
+                       to: mip!, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin(x: r[0], y: r[1], z: 0))
+            }
             e.generateMipmaps(for: mip!)
             e.endEncoding()
             c.addCompletedHandler { _ in _ = keep }
@@ -141,7 +154,38 @@ final class Source {
     }
 }
 
+/// Ein Ausschnitt als Bytes (BGRA).
+func lies(_ t: MTLTexture, _ r: [Int]) -> [UInt8] {
+    let b = device.makeBuffer(length: r[2] * r[3] * 4, options: .storageModeShared)!
+    let c = queue.makeCommandBuffer()!, e = c.makeBlitCommandEncoder()!
+    e.copy(from: t, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: r[0], y: r[1], z: 0), sourceSize: MTLSize(width: r[2], height: r[3], depth: 1),
+           to: b, destinationOffset: 0, destinationBytesPerRow: r[2] * 4, destinationBytesPerImage: b.length)
+    e.endEncoding(); c.commit(); c.waitUntilCompleted()
+    return Array(UnsafeBufferPointer(start: b.contents().assumingMemoryBound(to: UInt8.self), count: b.length))
+}
+/// Der leere Hintergrund, und darauf, was an anderer Stelle zu sehen war: nur der Unterschied zum Hintergrund dort zieht um.
+func flicken(_ f: Flicken) -> MTLTexture {
+    let leer = Source(folder.appendingPathComponent(f.aus + ".mov")).texture(at: f.t), r = f.r
+    var bild = lies(leer, r)
+    if let i = f.inhalt {
+        let dort = [i.x, r[1], i.breite, r[3]]
+        let mit = lies(Source(folder.appendingPathComponent(f.auf + ".mov")).texture(at: i.t), dort), ohne = lies(leer, dort)
+        for y in 0..<r[3] { for x in 0..<i.breite { for k in 0..<3 {
+            let q = (y * i.breite + x) * 4 + k, z = (y * r[2] + x) * 4 + k
+            bild[z] = UInt8(max(0, min(255, Int(bild[z]) + Int(mit[q]) - Int(ohne[q]))))
+        } } }
+    }
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: r[2], height: r[3], mipmapped: false)
+    let t = device.makeTexture(descriptor: d)!
+    t.replace(region: MTLRegionMake2D(0, 0, r[2], r[3]), mipmapLevel: 0, withBytes: bild, bytesPerRow: r[2] * 4)
+    return t
+}
+
 let sources = clip.sources.map { Source(folder.appendingPathComponent($0 + ".mov")) }
+for f in clip.flicken ?? [] {
+    guard let i = clip.sources.firstIndex(of: f.auf) else { continue }
+    sources[i].flicken.append((flicken(f), f.r))
+}
 
 /// Ein Ziel: Größe und Codec.
 final class Film {

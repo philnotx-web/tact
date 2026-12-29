@@ -67,30 +67,40 @@ def steht(name, src, at, dur, blende=.6, **mehr):
     clips[name] = {"name": name, "sources": [a.name], "fps": FPS, "frames": frames, **mehr}
 
 
-# ---------- Einstieg: dein Schreibtisch ----------
-steht("start", "layout", 3.55, 5.0, .45)
+# ---------- Einstieg: dein Schreibtisch, einmal am Dock entlang ----------
+steht("start", "start", 2.3, 7.6, .5)
 
 
 # ---------- Dock ----------
 @buehne
 def dock():
-    a, v, l = R["layout"], R["volumes"], R["looks"]
-    laut = [E(v, v.t("volume:" + n) - .1, 2.1, [(0, 1700, 1330, 720)], feder=1, start=(1670, 1330, 760)) for n in ("fader", "hifi", "led", "vu")]
+    c, v, l = R["owncards"], R["ownvolume"], R["ownlooks"]
+    karten = [E(c, c.t("card:" + n) - .55, 2.7, [(0, x, 1330, w)], feder=1.3, start=(x - 90, 1330, w * 1.12))
+              for n, x, w in (("nowPlaying", 1560, 960), ("volume", 1745, 760), ("claudeUsage", 1880, 760), ("lyrics", 2030, 860))]
+    laut = [E(v, v.t("volume:" + n) - .1, 2.0, [(0, 1745, 1330, 640)], feder=1, start=(1715, 1330, 690)) for n in ("fader", "led", "wave", "vu", "slider")]
     kleid = []
-    for i, n in enumerate(["pearl", "abalone", "kraft", "vitrine", "ember", "keys", "gallery", "cyber", "lcd", "glyph", "prism", "macos"]):
-        x0, x1 = (1500, 1440) if i % 2 else (1440, 1500)
-        kleid.append(E(l, l.t("look:" + n) + .62, .72, [(0, x1, 1330, 1180)], feder=1.2, start=(x0, 1330, 1220)))
-    return [
-        ("widgets", [E(a, 5.7, 8.3, [(0, 1800, 1330, 900), (2.6, 2050, 1160, 860)], feder=1.9, start=(1500, 1330, 1000))]),
-        ("volume", laut),
-        ("looks", kleid),
-    ], .1
+    for i, n in enumerate(["obsidian", "daylight", "ember", "aero", "cyber", "kraft", "nightfall", "lcd", "prism", "keys", "glyph", "graphite"]):
+        x0, x1 = (1520, 1460) if i % 2 else (1460, 1520)
+        kleid.append(E(l, l.t("look:" + n) + .5, .66, [(0, x1, 1330, 940)], feder=1.2, start=(x0, 1330, 980)))
+    # Einer von Hand: Material, Ecken, Farbe, Schrift, Icons, rund
+    selbst = E(l, l.t("look:own-material") - .5, 6.4, [(0, 1440, 1330, 1080)], speed=1.3, feder=.8, start=(1520, 1330, 960))
+    return [("widgets", karten), ("volume", laut), ("looks", kleid + [selbst])], .1
+
+
+# ---------- Menüleiste ----------
+@buehne
+def menubar():
+    m = R["menubar"]
+    # Der Zeiger steht schon auf dem Song; der Termin steht in der Reihe daneben (siehe Flicken unten).
+    at, ende, menu = m.t("item:nowPlaying") + .15, m.t("menu-close") + .5, m.t("menu")
+    fahrt = E(m, at, ende - at, [(0, 1650, 0, 800), (menu - at - .3, 1810, 0, 620)], feder=1.8)
+    return [("items", [fahrt]), ("menu", [])], .3
 
 
 # ---------- Widgets: eine ruhige Fahrt über den Schreibtisch ----------
 @buehne
 def widgets():
-    a = R["layout"]
+    a = R["start"]
     halt = [("music", 330, 330, 640), ("equalizer", 420, 190, 640), ("clock", 1301, 370, 1360), ("claude", 440, 330, 560),
             ("clipboard", 440, 500, 560), ("turntable", 300, 560, 640)]
     d = 2.9
@@ -101,13 +111,21 @@ def widgets():
 # ---------- Ambience ----------
 @buehne
 def ambience():
-    a = R["ambience"]
-    # Die Effekte sind zart: nah heran, dorthin, wo der Hintergrund dunkel ist, und unter der Uhr.
-    orte = [("snow", 760, 900, 1020), ("embers", 420, 1160, 800), ("fireflies", 900, 900, 1000), ("fish", 1960, 960, 1160),
-            ("waves", 900, 1130, 1250), ("dust", 900, 900, 700)]
+    a = R["ownambience"]
+    # Die Effekte sind zart: nah heran, dorthin, wo der Hintergrund dunkel ist.
+    orte = [("snow", 1285, 500, 1330), ("embers", 420, 1160, 800), ("fireflies", 560, 560, 1160), ("fish", 1960, 960, 1160),
+            ("waves", 900, 1130, 1250), ("dust", 420, 780, 800)]
     return [(n, [E(a, a.t("ambience:" + n) + .6, 3.3, [(0, x, y, w * .92)], feder=.9, start=(x, y, w))]) for n, x, y, w in orte], .3
 
 
+if "menubar" in clips:
+    m, tact, termin = R["menubar"], R["menubar"].rect("place:tact"), R["menubar"].rect("place:nextEvent")
+    x = round((tact[0] + tact[2]) * 2) + 10
+    # Rechts von tact stehen die Symbole anderer Apps, dazwischen der Termin. Darüber liegt der leere
+    # Hintergrund aus einer Aufnahme ohne Leiste, und der Termin rückt an tact heran.
+    clips["menubar"]["flicken"] = [{"auf": "menubar", "aus": "leiste-leer", "t": 1.0, "r": [x, 0, 5120 - x, 60],
+                                    "inhalt": {"t": m.t("card") + 1, "x": round(termin[0] * 2), "breite": round(termin[2] * 2)}}]
+    kapitel["menubar"]["kapitel"] = [["items", 0], ["menu", round(m.t("menu") - m.t("item:nowPlaying") - .15 - .3 - .3, 3)]]
 if "widgets" in kapitel:                    # eine Fahrt, mehrere Kapitel
     k = kapitel["widgets"]
     k["kapitel"] = [[n, round(max(0, i * 2.9 - .3), 3)] for i, n in enumerate(["music", "equalizer", "clock", "claude", "clipboard", "turntable"])]
