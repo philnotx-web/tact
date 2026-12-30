@@ -92,7 +92,7 @@ final class CryptoService: ObservableObject {
         guard let url = components.url else { return }
         task = Task { [weak self] in
             do {
-                let (data, _) = try await URLSession.shared.data(from: url)
+                let data = try await Web.data(from: url)
                 let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
                 self?.apply(rows)
             } catch {
@@ -128,10 +128,10 @@ final class CryptoService: ObservableObject {
         guard !loadingLogos.contains(id) else { return }
         loadingLogos.insert(id)
         Task { [weak self] in
-            let data = try? await URLSession.shared.data(from: url).0
+            let data = try? await Web.data(from: url)
             guard let self else { return }
             self.loadingLogos.remove(id)
-            if let data, let image = NSImage(data: data) { self.logos[id] = image }
+            if let data, let image = Outside.picture(data, side: 512) { self.logos[id] = image }
         }
     }
 
@@ -223,7 +223,7 @@ final class ClaudeUsageService: ObservableObject {
     }
     /// The browser is open for the sign-in.
     @Published private(set) var signingIn = false
-    private var signInProcess: Process?
+    private var signInProcess: Program?
     /// The last reading.
     private var exact: (fiveHour: Window?, weekly: Window?, at: Date)?
     private var lastRequest: Date? {
@@ -398,7 +398,7 @@ final class ClaudeUsageService: ObservableObject {
         if let retryAfter, retryAfter > Date() { return }
         if let lastRequest, Date().timeIntervalSince(lastRequest) < pause { return }
         // Videos for the website are recorded in demo mode: no personal login there.
-        guard ProcessInfo.processInfo.environment["TACT_DEMO"] == nil else { return }
+        guard !DemoStage.isOn else { return }
         readingLogin = true
         task?.cancel()
         task = Task { [weak self] in
@@ -431,14 +431,14 @@ final class ClaudeUsageService: ObservableObject {
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.timeoutInterval = 20
             do {
-                let (data, response) = try await URLSession.shared.data(for: request)
-                let http = response as? HTTPURLResponse
+                let (data, http) = try await Web.data(for: request)
                 let status = http?.statusCode ?? 0
                 if status == 429 {
                     // Wait as long as asked (five minutes if it doesn't say), keep the last numbers.
-                    let wait = (http?.value(forHTTPHeaderField: "Retry-After")).flatMap(Double.init) ?? 300
-                    self.retryAfter = Date().addingTimeInterval(max(wait, 60))
-                    usageLog.info("usage request rate limited, next try in \(Int(max(wait, 60)), privacy: .public) s")
+                    let asked = http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
+                    let wait = Outside.number(asked, in: 60...86_400, else: 300)
+                    self.retryAfter = Date().addingTimeInterval(wait)
+                    usageLog.info("usage request rate limited, next try in \(Int(wait), privacy: .public) s")
                     if self.fiveHour == nil && self.weekly == nil { self.state = .rateLimited }
                     return
                 }

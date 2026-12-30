@@ -6,6 +6,7 @@ import AppKit
 struct TactMain {
     @MainActor
     static func main() {
+        Web.forgetOldRequests()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

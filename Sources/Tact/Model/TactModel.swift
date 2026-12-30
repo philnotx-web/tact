@@ -532,8 +532,8 @@ final class TactModel: ObservableObject {
 
     func importTheme(_ file: ThemeFile) {
         var c = config
-        c.globalStyle = file.global
-        c.segmentStyles = SegmentStyles(dock: file.dock, desktop: file.desktop, menuBar: file.menuBar)
+        c.globalStyle = file.global.inBounds
+        c.segmentStyles = SegmentStyles(dock: file.dock.inBounds, desktop: file.desktop.inBounds, menuBar: file.menuBar.inBounds)
         config = c
     }
 

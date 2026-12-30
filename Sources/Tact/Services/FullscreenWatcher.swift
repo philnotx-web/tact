@@ -37,7 +37,7 @@ final class FullscreenWatcher: ObservableObject {
     }
 
     /// For measuring: TACT_FORCE_FULLSCREEN=1 behaves as if a full-screen app ran.
-    private let forced = ProcessInfo.processInfo.environment["TACT_FORCE_FULLSCREEN"] == "1"
+    private let forced = Development.value("TACT_FORCE_FULLSCREEN") == "1"
 
     func check() {
         let value = forced || Self.frontmostFillsMainScreen()

@@ -32,7 +32,8 @@ final class FontLibrary: ObservableObject {
 
     func registerImportedFonts(fileNames: [String]) {
         var result: [ImportedFont] = []
-        for name in fileNames {
+        // Only files in this folder, whatever the settings file says.
+        for name in fileNames where name == (name as NSString).lastPathComponent && name != ".." {
             let url = directory.appendingPathComponent(name)
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
             _ = CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)

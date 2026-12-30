@@ -11,7 +11,7 @@ struct WeatherWidget: View {
     @EnvironmentObject private var weather: WeatherService
     @Environment(\.tactStyle) private var style
 
-    private func temp(_ value: Double) -> String { "\(Int(value.rounded()))°" }
+    private func temp(_ value: Double) -> String { "\(Fmt.whole(value.rounded()))°" }
 
     var body: some View {
         switch form {

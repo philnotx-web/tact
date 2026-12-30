@@ -144,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// What macOS keeps to reopen windows may then only hold what is expected there.
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }

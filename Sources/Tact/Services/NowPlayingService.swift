@@ -72,12 +72,11 @@ final class NowPlayingService: ObservableObject {
     @Published private(set) var source: NowPlayingSource = .disconnected
     @Published private(set) var statusMessage = "Starting…"
 
-    private var adapterProcess: Process?
+    private var adapterProcess: Program?
     private var adapterState: [String: Any] = [:]
     private var artworkKey = 0
     private var restartAttempts = 0
     private var pollTimer: Timer?
-    private var helperProcesses = Set<Process>()
     private var lastAppleScriptArtworkKey = ""
 
     private struct ScriptPlayer {
@@ -155,8 +154,7 @@ final class NowPlayingService: ObservableObject {
 
     private func stopAll() {
         if let process = adapterProcess {
-            process.terminationHandler = nil
-            if process.isRunning { process.terminate() }
+            process.terminate()
         }
         adapterProcess = nil
         adapterState = [:]
@@ -166,19 +164,28 @@ final class NowPlayingService: ObservableObject {
 
     // MARK: MediaRemote adapter
 
+    private static let perl = URL(fileURLWithPath: "/usr/bin/perl")
+
     @discardableResult
     private func startAdapter() -> Bool {
         guard let urls = adapterURLs else { return false }
         endStrayAdapters(script: urls.script)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = [urls.script.path, urls.framework.path, "stream", "--micros", "--debounce=60"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
+        let process: Program
+        do {
+            process = try Program(Self.perl, [urls.script.path, urls.framework.path, "stream", "--micros", "--debounce=60"],
+                                  readsOutput: true) { [weak self] finished, status in
+                guard let service = self else { return }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { service.adapterDidExit(finished, status: status) }
+                }
+            }
+        } catch {
+            statusMessage = "Couldn't start the MediaRemote adapter: \(error.localizedDescription)"
+            return false
+        }
 
         let buffer = LineBuffer()
-        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        process.output?.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData
             if chunk.isEmpty {
                 handle.readabilityHandler = nil
@@ -192,27 +199,13 @@ final class NowPlayingService: ObservableObject {
                 }
             }
         }
-        process.terminationHandler = { [weak self] finished in
-            let status = finished.terminationStatus
-            guard let service = self else { return }
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated { service.adapterDidExit(finished, status: status) }
-            }
-        }
-
-        do {
-            try process.run()
-        } catch {
-            statusMessage = "Couldn't start the MediaRemote adapter: \(error.localizedDescription)"
-            return false
-        }
         adapterProcess = process
         source = .mediaRemote
         statusMessage = "Reading music and videos from all apps."
         return true
     }
 
-    private func adapterDidExit(_ process: Process, status: Int32) {
+    private func adapterDidExit(_ process: Program, status: Int32) {
         guard process === adapterProcess else { return }
         adapterProcess = nil
         restartAttempts += 1
@@ -263,16 +256,17 @@ final class NowPlayingService: ObservableObject {
         let playing = state["playing"] as? Bool ?? false
         let bundle = (state["parentApplicationBundleIdentifier"] as? String) ?? (state["bundleIdentifier"] as? String)
         let micros = 1_000_000.0
-        let timestamp = (state["timestampEpochMicros"] as? Double).map { Date(timeIntervalSince1970: $0 / micros) } ?? Date()
+        let timestamp = (state["timestampEpochMicros"] as? Double).flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0 / micros) : nil } ?? Date()
+        // Any app, and any web page that plays something, may say here what it likes.
         let next = NowPlayingInfo(
-            title: title,
-            artist: state["artist"] as? String ?? "",
-            album: state["album"] as? String ?? "",
+            title: Outside.text(title),
+            artist: Outside.text(state["artist"] as? String ?? ""),
+            album: Outside.text(state["album"] as? String ?? ""),
             bundleID: bundle,
             isPlaying: playing,
-            rate: (state["playbackRate"] as? Double) ?? (playing ? 1 : 0),
-            duration: ((state["durationMicros"] as? Double) ?? 0) / micros,
-            elapsed: ((state["elapsedTimeMicros"] as? Double) ?? 0) / micros,
+            rate: Outside.number(state["playbackRate"] as? Double, in: -16...16, else: playing ? 1 : 0),
+            duration: Outside.length((state["durationMicros"] as? Double).map { $0 / micros }),
+            elapsed: Outside.number((state["elapsedTimeMicros"] as? Double).map { $0 / micros }, in: 0...1e10, else: 0),
             timestamp: timestamp
         )
         if next != info { info = next }
@@ -282,7 +276,7 @@ final class NowPlayingService: ObservableObject {
             let key = encoded.hashValue
             if key != artworkKey {
                 artworkKey = key
-                if let data = Data(base64Encoded: encoded), let image = NSImage(data: data) {
+                if let data = Data(base64Encoded: encoded), let image = Outside.picture(data) {
                     artwork = image
                 }
             }
@@ -294,20 +288,8 @@ final class NowPlayingService: ObservableObject {
 
     private func runAdapter(_ arguments: [String]) {
         guard !DemoStage.isOn, let urls = adapterURLs else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = [urls.script.path, urls.framework.path] + arguments
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        process.terminationHandler = { [weak self] finished in
-            guard let service = self else { return }
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated { _ = service.helperProcesses.remove(finished) }
-            }
-        }
         do {
-            try process.run()
-            helperProcesses.insert(process)
+            _ = try Program(Self.perl, [urls.script.path, urls.framework.path] + arguments) { _, _ in }
         } catch {
             statusMessage = "Couldn't send the command: \(error.localizedDescription)"
         }
@@ -365,14 +347,14 @@ final class NowPlayingService: ObservableObject {
         if player.bundleID == "com.spotify.client" { duration /= 1000 }
         let playing = parts[5].lowercased().contains("play")
         return NowPlayingInfo(
-            title: parts[0],
-            artist: parts[1],
-            album: parts[2],
+            title: Outside.text(parts[0]),
+            artist: Outside.text(parts[1]),
+            album: Outside.text(parts[2]),
             bundleID: player.bundleID,
             isPlaying: playing,
             rate: playing ? 1 : 0,
-            duration: duration,
-            elapsed: number(parts[4]),
+            duration: Outside.length(duration),
+            elapsed: Outside.number(number(parts[4]), in: 0...1e10, else: 0),
             timestamp: Date()
         )
     }
@@ -381,19 +363,17 @@ final class NowPlayingService: ObservableObject {
         if player.bundleID == "com.apple.Music" {
             let script = NSAppleScript(source: "tell application \"Music\" to get data of artwork 1 of current track")
             var error: NSDictionary?
-            if let descriptor = script?.executeAndReturnError(&error), let image = NSImage(data: descriptor.data) {
+            if let descriptor = script?.executeAndReturnError(&error), let image = Outside.picture(descriptor.data) {
                 artwork = image
             } else {
                 artwork = nil
             }
         } else if let urlString = runScript("tell application \"Spotify\" to get artwork url of current track"),
                   let url = URL(string: urlString) {
-            URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-                guard let data, let service = self else { return }
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated { service.artwork = NSImage(data: data) }
-                }
-            }.resume()
+            Task { [weak self] in
+                guard let data = try? await Web.data(from: url) else { return }
+                self?.artwork = Outside.picture(data)
+            }
         }
     }
 
@@ -466,7 +446,8 @@ final class NowPlayingService: ObservableObject {
 
     /// Jumps to a moment of the song, in seconds.
     func seek(to seconds: Double) {
-        guard var current = info else { return }
+        guard var current = info, seconds.isFinite else { return }
+        let seconds = min(max(seconds, 0), 1e10)
         switch source {
         case .mediaRemote:
             // The adapter counts in microseconds.

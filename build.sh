@@ -5,6 +5,8 @@
 #   ./build.sh            → build/Tact.app and build/Tact-<version>.dmg
 #   ./build.sh --run      → build, then open the app
 #   ./build.sh --install  → build, then copy Tact.app to /Applications and open it
+#   ./build.sh --dev      → a build that can record videos and pictures (TACT_DEMO, …).
+#                           No DMG: this one is not for others.
 #   UNIVERSAL=1 ./build.sh → Apple silicon + Intel (needs full Xcode)
 #
 # Requirements: macOS 14 or later and Xcode or the Command Line Tools
@@ -23,10 +25,12 @@ VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Support/
 
 RUN=0
 INSTALL=0
+DEV=0
 for arg in "$@"; do
   case "$arg" in
     --run) RUN=1 ;;
     --install) INSTALL=1 ;;
+    --dev) DEV=1 ;;
     *) echo "Unknown option: $arg"; exit 1 ;;
   esac
 done
@@ -87,7 +91,15 @@ step "Assembling $APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+# Tact only uses libraries of macOS. The folders the linker noted for others (this Mac's
+# developer tools, the app's own folder) go, so nobody can put a library there.
+otool -l "$APP/Contents/MacOS/$APP_NAME" | awk '/LC_RPATH/ { r = 1 } r && $1 == "path" { sub(/^ *path /, ""); sub(/ \(offset [0-9]+\)$/, ""); print; r = 0 }' | sort -u | while read -r rpath; do
+  [[ "$rpath" == /usr/lib/swift ]] || install_name_tool -delete_rpath "$rpath" "$APP/Contents/MacOS/$APP_NAME" 2>/dev/null
+done
 cp Support/Info.plist "$APP/Contents/Info.plist"
+if [[ $DEV == 1 ]]; then
+  /usr/libexec/PlistBuddy -c "Add :TactDevelopment bool true" "$APP/Contents/Info.plist"
+fi
 cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp "$ADAPTER_SRC/bin/mediaremote-adapter.pl" "$APP/Contents/Resources/mediaremote-adapter.pl"
 cp -R "$FRAMEWORK" "$APP/Contents/Frameworks/"
@@ -108,12 +120,21 @@ else
   step "Signing (ad-hoc)"
   SIGN_IDENTITY="-"
 fi
-codesign --force --timestamp=none --sign "$SIGN_IDENTITY" "$APP/Contents/Frameworks/MediaRemoteAdapter.framework"
-codesign --force --timestamp=none --sign "$SIGN_IDENTITY" "$APP"
+#    The hardened runtime keeps other software from loading code into Tact, which could
+#    then use Tact's permissions. The entitlements name the three things Tact may ask for.
+codesign --force --timestamp=none --options runtime --sign "$SIGN_IDENTITY" "$APP/Contents/Frameworks/MediaRemoteAdapter.framework"
+codesign --force --timestamp=none --options runtime --entitlements Support/Tact.entitlements --sign "$SIGN_IDENTITY" "$APP"
+codesign --verify --deep --strict "$APP"
+SIGNATURE=$(codesign -dv "$APP" 2>&1)
+if [[ "$SIGNATURE" != *"(runtime)"* && "$SIGNATURE" != *",runtime)"* ]]; then
+  echo "The hardened runtime is missing. This build must not go out."
+  exit 1
+fi
 
 # 5. DMG with an Applications shortcut
-step "Creating DMG"
 DMG="$BUILD_DIR/$APP_NAME-$VERSION.dmg"
+if [[ $DEV == 0 ]]; then
+step "Creating DMG"
 STAGING="$BUILD_DIR/dmg"
 rm -rf "$STAGING" "$DMG"
 mkdir -p "$STAGING"
@@ -121,10 +142,11 @@ cp -R "$APP" "$STAGING/"
 ln -s /Applications "$STAGING/Applications"
 hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG" >/dev/null
 rm -rf "$STAGING"
+fi
 
 step "Done"
 echo "  App: $APP"
-echo "  DMG: $DMG"
+if [[ $DEV == 0 ]]; then echo "  DMG: $DMG"; else echo "  For recordings only"; fi
 
 if [[ $INSTALL == 1 ]]; then
   step "Installing to /Applications"

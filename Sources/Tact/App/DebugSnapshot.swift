@@ -1,12 +1,12 @@
 import AppKit
 
-/// Development aid: with TACT_SNAPSHOT_DIR set, Tact saves pictures of its own
+/// Development aid: in a build made with `./build.sh --dev` and with TACT_SNAPSHOT_DIR set, Tact saves pictures of its own
 /// windows (each page of the Studio or, on a first launch, of the welcome tour, and
 /// the Dock bar) as PNG files, then keeps running.
 @MainActor
 enum DebugSnapshot {
     static func runIfRequested() {
-        guard let dir = ProcessInfo.processInfo.environment["TACT_SNAPSHOT_DIR"] else { return }
+        guard let dir = Development.value("TACT_SNAPSHOT_DIR") else { return }
         let folder = URL(fileURLWithPath: dir)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var pages = StudioPage.allCases.makeIterator()

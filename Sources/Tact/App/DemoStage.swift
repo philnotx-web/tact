@@ -7,7 +7,7 @@ import SwiftUI
 /// covers, and the same picture every time.
 @MainActor
 enum DemoStage {
-    nonisolated static let isOn = ProcessInfo.processInfo.environment["TACT_DEMO"] == "1"
+    nonisolated static let isOn = Development.value("TACT_DEMO") == "1"
 
     struct Song {
         let title: String
@@ -197,7 +197,7 @@ final class DemoLog {
     func end(_ scene: String) {
         timer?.invalidate()
         timer = nil
-        guard let path = ProcessInfo.processInfo.environment["TACT_DEMO_LOG"] else { return }
+        guard let path = Development.value("TACT_DEMO_LOG") else { return }
         let url = URL(fileURLWithPath: path).appendingPathComponent("\(scene).json")
         let data = try? JSONSerialization.data(withJSONObject: ["events": events, "pointer": pointer])
         try? data?.write(to: url)

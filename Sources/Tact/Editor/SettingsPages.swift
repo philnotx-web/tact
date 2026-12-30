@@ -261,9 +261,11 @@ private struct ThemeFilesSettings: View {
         panel.allowedContentTypes = [UTType.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
+            // A theme is a few kilobytes.
+            guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 1 << 20 else { throw CocoaError(.fileReadTooLarge) }
             let file = try JSONDecoder().decode(ThemeFile.self, from: Data(contentsOf: url))
             model.importTheme(file)
-            message = "Applied \(file.name)."
+            message = "Applied \(Outside.text(file.name, limit: 60))."
         } catch {
             message = "That file isn't a Tact theme."
         }

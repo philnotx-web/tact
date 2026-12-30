@@ -21,28 +21,23 @@ extension CalendarEventInfo {
         let identifier: String = event.eventIdentifier ?? UUID().uuidString
         self.init(
             id: "\(identifier)-\(start.timeIntervalSince1970)",
-            title: event.title ?? "Untitled",
+            title: Outside.text(event.title ?? "Untitled"),
             start: start,
             end: end,
-            location: event.location,
+            location: event.location.map { Outside.text($0) },
             color: RGBA(event.calendar?.color ?? NSColor.systemBlue),
-            url: event.url ?? CalendarEventInfo.detectMeetingURL(in: [event.location, event.notes])
+            url: Outside.link(event.url) ?? CalendarEventInfo.detectMeetingURL(in: [event.location, event.notes])
         )
     }
 
     /// Finds a meeting link (Zoom, Meet, Teams, Webex, FaceTime) in free text.
     static func detectMeetingURL(in texts: [String?]) -> URL? {
-        let joined = texts.compactMap { $0 }.joined(separator: " ")
+        let joined = texts.compactMap { $0.map { Outside.text($0, limit: 20_000) } }.joined(separator: " ")
         guard !joined.isEmpty,
               let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
         let range = NSRange(joined.startIndex..<joined.endIndex, in: joined)
-        let urls = detector.matches(in: joined, options: [], range: range).compactMap { $0.url }
-        let meeting = urls.first { url in
-            let host = url.host ?? ""
-            return host.contains("zoom") || host.contains("meet.google") || host.contains("teams")
-                || host.contains("webex") || host.contains("facetime")
-        }
-        return meeting ?? urls.first
+        let urls = detector.matches(in: joined, options: [], range: range).compactMap { Outside.link($0.url) }
+        return urls.first(where: Outside.isMeeting) ?? urls.first
     }
 }
 

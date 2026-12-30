@@ -74,9 +74,11 @@ struct EventWidget: View {
             Button {
                 NSWorkspace.shared.open(url)
             } label: {
-                Label("Join", systemImage: "video.fill")
+                // "Join" only where it is certain that a meeting opens.
+                (Outside.isMeeting(url) ? Label("Join", systemImage: "video.fill") : Label("Open Link", systemImage: "link"))
                     .font(style.font(11, .semibold))
             }
+            .help(url.host ?? "")
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
         }

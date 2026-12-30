@@ -816,6 +816,30 @@ struct ThemePreset: Identifiable {
 }
 
 /// The file format for exported themes (.json).
+extension StyleOverrides {
+    /// The same look with every number in bounds. A theme file can come from anyone, and a
+    /// radius of a billion would hang Tact at every start.
+    var inBounds: StyleOverrides {
+        var o = self
+        func hold(_ key: WritableKeyPath<StyleOverrides, Double?>, _ range: ClosedRange<Double>) {
+            if let value = o[keyPath: key] { o[keyPath: key] = Outside.number(value, in: range, else: range.lowerBound) }
+        }
+        hold(\.gradientAngle, -360...360)
+        hold(\.tintStrength, 0...1)
+        hold(\.roundness, 0...4)
+        hold(\.borderOpacity, 0...1)
+        hold(\.textScale, 0.5...2)
+        hold(\.grain, 0...1)
+        for key in [\StyleOverrides.solidColor, \.gradientStart, \.gradientEnd, \.tintColor, \.spotColor] {
+            guard let color = o[keyPath: key] else { continue }
+            func part(_ value: Double) -> Double { Outside.number(value, in: 0...1, else: 0) }
+            o[keyPath: key] = RGBA(part(color.r), part(color.g), part(color.b), part(color.a))
+        }
+        if let name = o.typeface?.id { o.typeface = FontChoice(id: Outside.text(name, limit: 200)) }
+        return o
+    }
+}
+
 struct ThemeFile: Codable {
     var name: String
     var global: StyleOverrides

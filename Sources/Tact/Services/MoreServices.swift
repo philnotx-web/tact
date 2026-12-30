@@ -66,7 +66,7 @@ final class WeatherService: ObservableObject {
                     URLQueryItem(name: "count", value: "1"),
                     URLQueryItem(name: "language", value: Locale.current.language.languageCode?.identifier ?? "en")
                 ]
-                let (geoData, _) = try await URLSession.shared.data(from: geo.url!)
+                let geoData = try await Web.data(from: geo.url!)
                 let geoJSON = try JSONSerialization.jsonObject(with: geoData) as? [String: Any]
                 guard let place = (geoJSON?["results"] as? [[String: Any]])?.first,
                       let lat = place["latitude"] as? Double, let lon = place["longitude"] as? Double else {
@@ -82,7 +82,7 @@ final class WeatherService: ObservableObject {
                     URLQueryItem(name: "timezone", value: "auto"),
                     URLQueryItem(name: "forecast_days", value: "5")
                 ]
-                let (data, _) = try await URLSession.shared.data(from: forecast.url!)
+                let data = try await Web.data(from: forecast.url!)
                 guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                       let current = json["current"] as? [String: Any],
                       let daily = json["daily"] as? [String: Any] else {

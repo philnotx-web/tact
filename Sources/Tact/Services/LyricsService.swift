@@ -20,17 +20,19 @@ enum LRC {
     static func parse(_ source: String) -> [LyricLine] {
         var found: [(time: Double, text: String)] = []
         var shift = 0.0
-        for row in source.split(whereSeparator: \.isNewline) {
+        for row in source.split(whereSeparator: \.isNewline).prefix(mostRows) {
             var rest = Substring(row).drop(while: \.isWhitespace)
             var times: [Double] = []
             while rest.first == "[", let end = rest.firstIndex(of: "]") {
                 let tag = rest[rest.index(after: rest.startIndex)..<end]
                 if let time = seconds(tag) { times.append(time) }
-                if tag.hasPrefix("offset:"), let ms = Double(tag.dropFirst(7).trimmingCharacters(in: .whitespaces)) { shift = ms / 1000 }
+                if tag.hasPrefix("offset:"), let ms = Double(tag.dropFirst(7).trimmingCharacters(in: .whitespaces)) {
+                    shift = Outside.number(ms / 1000, in: -600...600, else: 0)
+                }
                 rest = rest[rest.index(after: end)...].drop(while: \.isWhitespace)
             }
             // Times of single words, <01:23.45>, are left out.
-            let text = String(rest).replacingOccurrences(of: "<[0-9:.]+>", with: "", options: .regularExpression)
+            let text = Outside.text(String(rest)).replacingOccurrences(of: "<[0-9:.]+>", with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespaces)
             // Some mark a pause with a note.
             let words = text.trimmingCharacters(in: CharacterSet(charactersIn: "♪♫ ")).isEmpty ? "" : text
@@ -51,11 +53,15 @@ enum LRC {
     }
 
     private static let pause = 4.0
+    /// No song has more.
+    static let mostRows = 2000
 
     private static func seconds(_ tag: Substring) -> Double? {
         let parts = tag.split(separator: ":")
         guard parts.count == 2, let minutes = Double(parts[0]), let rest = Double(parts[1].replacingOccurrences(of: ",", with: ".")) else { return nil }
-        return minutes * 60 + rest
+        // Anyone can add words there, so also a line at minute "inf".
+        let time = minutes * 60 + rest
+        return time.isFinite && (0...86_400).contains(time) ? time : nil
     }
 }
 
@@ -180,7 +186,8 @@ final class LyricsService: ObservableObject {
             } else if words.instrumental {
                 show([], .instrumental)
             } else if let plain = words.plain, !plain.isEmpty {
-                let rows = plain.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                let rows = plain.components(separatedBy: .newlines).prefix(LRC.mostRows)
+                    .map { Outside.text($0.trimmingCharacters(in: .whitespaces)) }.filter { !$0.isEmpty }
                 show(rows.enumerated().map { LyricLine(id: $0.offset, time: 0, text: $0.element) }, .plain)
             } else {
                 show([], .none)
@@ -305,8 +312,7 @@ enum LyricsLibrary {
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue("Tact (macOS)", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, response) = try? await Web.data(for: request), response?.statusCode == 200 else { return nil }
         return try? JSONDecoder().decode([Record].self, from: data)
     }
 

@@ -27,42 +27,25 @@ enum ClaudeCodeProgram {
         return nil
     }
 
-    private static func process(_ arguments: [String]) -> Process? {
-        guard let url = url() else { return nil }
-        let process = Process()
-        process.executableURL = url
-        process.arguments = arguments
-        let own = ProcessInfo.processInfo.environment
-        process.environment = ["HOME": NSHomeDirectory(), "USER": NSUserName(), "LOGNAME": NSUserName(),
-                               "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": own["TMPDIR"] ?? "/tmp"]
-        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Tact")
-        process.standardError = FileHandle.nullDevice
-        return process
-    }
+    private static let folder = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/Tact")
 
     /// Lets Claude Code fetch the limits: it renews its sign-in if it has to and notes the
     /// answer in ~/.claude.json, where Tact reads it. No hooks, plugins or servers of yours run.
     /// Waits for the end (about half a second); not for the main thread.
     static func fetchUsage() {
-        guard let process = process(["-p", "/usage", "--output-format", "json", "--no-session-persistence",
-                                     "--strict-mcp-config", "--setting-sources", ""]) else { return }
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
+        guard let url = url() else { return }
         let done = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in done.signal() }
-        guard (try? process.run()) != nil else { return }
-        if done.wait(timeout: .now() + 30) == .timedOut { process.terminate() }
+        let arguments = ["-p", "/usage", "--output-format", "json", "--no-session-persistence",
+                         "--strict-mcp-config", "--setting-sources", ""]
+        guard let program = try? Program(url, arguments, folder: folder, ended: { _, _ in done.signal() }) else { return }
+        if done.wait(timeout: .now() + 30) == .timedOut { program.terminate() }
     }
 
     /// Claude Code's own sign-in: it opens the page in your browser and waits until you are
     /// through. Tact sees neither the password nor the code.
-    static func signIn(_ done: @escaping @Sendable (Bool) -> Void) -> Process? {
-        guard let process = process(["auth", "login", "--claudeai"]) else { return nil }
-        process.standardInput = Pipe()
-        process.standardOutput = FileHandle.nullDevice
-        process.terminationHandler = { done($0.terminationStatus == 0) }
-        guard (try? process.run()) != nil else { return nil }
-        return process
+    static func signIn(_ done: @escaping @Sendable (Bool) -> Void) -> Program? {
+        guard let url = url() else { return nil }
+        return try? Program(url, ["auth", "login", "--claudeai"], input: .open, folder: folder) { _, code in done(code == 0) }
     }
 }

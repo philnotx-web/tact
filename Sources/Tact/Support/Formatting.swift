@@ -40,7 +40,7 @@ enum Fmt {
 
     /// "3:07" or "1:02:03"
     static func duration(_ seconds: Double) -> String {
-        let total = max(0, Int(seconds.rounded(.down)))
+        let total = max(0, whole(seconds.rounded(.down)))
         let h = total / 3600
         let m = (total % 3600) / 60
         let s = total % 60
@@ -50,7 +50,7 @@ enum Fmt {
 
     /// "12m", "1h 5m", "now"
     static func shortCountdown(to date: Date, from now: Date) -> String {
-        let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.up))
+        let minutes = whole((date.timeIntervalSince(now) / 60).rounded(.up))
         if minutes <= 0 { return "now" }
         if minutes < 60 { return "\(minutes)m" }
         let h = minutes / 60
@@ -70,10 +70,10 @@ enum Fmt {
     /// "In 12 min", "Now · 20 min left", "Tomorrow, 09:00"
     static func relative(_ event: CalendarEventInfo, now: Date) -> String {
         if event.isOngoing(at: now) {
-            let left = Int((event.end.timeIntervalSince(now) / 60).rounded(.up))
+            let left = whole((event.end.timeIntervalSince(now) / 60).rounded(.up))
             return "Now · \(left) min left"
         }
-        let minutes = Int((event.start.timeIntervalSince(now) / 60).rounded(.up))
+        let minutes = whole((event.start.timeIntervalSince(now) / 60).rounded(.up))
         if minutes < 60 { return "In \(max(minutes, 1)) min" }
         if Calendar.current.isDateInToday(event.start) {
             let h = minutes / 60
@@ -85,9 +85,12 @@ enum Fmt {
     }
 
     static func timer(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds.rounded(.up)))
+        let total = max(0, whole(seconds.rounded(.up)))
         return String(format: "%d:%02d", total / 60, total % 60)
     }
+
+    /// `Int(…)` ends the app when a number is endless or far too large. This does not.
+    static func whole(_ value: Double) -> Int { Int(Outside.number(value, in: -1e12...1e12, else: 0)) }
 
     static func truncate(_ text: String, to length: Int) -> String {
         guard length > 1, text.count > length else { return text }

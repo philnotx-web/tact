@@ -154,11 +154,20 @@ Dieser Ordner ist ein lauffähiger Prototyp in Swift (SwiftUI + AppKit). Du baus
 - **Dankefenster und Einweisung beim ersten Start:** ein eigenes Fenster mit einem Danke und vier kurzen Seiten zu Dock, Schreibtisch, Menüleiste und den zwei Freigaben, mit echten Vorschauen auf dem eigenen Hintergrundbild. macOS fragt erst auf der letzten Seite nach den Bedienungshilfen. Danach öffnet sich das Studio. Noch einmal ansehen: Studio → Settings → System → „Show the Welcome Tour“.
 - `swift Tools/wallpapers.swift build/wallpapers` zeichnet das Hintergrundbild „tact.“ (4K, 1440p, 5K) und drei Farbflächen.
 
+## Sicherheit
+
+- **Kein fremder Code in Tact:** `build.sh` signiert mit gehärteter Laufzeit (Hardened Runtime) und bricht ab, wenn sie fehlt. `Support/Tact.entitlements` nennt nur, was Tact braucht: Music und Spotify steuern, Ton anderer Apps, Kalender.
+- **Hilfsprogramme ohne Tacts Rechte:** den Now-Playing-Adapter und Claude Code startet `Services/Program.swift` so, dass macOS sie für sich beurteilt, mit frischer Umgebung.
+- **Netz nur über `Services/Web.swift`:** nur https, keine Cookies, nichts auf der Platte, Größe begrenzt. Mit einer Anmeldung folgt Tact keiner Umleitung.
+- **Alles von außen geht durch `Services/Outside.swift`:** Songdaten, Bilder, Songtexte, Kalender-Links und Theme-Dateien. Aus Einladungen öffnen sich nur Webseiten und Meeting-Apps.
+- **Demo-Modus** (`TACT_DEMO`, …) gibt es nur in Builds mit `./build.sh --dev`, nie in der DMG.
+
 ## Videos für die Website aufnehmen
 
 `tact-capture` nimmt echte Videos von Tact auf: die echte Leiste, das echte Studio, echte Mausbewegungen. Damit die Videos auch beim Ranzoomen scharf bleiben, legt das Tool für die Aufnahme ein unsichtbares Retina-Display an (2560 × 1440 pt mit 5120 × 2880 px). Aufgenommen werden nur Tact und das Hintergrundbild: keine anderen Fenster, keine Menüleiste.
 
 ```bash
+./build.sh --dev                             # nur dieser Build hat den Demo-Modus
 swift build -c release --product tact-capture
 open --env TACT_DEMO=1 build/Tact.app        # Tact im Demo-Modus starten
 .build/release/tact-capture scenes           # Szenen anzeigen

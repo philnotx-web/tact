@@ -21,8 +21,9 @@ enum ClaudeStatusLine {
     }
     static var scriptURL: URL { folder.appendingPathComponent("claude-statusline.sh") }
     static var limitsURL: URL { folder.appendingPathComponent("claude-limits.json") }
+    /// The file itself, if it is a link into a folder of dotfiles: writing would replace the link.
     private static var settingsURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json").resolvingSymlinksInPath()
     }
 
     private static let script = """
@@ -46,7 +47,7 @@ enum ClaudeStatusLine {
 
     """
 
-    private static var command: String { "/bin/sh \"\(scriptURL.path)\"" }
+    private static var command: String { "/bin/sh '" + scriptURL.path.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
     private static func settings() -> [String: Any]? {
         guard let data = try? Data(contentsOf: settingsURL) else { return [:] }

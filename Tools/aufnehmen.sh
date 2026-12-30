@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Nimmt Szenen auf der Demo-Bühne auf und stellt danach alles wieder her.
-#   Tools/aufnehmen.sh <szene,…>          (Build vorher: ./build.sh)
+#   Tools/aufnehmen.sh <szene,…>          (Build vorher: ./build.sh --dev)
 # Beendet dein laufendes Tact, startet diesen Build im Demo-Modus, nimmt auf und startet
 # dein Tact wieder. Die Einstellungen werden im Demo-Modus nie gespeichert.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 HIER="$PWD"; ZIEL="${ZIEL:-$HIER/build/captures/v3}"; mkdir -p "$ZIEL"
+[[ "$(/usr/libexec/PlistBuddy -c "Print :TactDevelopment" "$HIER/build/Tact.app/Contents/Info.plist" 2>/dev/null)" == true ]] \
+  || { echo "Dieser Build hat keinen Demo-Modus. Vorher: ./build.sh --dev"; exit 1; }
 CONF="$HOME/Library/Application Support/Tact/config.json"
 SICHER="$HIER/build/config-sicherung-$(date +%Y%m%d-%H%M%S).json"; cp "$CONF" "$SICHER"
 MEIN=$(ps -axo comm= | grep '/Tact.app/Contents/MacOS/Tact$' | head -1 | sed 's|/Contents/MacOS/Tact$||')

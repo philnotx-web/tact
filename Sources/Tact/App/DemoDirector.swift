@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Development aid for recording real videos of Tact (see Tools/TactCapture).
 ///
-/// Only active when Tact is launched with TACT_DEMO=1. The recorder sends commands
+/// Only active in a build made with `./build.sh --dev`, launched with TACT_DEMO=1. The recorder sends commands
 /// as distributed notifications and Tact answers the same way:
 ///
 ///   ping → pong
@@ -49,7 +49,7 @@ final class DemoDirector: NSObject {
     // MARK: Commands
 
     func startIfRequested() {
-        guard ProcessInfo.processInfo.environment["TACT_DEMO"] == "1" else { return }
+        guard DemoStage.isOn else { return }
         isActive = true
         DistributedNotificationCenter.default().addObserver(
             self,

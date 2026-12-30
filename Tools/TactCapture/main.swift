@@ -11,7 +11,7 @@ import CVirtualDisplay
 //                [--cursor on|off] [--fps 60] [--codec hevc|prores] [--bitrate 90]
 //   tact-capture display [--size 2560x1440] [--seconds 20]
 //
-// Tact has to run in demo mode:  open --env TACT_DEMO=1 build/Tact.app
+// Tact has to run in demo mode:  ./build.sh --dev && open --env TACT_DEMO=1 build/Tact.app
 //
 // By default the recording happens on an invisible Retina display (twice the
 // pixels of the size given), so the videos stay sharp when the website zooms in.
@@ -373,7 +373,7 @@ func runRecord(_ options: Options, rehearse: Bool = false) async throws {
     do {
         _ = try await link.request("ping", expect: "pong", timeout: 3)
     } catch {
-        fail("Tact is not running in demo mode. Start it with: open --env TACT_DEMO=1 build/Tact.app")
+        fail("Tact is not running in demo mode. Start it with: ./build.sh --dev && open --env TACT_DEMO=1 build/Tact.app")
     }
     try FileManager.default.createDirectory(at: options.out, withIntermediateDirectories: true)
 
@@ -481,7 +481,7 @@ func printHelp() {
       tact-capture rehearse <scene,…>         play scenes without recording
       tact-capture display [--size 2560x1440] [--seconds 20]   only make the Retina display
 
-    Tact must run in demo mode first:  open --env TACT_DEMO=1 build/Tact.app
+    Tact must run in demo mode first:  ./build.sh --dev && open --env TACT_DEMO=1 build/Tact.app
     """)
 }
 
