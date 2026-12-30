@@ -24,15 +24,21 @@ UI = {
 AGENDA = ["compare", "dock", "widgets", "menubar", "ambience", "studio"]
 
 
+def adresse(lang, name=""):
+    """Kurze Adressen ohne .html: /, /download, /de, /de/download (vercel.json leitet die alten um)."""
+    return "/" + "/".join(x for x in ("de" if lang == "de" else "", name) if x)
+
+
 def page(lang, file, title, description, body, start=False):
     u = UI[lang]
-    up = "" if lang == "en" else "../"          # Pfad zu den gemeinsamen Dateien
-    other = "de/" + file if lang == "en" else "../" + file
+    name = "" if file == "index.html" else file[:-5]
+    andere = "de" if lang == "en" else "en"
+    heim = adresse(lang)
 
     def full(lng):
-        return SITE_URL + ("" if lng == "en" else "de/") + ("" if file == "index.html" else file)
+        return SITE_URL.rstrip("/") + adresse(lng, name)
 
-    here = "" if start else "index.html"
+    here = "" if start else heim
     agenda = "".join(f'<a href="{here}#{k}">{u[k]}</a>' for k in AGENDA)
     html = f"""<!DOCTYPE html>
 <html lang="{lang}">
@@ -43,42 +49,42 @@ def page(lang, file, title, description, body, start=False):
 <meta name="description" content="{description}">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="{full(lang)}">
-<link rel="alternate" hreflang="{'de' if lang == 'en' else 'en'}" href="{full('de' if lang == 'en' else 'en')}">
+<link rel="alternate" hreflang="{andere}" href="{full(andere)}">
 <link rel="alternate" hreflang="x-default" href="{full('en')}">
-<link rel="icon" href="{up}media/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="{up}media/icon-180.png">
+<link rel="icon" href="/media/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/media/icon-180.png">
 <meta property="og:site_name" content="tact.my">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{full(lang)}">
 <meta property="og:image" content="{SITE_URL}media/start.jpg">
 <script>(function(r){{r.classList.add("js");try{{var t=localStorage.getItem("tact-theme");if(t&&t!=="weiss")r.dataset.theme=t}}catch(e){{}}}})(document.documentElement)</script>
-<link rel="stylesheet" href="{up}style.css">
-<script src="{up}site.js" defer></script>
+<link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">{u['skip']}</a>
 <div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <header class="nav{' nav--oben' if start else ''}">
-  <a class="nav__marke" href="index.html" aria-label="tact.my">{WM}</a>
+  <a class="nav__marke" href="{heim}" aria-label="tact.my">{WM}</a>
   <div class="nav__achse">
     <nav class="nav__agenda" aria-label="{u['agenda']}">{agenda}</nav>
     <div class="swatches" role="group" aria-label="{u['colour']}"></div>
-    <a class="lang" href="{other}" hreflang="{'de' if lang == 'en' else 'en'}" lang="{'de' if lang == 'en' else 'en'}" aria-label="{'Deutsch' if lang == 'en' else 'English'}">{'DE' if lang == 'en' else 'EN'}</a>
-    <a class="btn btn--small" href="download.html">{u['get']}</a>
+    <a class="lang" href="{adresse(andere, name)}" hreflang="{andere}" lang="{andere}" aria-label="{'Deutsch' if lang == 'en' else 'English'}">{'DE' if lang == 'en' else 'EN'}</a>
+    <a class="btn btn--small" href="{adresse(lang, 'download')}">{u['get']}</a>
   </div>
 </header>
 
 <main id="main">
-{body.replace('="media/', f'="{up}media/')}
+{body}
 </main>
 
 <footer class="foot">
-  <a class="foot__marke" href="index.html" aria-label="tact.my">{WM}</a>
-  <a href="features.html">{u['all']}</a>
-  <a href="download.html#versions">{u['versions']}</a>
-  <a href="contact.html">{u['contact']}</a>
+  <a class="foot__marke" href="{heim}" aria-label="tact.my">{WM}</a>
+  <a href="{adresse(lang, 'features')}">{u['all']}</a>
+  <a href="{adresse(lang, 'download')}#versions">{u['versions']}</a>
+  <a href="{adresse(lang, 'contact')}">{u['contact']}</a>
 </footer>
 </body>
 </html>
@@ -94,8 +100,8 @@ KAPITEL = json.load(open(os.path.join(HERE, "kapitel.json")))
 
 def quellen(name):
     # HEVC, wo es geht; alle anderen Browser nehmen H.264.
-    return (f'<source src="media/{name}.hevc.mp4" type=\'video/mp4; codecs="hvc1.1.6.L153.B0"\'>'
-            f'<source src="media/{name}.mp4" type="video/mp4">')
+    return (f'<source src="/media/{name}.hevc.mp4" type=\'video/mp4; codecs="hvc1.1.6.L153.B0"\'>'
+            f'<source src="/media/{name}.mp4" type="video/mp4">')
 
 
 # ---------- Texte ----------
@@ -195,22 +201,22 @@ def landing(lang):
         an = " an" if i == 0 else ""
         label = t["fn"][k][0]
         if k in KAPITEL:
-            buehne += f'<video class="{an.strip()}" data-fn="{k}" muted loop playsinline preload="none" poster="media/f-{k}.jpg" aria-label="{label}">{quellen("f-" + k)}</video>'
+            buehne += f'<video class="{an.strip()}" data-fn="{k}" muted loop playsinline preload="none" poster="/media/f-{k}.jpg" aria-label="{label}">{quellen("f-" + k)}</video>'
         else:
-            buehne += f'<img class="{an.strip()}" data-fn="{k}" src="media/f-{k}.jpg" alt="{label}" loading="lazy">'
+            buehne += f'<img class="{an.strip()}" data-fn="{k}" src="/media/f-{k}.jpg" alt="{label}" loading="lazy">'
     diff = "".join(f'<div><dt>{a}</dt><dd>{b}</dd><dd class="neu">{c}</dd></div>' for a, b, c in t["cmp"])
-    tabs = "".join(f'<button type="button" data-bild="media/{n}.jpg" data-alt="{t["shot_alt"].format(c)}" aria-pressed="{str(i == 0).lower()}">{c}</button>' for i, (n, c) in enumerate(t["shots"]))
+    tabs = "".join(f'<button type="button" data-bild="/media/{n}.jpg" data-alt="{t["shot_alt"].format(c)}" aria-pressed="{str(i == 0).lower()}">{c}</button>' for i, (n, c) in enumerate(t["shots"]))
     # Jeder Abschnitt ist ein Kapitel auf demselben Raster: Titel, Bild, Text (siehe .kapitel in style.css)
     body = f"""
   <section class="kapitel start" id="start" aria-label="tact">
-    <h1><img src="media/icon.png" width="128" height="128" alt="">{WM}</h1>
+    <h1><img src="/media/icon.png" width="128" height="128" alt="">{WM}</h1>
     <div class="bild start__bild">
-      <img src="media/start.jpg" alt="" fetchpriority="high">
+      <img src="/media/start.jpg" alt="" fetchpriority="high">
       <video data-auto muted loop playsinline preload="auto" aria-label="{t['start_v']}">{quellen("start")}</video>
     </div>
     <div class="text">
       <p>{t['pitch']}</p>
-      <a class="btn" href="download.html">{t['get']}</a>
+      <a class="btn" href="{adresse(lang, 'download')}">{t['get']}</a>
     </div>
   </section>
 
@@ -218,8 +224,8 @@ def landing(lang):
     <h2 id="compare-h">{t['cmp_t']}</h2>
     <figure class="bild">
       <div class="regler">
-        <img src="media/vorher.jpg" alt="{t['cmp_alt_a']}" loading="lazy">
-        <img class="nachher" src="media/nachher.jpg" alt="{t['cmp_alt_b']}" loading="lazy">
+        <img src="/media/vorher.jpg" alt="{t['cmp_alt_a']}" loading="lazy">
+        <img class="nachher" src="/media/nachher.jpg" alt="{t['cmp_alt_b']}" loading="lazy">
         <span class="regler__linie"><span></span></span>
         <input type="range" min="0" max="100" value="50" step="0.1" aria-label="macOS / tact">
       </div>
@@ -237,7 +243,7 @@ def landing(lang):
 
   <section class="kapitel studio" id="studio" aria-labelledby="studio-h">
     <h2 id="studio-h">{u['studio']}</h2>
-    <div class="bild studio__bild"><img src="media/{t['shots'][0][0]}.jpg" alt="{t['shot_alt'].format(t['shots'][0][1])}" width="1800" height="1248" loading="lazy"></div>
+    <div class="bild studio__bild"><img src="/media/{t['shots'][0][0]}.jpg" alt="{t['shot_alt'].format(t['shots'][0][1])}" width="1800" height="1248" loading="lazy"></div>
     <div class="text">
       <p>{t['studio_l']}</p>
       <div class="studio__tabs" role="group" aria-label="{u['studio']}">{tabs}</div>
@@ -246,7 +252,7 @@ def landing(lang):
 
   <section class="kapitel zeile" id="get" aria-labelledby="get-h">
     <h2 id="get-h">{D[lang]['head']}</h2>
-    <div class="laden"><a class="btn" href="download.html">{t['get']}</a><p>{D[lang]['meta']}</p></div>
+    <div class="laden"><a class="btn" href="{adresse(lang, 'download')}">{t['get']}</a><p>{D[lang]['meta']}</p></div>
   </section>"""
     page(lang, "index.html", t["title"], t["desc"], body, start=True)
 
@@ -385,7 +391,7 @@ for lang in ("en", "de"):
     contact(lang)
 
 # Alte deutsche Dateinamen leiten weiter
-for old, new in (("funktionen.html", "de/features.html"), ("impressum.html", "de/contact.html")):
+for old, new in (("funktionen.html", "/de/features"), ("impressum.html", "/de/contact")):
     with open(os.path.join(SITE, old), "w") as f:
         f.write(f'<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={new}"><title>tact.my</title><a href="{new}">tact.my</a>\n')
 print("8 Seiten")

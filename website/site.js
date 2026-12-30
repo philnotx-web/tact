@@ -54,6 +54,15 @@
   const nav = $(".nav"), logo = $(".start h1");
   if (logo) new IntersectionObserver(([e]) => nav.classList.toggle("nav--oben", e.isIntersecting), { rootMargin: "-56px 0px 0px" }).observe(logo);
 
+  // Logo auf der Startseite: nach oben, statt dieselbe Seite neu zu laden
+  if (logo) document.addEventListener("click", e => {
+    const a = e.target.closest("a");
+    if (!a || a.hash || a.origin !== location.origin || a.pathname !== location.pathname || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    history.replaceState(null, "", location.pathname);
+    scrollTo({ top: 0, behavior: calm.matches ? "instant" : "smooth" });
+  });
+
   // Der Punkt aus dem Logo wandert auf der Linie zu dem Kapitel, das man gerade sieht.
   // Bei den Hauptfunktionen ist es die, die aufgeklappt ist.
   let punkten = () => {};

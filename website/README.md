@@ -23,10 +23,10 @@ Keine Boxen: Haarlinien trennen. Keine 3D-Uhren, 3D-Icons, Tiere oder Skulpturen
 ## Ansehen
 
 ```bash
-cd website && python3 -m http.server 4173
+python3 website/tools/ansehen.py    # http://localhost:4173
 ```
 
-Pythons einfacher Server nimmt nur wenige gleichzeitige Verbindungen an; lädt die Seite viele Bilder auf einmal, brechen einzelne mit „connection reset“ ab. Das liegt am Server, nicht an der Seite.
+Adressen sind kurz und ohne `.html`: `/`, `/download`, `/de`, `/de/download`. `vercel.json` leitet die langen dorthin um, `ansehen.py` macht es lokal genauso. Alle Links und Bilder beginnen deshalb mit `/`; ein Doppelklick auf die Datei reicht nicht.
 
 ## Seiten ändern
 
