@@ -91,6 +91,8 @@ step "Assembling $APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+# Without the notes for the debugger: they name the folders on the Mac that built it.
+strip -S "$APP/Contents/MacOS/$APP_NAME"
 # Tact only uses libraries of macOS. The folders the linker noted for others (this Mac's
 # developer tools, the app's own folder) go, so nobody can put a library there.
 otool -l "$APP/Contents/MacOS/$APP_NAME" | awk '/LC_RPATH/ { r = 1 } r && $1 == "path" { sub(/^ *path /, ""); sub(/ \(offset [0-9]+\)$/, ""); print; r = 0 }' | sort -u | while read -r rpath; do
