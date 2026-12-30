@@ -9,7 +9,7 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
 SITE_URL = "https://tact.my/"
-VERSION = "0.1.1"   # wie CFBundleShortVersionString in Support/Info.plist
+VERSION = "0.1.2"   # wie CFBundleShortVersionString in Support/Info.plist
 
 # Die Wortmarke: „tact“ klein, mit dem Punkt und dem Strich aus dem App-Symbol.
 # Der Punkt steht auf der Grundlinie, der Strich liegt darunter (siehe .wm in style.css).
@@ -299,7 +299,8 @@ def features(lang):
 # ---------- Download ----------
 
 LOG = {
- "en": [("Welcome tour", "2026-12-29", "29 December 2026", ["A thank-you window and a short tour on first launch.", "macOS asks for Accessibility at the end of the tour, not at launch.", "The next event shows a calendar symbol in the Dock until Calendar is allowed."]),
+ "en": [("Security", "2026-12-30", "30 December 2026", ["Other software can no longer load code into tact and use its permissions.", "Claude Code’s sign-in is no longer kept in tact’s cache. Old copies are deleted on first launch.", "Links from calendar invitations only open web pages and meeting apps."]),
+        ("Welcome tour", "2026-12-29", "29 December 2026", ["A thank-you window and a short tour on first launch.", "macOS asks for Accessibility at the end of the tour, not at launch.", "The next event shows a calendar symbol in the Dock until Calendar is allowed."]),
         ("Lyrics", "2026-12-25", "25 December 2026", ["Lyrics widget: the line being sung in the Dock, the whole song on the desktop.", "Claude limits show only real numbers, with sign-in from the widget.", "Music and Spotify follow the volume while you drag.", "Uses less memory and processor time."]),
         ("3D widgets and volume", "2026-12-22", "22 December 2026", ["Turntable, pets and equalizer as 3D models.", "Nine new volume styles and colour gradients.", "Looks chosen for everything reach the Dock too."]),
         ("Pearl and Abalone", "2026-12-21", "21 December 2026", ["Two themes in mother-of-pearl.", "App icons, clock and sculptures in real 3D.", "Choose how the 3D icons move."]),
@@ -307,7 +308,8 @@ LOG = {
         ("Liquid Glass", "2026-12-15", "15 December 2026", ["The Vitrine theme with real Liquid Glass.", "Widgets on the iPhone grid, an equalizer with new visualizers.", "The desktop fits smaller screens."]),
         ("Claude, pets and a turntable", "2026-12-14", "14 December 2026", ["Claude limits through Claude Code's status line.", "A garden with pets and a pixel cat on the Dock.", "Turntable, new themes, volume per app."]),
         ("tact Dock", "2026-12-11", "11 December 2026", ["Its own Dock with apps, widgets and the bin.", "Windows snap into place above the Dock.", "Widgets for crypto, Claude limits, unread and an equalizer."])],
- "de": [("Einweisung", "2026-12-29", "29. Dezember 2026", ["Ein Dankefenster und eine kurze Einweisung beim ersten Start.", "macOS fragt erst am Ende der Einweisung nach den Bedienungshilfen, nicht schon beim Start.", "Der nächste Termin zeigt im Dock ein Kalendersymbol, bis der Kalender freigegeben ist."]),
+ "de": [("Sicherheit", "2026-12-30", "30. Dezember 2026", ["Andere Programme können keinen Code mehr in tact laden und seine Freigaben mitbenutzen.", "Die Anmeldung von Claude Code liegt nicht mehr im Zwischenspeicher von tact. Alte Kopien werden beim ersten Start gelöscht.", "Links aus Kalendereinladungen öffnen nur Webseiten und Meeting-Apps."]),
+        ("Einweisung", "2026-12-29", "29. Dezember 2026", ["Ein Dankefenster und eine kurze Einweisung beim ersten Start.", "macOS fragt erst am Ende der Einweisung nach den Bedienungshilfen, nicht schon beim Start.", "Der nächste Termin zeigt im Dock ein Kalendersymbol, bis der Kalender freigegeben ist."]),
         ("Songtexte", "2026-12-25", "25. Dezember 2026", ["Lyrics-Widget: im Dock die gesungene Zeile, auf dem Schreibtisch der ganze Text.", "Claude Limits zeigen nur noch echte Zahlen, mit Anmeldung im Widget.", "Musik und Spotify folgen der Lautstärke schon beim Ziehen.", "Braucht weniger Speicher und Rechenzeit."]),
         ("3D-Widgets und Lautstärke", "2026-12-22", "22. Dezember 2026", ["Plattenspieler, Tiere und Equalizer als 3D-Modelle.", "Neun neue Stile und Farbverläufe für die Lautstärke.", "Looks für alles gelten auch im Dock."]),
         ("Pearl und Abalone", "2026-12-21", "21. Dezember 2026", ["Zwei Themes in Perlmutt.", "App-Icons, Uhr und Skulpturen in echtem 3D.", "Bewegungen der 3D-Icons wählbar."]),
