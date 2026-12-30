@@ -50,6 +50,22 @@
     document.addEventListener("click", e => { if (!box.contains(e.target)) box.classList.remove("auf"); });
   });
 
+  // Hereingleiten: Jeder Teil eines Kapitels bekommt .da, sobald er zu sehen ist (style.css).
+  // Was beim Laden schon über dem Fenster liegt, ist einfach da.
+  // Die Linie erscheint schon am unteren Rand, der Rest erst ein Stück weiter oben.
+  const auftritt = (was, rand) => {
+    const io = new IntersectionObserver(es => {
+      for (const { target, isIntersecting, boundingClientRect: r } of es) {
+        if (!isIntersecting && r.bottom > 0) continue;
+        target.classList.add("da");
+        io.unobserve(target);
+      }
+    }, { rootMargin: "0px 0px " + rand });
+    $$(was).forEach(x => io.observe(x));
+  };
+  auftritt(".kapitel", "0px");
+  auftritt(".kapitel > *, .log section", "-14%");
+
   // Leiste: Das Logo kommt erst, wenn das im Einstieg weggescrollt ist
   const nav = $(".nav"), logo = $(".start h1");
   if (logo) new IntersectionObserver(([e]) => nav.classList.toggle("nav--oben", e.isIntersecting), { rootMargin: "-56px 0px 0px" }).observe(logo);
@@ -113,7 +129,7 @@
     const wink = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       wink.disconnect();
-      const t0 = performance.now();
+      const t0 = performance.now() + 900;        // erst hereingleiten, dann winken
       const lauf = t => {
         if (eigen) return;
         const u = Math.min(1, Math.max(0, (t - t0) / 2600));

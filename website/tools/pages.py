@@ -60,7 +60,7 @@ def page(lang, file, title, description, body, start=False):
 <meta property="og:image" content="{SITE_URL}media/start.jpg">
 <script>(function(r){{r.classList.add("js");try{{var t=localStorage.getItem("tact-theme");if(t&&t!=="weiss")r.dataset.theme=t}}catch(e){{}}}})(document.documentElement)</script>
 <link rel="stylesheet" href="/style.css">
-<script src="/site.js" defer></script>
+<script src="/site.js" defer onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
 <a class="skip" href="#main">{u['skip']}</a>

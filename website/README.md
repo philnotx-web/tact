@@ -11,6 +11,8 @@ Jeder Abschnitt ist ein Kapitel (`.kapitel`): oben eine Linie, links Titel und T
 
 Der Punkt aus dem Logo sitzt in der Leiste auf der Linie und wandert zu dem Kapitel, das man gerade sieht (`punkten` in `site.js`).
 
+Beim Scrollen gleitet jedes Kapitel herein: die Linie zieht sich auf, Titel und Text kommen von links, das Bild von rechts („Hereingleiten“ in `style.css`, `auftritt` in `site.js`). Wer im System „Bewegung reduzieren“ gewählt hat, sieht alles sofort.
+
 ## Aufbau der Startseite
 
 1. **Einstieg** (`.start`): kleines Logo, Satz und Download, rechts der Schreibtisch des Nutzers als Video. Bewusst nicht bildschirmfüllend.
